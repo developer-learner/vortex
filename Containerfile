@@ -5,8 +5,10 @@ FROM python:3.12-slim
 # before the container ever starts); this image runs pytest/smoke_check
 # against untrusted generated code only, hence --network none in
 # sandbox-run.sh and no curl/agent-runtime install here either.
+# libatomic1: Playwright >= 1.65's bundled node driver links against it and
+# the slim base no longer ships it (weekly clean build broke 2026-11-16).
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    git ca-certificates tar \
+    git ca-certificates tar libatomic1 \
     && rm -rf /var/lib/apt/lists/*
 
 # Pytest toolchain + app deps (always installed)

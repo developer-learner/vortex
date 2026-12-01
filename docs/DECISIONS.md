@@ -740,6 +740,8 @@ note above).
 
 > Renumbered from D-112 on 2026-08-07 (ledger alignment): D-112 now designates the delta-mapped verdict decision back-ported from testchat; this container-build entry is D-123.
 
+> **Vortex amendment 2026-12-01 (CEO ruling):** no scheduled workflows in Vortex. The weekly Monday cron is removed; the clean build runs on packaging changes and on manual dispatch only. Accepted cost: upstream drift (base image, unpinned Playwright — e.g. the libatomic1 break of 2026-11-16) surfaces at the next packaging change or sandbox rebuild instead of within a week. Don't re-propose a schedule.
+
 **Reason:** Static checks prove that the Dockerfile no longer says `COPY .`, but they cannot prove the base image still resolves, browser installation still works, dependencies remain installable, or the finished image has the expected filesystem shape. Building on every source commit would repeatedly pay for the accepted ~1.2 GB browser layer without testing a changed packaging input. Change-scoped plus weekly provides real integration evidence at bounded cost.
 
 **Do not suggest:** Running the expensive clean build on every source-only commit; pushing the validation image to a registry; restoring build cache to make a test named “clean build” faster; treating a successful Dockerfile parse or static grep as equivalent to a completed image build.
