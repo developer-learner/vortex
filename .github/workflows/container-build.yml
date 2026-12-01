@@ -15,8 +15,8 @@ on:
       - .dockerignore
       - requirements.txt
       - .github/workflows/container-build.yml
-  schedule:
-    - cron: "17 9 * * 1"
+  # No schedule: the CEO ruled 2026-12-01 that nothing runs on a timer
+  # for Vortex. Use workflow_dispatch for an on-demand clean build.
   workflow_dispatch:
 
 permissions:
