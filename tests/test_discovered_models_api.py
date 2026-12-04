@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 
 from vortex.app import build_app
 from vortex.catalog import Catalog
-from vortex.discovery import DiscoveredModel, discover_models
+from vortex.discovery import DiscoveredModel
 
 
 def fake_discovery(catalog_entries=None, fetch=None, probes=None):
@@ -100,6 +100,10 @@ def test_discover_post_flags_models_not_in_catalog():
 
 
 def test_build_app_defaults_to_real_model_discovery():
+    # v49 (AC-55): the real discovery is LM Studio discovery plus the MTPLX pack scan.
+    # Imported here so the rest of this carried file collects before the module exists.
+    from vortex.mtplx_packs import discover_all_models
+
     signature = inspect.signature(build_app)
     parameter = signature.parameters["model_discovery"]
-    assert parameter.default is discover_models
+    assert parameter.default is discover_all_models

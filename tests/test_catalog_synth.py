@@ -50,7 +50,8 @@ def _entry(public_id: str, port: int, **overrides: object) -> CatalogEntry:
 
 def test_port_range_and_binaries_are_the_ceo_policy() -> None:
     assert PORT_RANGE == range(8200, 8300)
-    assert set(RUNTIME_BINARIES) == {"mlx", "gguf"}
+    assert set(RUNTIME_BINARIES) == {"mlx", "gguf", "mtplx"}
+    assert RUNTIME_BINARIES["mtplx"] == "/opt/homebrew/bin/mtplx"
 
 
 def test_mlx_model_becomes_an_mlx_serve_entry() -> None:
