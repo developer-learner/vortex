@@ -25,7 +25,7 @@ from starlette.background import BackgroundTask
 
 from .catalog import Catalog, load_catalog, save_local_entries
 from .catalog_routes import register_catalog_routes
-from .discovery import DiscoveredModel, Wrapper, discover_models, discover_wrappers
+from .discovery import DiscoveredModel, Wrapper, discover_wrappers
 from .labels import publisher_for
 from .lifecycle import (
     Lifecycle,
