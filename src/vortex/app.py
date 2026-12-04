@@ -25,7 +25,7 @@ from starlette.background import BackgroundTask
 
 from .catalog import Catalog, load_catalog, save_local_entries
 from .catalog_routes import register_catalog_routes
-from .discovery import DiscoveredModel, Wrapper, discover_models, discover_wrappers
+from .discovery import DiscoveredModel, Wrapper, discover_wrappers
 from .labels import publisher_for
 from .lifecycle import (
     Lifecycle,
@@ -42,6 +42,7 @@ from .memory import (
     model_rss_gb,
     ram_used_source,
 )
+from .mtplx_packs import discover_all_models
 from .operations import OperationStore
 from .restart import spawn_relauncher
 from .speed_routes import register_speed_routes
@@ -56,7 +57,7 @@ def build_app(
     catalog: Catalog | None = None,
     sidecar_dir: Path | None = None,
     wrapper_discovery=discover_wrappers,
-    model_discovery=discover_models,
+    model_discovery=discover_all_models,
     on_shutdown: Callable[[], None] | None = None,
     on_restart: Callable[[], None] | None = None,
     local_catalog_path: Path | None = None,

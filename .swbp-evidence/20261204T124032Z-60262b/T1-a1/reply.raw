@@ -1,0 +1,77 @@
+<<<<<<< SEARCH
+def discover_models(
+    catalog_entries: list[Any] | None = None,
+    fetch: Callable[[str], list[dict]] = _fetch_library,
+    probes: tuple[tuple[str, int], ...] = LIBRARY_PROBES,
+    paths: Callable[[], dict[str, str]] | None = None,
+) -> list[DiscoveredModel]:
+    """Discover installed models and report status."""
+=======
+def _mtplx_in_catalog(
+    catalog_entries: list[Any],
+    key: str,
+    path: str | None,
+    repo_id: str | None,
+) -> bool:
+    """Return True when any catalog entry matches an MTPLX pack row."""
+    for entry in catalog_entries:
+        if key in (getattr(entry, "public_id", None), getattr(entry, "upstream_alias", None)):
+            return True
+        sp = getattr(entry, "source_path", None)
+        if path is not None and sp is not None and str(sp) == path:
+            return True
+        lc = getattr(entry, "launch_command", None)
+        if lc:
+            items = [str(item) for item in lc]
+            if path is not None and path in items:
+                return True
+            if repo_id is not None and repo_id in items:
+                return True
+    return False
+
+
+def discover_models(
+    catalog_entries: list[Any] | None = None,
+    fetch: Callable[[str], list[dict]] = _fetch_library,
+    probes: tuple[tuple[str, int], ...] = LIBRARY_PROBES,
+    paths: Callable[[], dict[str, str]] | None = None,
+    mtplx: Callable[[], list[dict]] | None = None,
+) -> list[DiscoveredModel]:
+    """Discover installed models and report status."""
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+                    in_catalog=in_catalog,
+                    path=model_path,
+                )
+            )
+    return found
+=======
+                    in_catalog=in_catalog,
+                    path=model_path,
+                )
+            )
+    if mtplx is not None:
+        for row in mtplx():
+            key = row.get("key")
+            if not key:
+                continue
+            path = row.get("path")
+            repo_id = row.get("repo_id")
+            in_catalog = (
+                _mtplx_in_catalog(catalog_entries or [], str(key), path, repo_id)
+            )
+            found.append(
+                DiscoveredModel(
+                    key=str(key),
+                    display_name=row.get("display_name") or str(key),
+                    publisher=row.get("publisher"),
+                    architecture=row.get("architecture"),
+                    size_bytes=row.get("size_bytes"),
+                    fmt="mtplx",
+                    source="mtplx",
+                    in_catalog=in_catalog,
+                    path=path,
+                )
+            )
+    return found
+>>>>>>> REPLACE

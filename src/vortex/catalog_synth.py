@@ -7,10 +7,12 @@ import re
 from .catalog import Catalog, CatalogEntry
 from .discovery import DiscoveredModel
 from .labels import describe
+from .mtplx_entry import mtplx_entry, repo_id_for
 
 PORT_RANGE = range(8200, 8300)
 RUNTIME_BINARIES = {"mlx": "/opt/homebrew/bin/mlx-serve",
-                    "gguf": "/opt/homebrew/bin/llama-server"}
+                    "gguf": "/opt/homebrew/bin/llama-server",
+                    "mtplx": "/opt/homebrew/bin/mtplx"}
 
 
 class SynthesisError(ValueError):
@@ -38,12 +40,20 @@ def synthesize_entry(model: DiscoveredModel, catalog: Catalog,
             "(must start with a letter or digit)"
         )
     for e in catalog.entries:
-        if e.public_id == pid or e.source_path == path or path in e.launch_command:
-            raise SynthesisError(f"already in the catalog as {e.public_id}")
+        if fmt == "mtplx":
+            if (e.public_id == pid or e.source_path == path
+                    or path in e.launch_command
+                    or repo_id_for(path) in e.launch_command):
+                raise SynthesisError(f"already in the catalog as {e.public_id}")
+        else:
+            if e.public_id == pid or e.source_path == path or path in e.launch_command:
+                raise SynthesisError(f"already in the catalog as {e.public_id}")
     free = [p for p in PORT_RANGE if p not in {e.port for e in catalog.entries}]
     if not free:
         raise SynthesisError("no free port in 8200-8299")
     port = free[0]
+    if fmt == "mtplx":
+        return mtplx_entry(model, pid, port, binaries[fmt], model.quantization)
     net = ["--host", "127.0.0.1", "--port", str(port)]
     labels = describe(path, fmt, model.quantization, model.architecture)
     if fmt == "mlx":
