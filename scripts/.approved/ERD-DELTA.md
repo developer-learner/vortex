@@ -1,10 +1,25 @@
-# ERD-DELTA v49 — MTPLX packs in Discovered models and Add
+# ERD-DELTA v50 — MTPLX packs in Discovered models and Add (briefs re-authored)
 
 v49 makes an MTPLX pack (`~/.mtplx/models/<Owner>--<Name>/`) a discovered model
 and lets Add turn it into an `mtplx quickstart` catalog entry. Two small NEW
 modules own the new knowledge (the pack scan; the entry shape) so the edits to
-the existing files stay small and anchored. Every file carries a verbatim
-brief; the plan is synthesized mechanically.
+the existing files stay small. Every file carries a verbatim brief; the plan is
+synthesized mechanically.
+
+v50 revision (TPM, 2026-12-04) — a planning-only repair: the ACs, tests,
+contracts, inventory and DAG are v49's, unchanged. The coder briefs below are
+re-authored as behavior and exact names only and supersede v49's (which
+carried implementation code, against D-221). The three carried
+`test_discovered_models_api.py` node-ids the v49 re-freeze put in the
+milestone are now pinned (to `src/vortex/app.py`), so the plan synthesizes
+with no EM call. The launch flags were checked against the real CLI on
+2026-12-04: `mtplx quickstart --help` (mtplx 2.13.3) lists `--model`,
+`--host` (default 127.0.0.1), `--port` and `--model-id`; the capture is
+declared at the next behavioral freeze. Two spec decisions no AC pinned: an
+added MTPLX entry's `quant` is the discovered model's `quantization` (`None`
+for a pack row); a pack with no size gets no RAM estimate and is not
+exclusive. Label formatting (display name, quant label, short public id,
+publisher) is deferred to the next milestone.
 
 ## Changed acceptance criteria
 
@@ -54,6 +69,12 @@ None superseded; two frozen pins are narrowed by deliberate policy changes:
 
 ## Test-to-file mapping
 
+* `tests/test_discovered_models_api.py::test_discover_post_flags_models_not_in_catalog`
+    -> `src/vortex/app.py`
+* `tests/test_discovered_models_api.py::test_get_lists_discovered_models`
+    -> `src/vortex/app.py`
+* `tests/test_discovered_models_api.py::test_wire_schema_carries_all_discovered_model_fields`
+    -> `src/vortex/app.py`
 * `tests/test_discovery_mtplx.py::test_a_pack_row_becomes_an_mtplx_discovered_model`
     -> `src/vortex/discovery.py`
 * `tests/test_discovery_mtplx.py::test_without_the_pack_scan_discovery_is_unchanged`
@@ -121,192 +142,136 @@ Task order: T1 (discovery.py) -> T2 (mtplx_entry.py) -> T3 (mtplx_packs.py) -> T
 
 ### T1 — src/vortex/discovery.py (pack rows in discover_models)
 
-Two edits in `src/vortex/discovery.py`; change nothing else.
+Add MTPLX pack rows to `discover_models` in `src/vortex/discovery.py`.
 
-1. In the signature of `discover_models`, replace the line
-       paths: Callable[[], dict[str, str]] | None = None,
-   with these two lines:
-       paths: Callable[[], dict[str, str]] | None = None,
-       mtplx: Callable[[], list[dict]] | None = None,
+1. Add one new keyword parameter as the LAST parameter of `discover_models`:
+   `mtplx: Callable[[], list[dict]] | None = None`. Every existing parameter
+   keeps its name, default and position.
+2. When `mtplx` is given, call it once. Each row it returns is a dict with
+   exactly these keys: `key`, `display_name`, `publisher`, `architecture`,
+   `size_bytes`, `path`, `repo_id`. For each row, in row order, append one
+   `DiscoveredModel` to the result AFTER all LM Studio models, built with
+   `key`, `display_name`, `publisher`, `architecture`, `size_bytes` and `path`
+   copied from the row, `fmt="mtplx"`, `source="mtplx"`, and `in_catalog` as
+   in step 3. Every other `DiscoveredModel` field keeps its default
+   (`loaded` stays False).
+3. A pack row's `in_catalog` is True when any catalog entry in
+   `catalog_entries` matches it: the entry's `public_id` or `upstream_alias`
+   equals the row's `key`; or the entry's `source_path` equals the row's
+   `path`; or the entry's `launch_command` list contains the row's `path` or
+   the row's `repo_id` as one of its items. Otherwise it is False.
+4. When `mtplx` is None, `discover_models` returns exactly what it returns
+   today.
 
-2. At the end of `discover_models`, replace its last four lines
-                       path=model_path,
-                   )
-               )
-       return found
-   with (keep the first three lines; the new loop sits at 4-space indent):
-                       path=model_path,
-                   )
-               )
-       for row in mtplx() if mtplx is not None else []:
-           path = row["path"]
-           in_catalog = (row["key"] in aliases or path in source_paths
-                         or path in launch_cmds or row["repo_id"] in launch_cmds)
-           found.append(
-               DiscoveredModel(
-                   key=row["key"], display_name=row["display_name"], publisher=row["publisher"],
-                   architecture=row["architecture"], size_bytes=row["size_bytes"],
-                   fmt="mtplx", source="mtplx", in_catalog=in_catalog, path=path,
-               )
-           )
-       return found
+The repo id arrives in the row, so this file keeps its current imports apart
+from what `Callable` and the new code need from the standard library.
 
-`aliases`, `source_paths`, `launch_cmds` and `found` already exist in that
-function. Self-verify: ruff and mypy clean; `discover_models(catalog_entries=[],
-fetch=lambda _u: [], paths=dict)` still returns `[]`.
+Self-verify: `discover_models(catalog_entries=[], fetch=lambda _u: [],
+paths=dict)` returns `[]`; with `mtplx=lambda: [row]` it returns one model
+whose `fmt` and `source` are both "mtplx"; ruff and mypy are clean.
 
 ### T2 — src/vortex/mtplx_entry.py (MTPLX catalog entry)
 
-Create the new file with exactly this content:
+Create `src/vortex/mtplx_entry.py`, a small module with a module docstring and
+two public functions. Imports: `Path` from `pathlib`, `CatalogEntry` from
+`.catalog`, `DiscoveredModel` from `.discovery`.
 
-    """Catalog entry for an MTPLX pack, served by `mtplx quickstart`."""
+1. `repo_id_for(path: str) -> str` — take the last folder name of `path`
+   (ignore one trailing "/") and replace only its FIRST "--" with "/".
+   Examples: ".../Youssofal--Inkling-2-Mini" -> "Youssofal/Inkling-2-Mini";
+   "/m/Org--name--v2" -> "Org/name--v2".
+2. `mtplx_entry(model: DiscoveredModel, public_id: str, port: int,
+   binary: str, quant: str | None) -> CatalogEntry` — return
+   `CatalogEntry.model_validate(...)` of a dict with:
+   - `public_id`: public_id; `runtime`: "mtplx"; `engine`: "mtplx";
+   - `launch_command`: the list [binary, "quickstart", "--model",
+     repo_id_for(model.path), "--host", "127.0.0.1", "--port", str(port),
+     "--model-id", public_id] (use "" for a missing model.path);
+   - `port`: port; `ready_url`: "http://127.0.0.1:<port>/v1/models";
+     `chat_endpoint`: "http://127.0.0.1:<port>/v1/chat/completions";
+   - `upstream_alias`: public_id; `source_path`: model.path;
+     `origin`: "local"; `display_name`: model.display_name; `quant`: quant;
+     `extras`: ["MTP"];
+   - `ram_estimate_gb`: model.size_bytes / 1024**3 rounded to 0.1, or None
+     when size_bytes is 0 or None; `exclusive`: True exactly when that
+     estimate exceeds 40.
 
-    from __future__ import annotations
-
-    from pathlib import Path
-
-    from .catalog import CatalogEntry
-    from .discovery import DiscoveredModel
-
-
-    def repo_id_for(path: str) -> str:
-        """`/models/Owner--Name` -> `Owner/Name`, the id `mtplx quickstart --model` takes."""
-        return Path(path.rstrip("/")).name.replace("--", "/", 1)
-
-
-    def mtplx_entry(model: DiscoveredModel, public_id: str, port: int, binary: str,
-                    quant: str | None) -> CatalogEntry:
-        path = model.path or ""
-        ram = round(model.size_bytes / 2**30, 1) if model.size_bytes else None
-        base = f"http://127.0.0.1:{port}/v1"
-        return CatalogEntry.model_validate({
-            "public_id": public_id, "runtime": "mtplx", "engine": "mtplx",
-            "launch_command": [binary, "quickstart", "--model", repo_id_for(path),
-                               "--host", "127.0.0.1", "--port", str(port),
-                               "--model-id", public_id],
-            "port": port, "ready_url": f"{base}/models",
-            "chat_endpoint": f"{base}/chat/completions",
-            "upstream_alias": public_id, "ram_estimate_gb": ram,
-            "exclusive": ram is not None and ram > 40, "source_path": path,
-            "origin": "local", "display_name": model.display_name, "quant": quant,
-            "extras": ["MTP"]})
-
-Self-verify: ruff and mypy clean.
+Self-verify: `repo_id_for` gives the two examples above; for a 20 GiB model on
+port 8250 the entry has `ram_estimate_gb` 20.0, `exclusive` False, and
+"8250" right after "--port"; ruff and mypy are clean.
 
 ### T3 — src/vortex/mtplx_packs.py (MTPLX pack scan)
 
-Create the new file with exactly this content:
+Create `src/vortex/mtplx_packs.py`: a module docstring, one constant and two
+public functions. Imports: `json`, `Path` from `pathlib`, `CatalogEntry` from
+`.catalog`, `DiscoveredModel` and `discover_models` from `.discovery`,
+`repo_id_for` from `.mtplx_entry`.
 
-    """MTPLX model packs on disk: ~/.mtplx/models/<Owner>--<Name>/."""
+1. `MTPLX_MODELS_ROOT = Path.home() / ".mtplx/models"`.
+2. `mtplx_rows(models_root: Path | None = None) -> list[dict]` — scan
+   `models_root`, or the module's `MTPLX_MODELS_ROOT` read at call time when
+   None. Return one row per direct sub-folder that is a complete pack, sorted
+   by folder name. A folder is a complete pack when its name contains "--"
+   and its own files include `config.json`, `mtplx_runtime.json` and at least
+   one name ending ".safetensors", and none of its own files ends
+   ".incomplete". Plain files in the root are ignored. The row is a dict:
+   `key` folder name lowercased; `publisher` the part before the first "--";
+   `display_name` the part after it; `repo_id` `repo_id_for(str(folder))`;
+   `path` `str(folder)`; `size_bytes` the summed size of every file in the
+   folder and all its sub-folders; `architecture` the `model_type` value of
+   `config.json`, or None when that file is not valid JSON or not a JSON
+   object. A missing or unreadable root returns []; a folder that cannot be
+   read is skipped.
+3. `discover_all_models(catalog_entries: list[CatalogEntry] | None = None)
+   -> list[DiscoveredModel]` — return the result of calling the module-level
+   name `discover_models` with exactly two keyword arguments:
+   `catalog_entries=catalog_entries` and `mtplx=mtplx_rows` (the function
+   itself, uncalled).
 
-    from __future__ import annotations
-
-    import json
-    from pathlib import Path
-
-    from .catalog import CatalogEntry
-    from .discovery import DiscoveredModel, discover_models
-    from .mtplx_entry import repo_id_for
-
-    MTPLX_MODELS_ROOT = Path.home() / ".mtplx/models"
-
-
-    def _read_config(folder: Path) -> dict:
-        try:
-            config = json.loads((folder / "config.json").read_text())
-        except (OSError, ValueError):
-            return {}
-        return config if isinstance(config, dict) else {}
-
-
-    def _pack_row(folder: Path) -> dict | None:
-        try:
-            names = [f.name for f in folder.iterdir() if f.is_file()]
-            size = sum(f.stat().st_size for f in folder.rglob("*") if f.is_file())
-        except OSError:
-            return None
-        if "--" not in folder.name or "config.json" not in names:
-            return None
-        if "mtplx_runtime.json" not in names or not any(n.endswith(".safetensors") for n in names):
-            return None
-        if any(n.endswith(".incomplete") for n in names):
-            return None
-        owner, name = folder.name.split("--", 1)
-        return {"key": folder.name.lower(), "display_name": name, "publisher": owner,
-                "architecture": _read_config(folder).get("model_type"), "size_bytes": size,
-                "path": str(folder), "repo_id": repo_id_for(str(folder))}
-
-
-    def mtplx_rows(models_root: Path | None = None) -> list[dict]:
-        """One row per complete pack folder, sorted by folder name; [] when unreadable."""
-        root = models_root or MTPLX_MODELS_ROOT
-        try:
-            folders = sorted(d for d in root.iterdir() if d.is_dir())
-        except OSError:
-            return []
-        return [r for r in map(_pack_row, folders) if r is not None]
-
-
-    def discover_all_models(catalog_entries: list[CatalogEntry] | None = None) -> list[DiscoveredModel]:
-        """LM Studio discovery plus the MTPLX packs on disk."""
-        return discover_models(catalog_entries=catalog_entries, mtplx=mtplx_rows)
-
-Self-verify: ruff and mypy clean.
+Self-verify: a tmp folder "Youssofal--Inkling-2-Mini" holding config.json,
+a .safetensors file and mtplx_runtime.json gives one row with key
+"youssofal--inkling-2-mini"; a missing root gives []; ruff and mypy are clean.
 
 ### T4 — src/vortex/catalog_synth.py (MTPLX packs become entries)
 
-Three edits in `src/vortex/catalog_synth.py`; change nothing else.
+Teach `synthesize_entry` in `src/vortex/catalog_synth.py` the "mtplx" format.
 
-1. Replace these lines
-       from .labels import describe
+1. `RUNTIME_BINARIES` gains a third key: `"mtplx": "/opt/homebrew/bin/mtplx"`.
+   The "mlx" and "gguf" keys and `PORT_RANGE` keep their values.
+2. Add the import `from .mtplx_entry import mtplx_entry, repo_id_for`.
+3. A model with `fmt == "mtplx"` is a supported format. For it,
+   `synthesize_entry` keeps its existing refusals (no path, no architecture,
+   already in the catalog) and its existing choice of public id and lowest
+   free port, then returns `mtplx_entry(model, <that public id>, <that port>,
+   <the binary its existing binary lookup gives for "mtplx">,
+   model.quantization)`.
+4. For an "mtplx" model, `synthesize_entry` raises its "already in the
+   catalog as <id>" SynthesisError when any catalog entry has `source_path`
+   equal to `model.path`, or a `launch_command` list containing
+   `model.path` or `repo_id_for(model.path)` as one of its items.
 
-       PORT_RANGE = range(8200, 8300)
-       RUNTIME_BINARIES = {"mlx": "/opt/homebrew/bin/mlx-serve",
-                           "gguf": "/opt/homebrew/bin/llama-server"}
-   with
-       from .labels import describe
-       from .mtplx_entry import mtplx_entry, repo_id_for
-
-       PORT_RANGE = range(8200, 8300)
-       RUNTIME_BINARIES = {"mlx": "/opt/homebrew/bin/mlx-serve",
-                           "gguf": "/opt/homebrew/bin/llama-server",
-                           "mtplx": "/opt/homebrew/bin/mtplx"}
-
-2. Inside the `for e in catalog.entries:` loop, replace the line
-           if e.public_id == pid or e.source_path == path or path in e.launch_command:
-   with
-           launched = path in e.launch_command or (
-               fmt == "mtplx" and repo_id_for(path) in e.launch_command)
-           if e.public_id == pid or e.source_path == path or launched:
-
-3. Replace the line
-       labels = describe(path, fmt, model.quantization, model.architecture)
-   with these three lines (4-space indent):
-       labels = describe(path, fmt, model.quantization, model.architecture)
-       if fmt == "mtplx":
-           return mtplx_entry(model, pid, port, binaries["mtplx"], labels.quant)
-
-Self-verify: ruff and mypy clean.
+Self-verify: an "mtplx" model of 20 GiB, against a catalog whose only entry
+uses port 8200, gives an entry with `runtime` "mtplx" on port 8201; the same
+model against an entry launching "Youssofal/Inkling-2-Mini-MTPLX-Optimized-
+Quality" for a pack at ".../Youssofal--Inkling-2-Mini-MTPLX-Optimized-Quality"
+raises SynthesisError mentioning "already"; ruff and mypy are clean.
 
 ### T5 — src/vortex/app.py (dashboard discovery includes MTPLX packs)
 
-Three one-line edits in `src/vortex/app.py`; change nothing else.
+Make the dashboard's default model discovery include the MTPLX packs, in
+`src/vortex/app.py`.
 
-1. Replace the line
-       from .discovery import DiscoveredModel, Wrapper, discover_models, discover_wrappers
-   with
-       from .discovery import DiscoveredModel, Wrapper, discover_wrappers
+1. Add the import `from .mtplx_packs import discover_all_models`, placed
+   directly above the existing `from .operations import OperationStore` line.
+2. In the signature of `build_app`, the existing parameter `model_discovery`
+   keeps its name and position; only its default value changes, to
+   `discover_all_models`. Edit that one existing line in place.
+3. After step 2, if `discover_models` is no longer used anywhere in app.py,
+   remove that one name from its `from .discovery import ...` line, keeping
+   the other names on that line.
 
-2. Replace the line
-       from .operations import OperationStore
-   with these two lines:
-       from .mtplx_packs import discover_all_models
-       from .operations import OperationStore
-
-3. In the signature of `build_app`, replace the line
-       model_discovery=discover_models,
-   with
-       model_discovery=discover_all_models,
-
-Self-verify: ruff and mypy clean; `discover_models` no longer appears in app.py.
-
+Self-verify, all must hold in the finished file:
+- `from .mtplx_packs import discover_all_models` is present;
+- `build_app`'s signature has exactly ONE `model_discovery` parameter, and its
+  default is `discover_all_models`;
+- ruff and mypy are clean.
