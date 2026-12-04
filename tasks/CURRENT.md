@@ -2,6 +2,61 @@
 
 ## State
 
+- **2026-12-04 — v49/v50 "MTPLX packs in Discovered models and Add" shipped (`5681b31` + hand-fix `4517c6a`).**
+  - Feature: complete packs under `~/.mtplx/models/<Owner>--<Name>/` appear
+    under Discovered models (fmt/source `mtplx`, after LM Studio rows); Add
+    synthesizes an `mtplx quickstart --model <repo id> --host 127.0.0.1 --port
+    <8200-8299> --model-id <public id>` entry on `/opt/homebrew/bin/mtplx`
+    (2.13.3). New modules `mtplx_packs.py`, `mtplx_entry.py`; edits to
+    `discovery.py`, `catalog_synth.py`, `app.py`. Trigger: the CEO's Inkling 2
+    Mini download, hand-added to `config/catalog.local.json` (port 8207) the
+    same morning; that hand entry is kept.
+  - TPM seat = Claude (claude-opus-5-5), CEO-assigned (D-139); EM and coder =
+    `Qwen3.8-27B-MLX-8bit` (omlx :8007).
+  - Path (09:35 -> 18:18, vs a 20-45 min band): v49 freeze -> run 1 all five
+    tasks green, halted on a false verdict coverage mismatch (a parametrized
+    test frozen bare) -> blueprint D-223 + re-pin -> run 2 T5 failed twice
+    (duplicate `model_discovery` param, then dropped import) -> VM-only v50
+    (T5 brief) -> run 3 EM plan failed twice (contract over-claim, then a bare
+    JSON list) because synthesis was refused every run (three unpinned
+    node-ids) -> CEO review: the TPM work did not meet the blueprint -> D-223
+    narrowed (first fix had loosened D-189) -> v50 as a planning-only freeze
+    from `.tpm/view` (re-authored behavior-only briefs supersede v49's, three
+    pins) -> run 4 `[success]` with no EM plan call. Discarded VM runs:
+    `7a4e3a`, `6b89fc`, `2ffbc9`, `3abdc1`; landed `1102d2`.
+  - Successful run (18:10-18:18): plan synthesized from TPM briefs; T1, T2,
+    T5 pass a1; T3 a2 (D-68 bare `pass` on an unreadable folder: the brief
+    named no failure handling); T4 a3 (coder twice mixed a SPEC PROBLEM line
+    with the change; EM consult `brief_wrong` rewrote it: the v50 brief's
+    steps 3 and 4 both described the already-in-catalog refusal).
+  - **Post-`[success]` hand-fixes: 1** (`4517c6a`): unused `discover_models`
+    import in app.py (ruff F401). The T5 brief made the removal conditional;
+    D-74 lint is range-scoped (D-188) and the line was untouched.
+  - Host verification: ruff + mypy clean, full suite 269/269, coverage 90.41%.
+  - Live (CEO-approved): restart, scan -> four packs (Inkling and Qwen3.8
+    Quality in catalog; Qwen3.6 Quality and Qwen3.8 Speed new); Add Qwen3.8
+    Speed -> 201, port 8208, 19.3 GiB; load ready in ~10 s; chat through :9000
+    answered. Unloaded after. The entry stays in `catalog.local.json`
+    (backup: scratchpad `catalog.local.before-v50-test.json`).
+  - TPM deviations, disclosed: v49 was authored after reading `src/` and with
+    a reference implementation (INV-1 not held; v49 tests kept, judged
+    spec-derived on review from `.tpm/view`); v49 briefs carried code (D-221)
+    and "change nothing else" framing (Rule 8); three re-frozen node-ids left
+    unpinned; the `mtplx quickstart` CLI was relied on without a D-56 capture
+    (checked live: `--model`, `--host`, `--port`, `--model-id` exist); the
+    PRD called the hand entry "the reference" while ACs did not pin its
+    labels. The v50 briefs were authored from `.tpm/view` only, but by the
+    same LLM that had read `src/`.
+  - Conductor deviations: builder pin changed twice mid-milestone (CEO-approved
+    fix, rule not flagged at the time); first D-223 loosened D-189 without its
+    "Do not suggest" being read; v50 first written as replacement briefs in a
+    behavioral freeze (they accumulate; a planning-only freeze supersedes);
+    a plan dry run without `SWBP_ACTIVE_DELTA_FILES` gave a false gate
+    failure; v50 attribution first set with the wrong variable (re-applied
+    with `SWBP_TPM_MODEL`).
+  - Nothing pushed: Vortex 12 commits (`706da98` through `4517c6a`) plus
+    these notes; blueprint 4 (`7126dc1` through `9142a76`) plus its log row.
+
 - **2026-09-30 — v39-v43 "Add to Vortex" shipped (`d566092` + hand-fixes `d65e468`).**
   - Feature: per-model Add, "Add all new", and Remove for discovery-added
     entries; MLX -> mlx-serve, GGUF -> llama-server on ports 8200-8299;
