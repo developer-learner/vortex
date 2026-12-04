@@ -204,10 +204,82 @@ decision (session-latched behavior accepted without code on 2026-09-01).
     it to MTPLX packs. Pack facts captured 2026-12-04: Inkling is NVFP4 with
     `mtplx-pack.json` display name; Qwen3.6/3.8 Quality 8-bit; Qwen3.8 Speed
     4-bit with 74 layers at 8-bit; only Inkling ships `mtplx-pack.json`.
+    **Extended 2026-12-04 (Qwen4 onboarding):** add the LM Studio GGUF case.
+    Fixture: Add on `unsloth/Qwen4-35B-A3B-GGUF` (UD-Q8_K_XL) produced public
+    id `ud`, `publisher: null` and a folder-derived display name. The spec
+    must state the expected public id, publisher (`unsloth`), display name
+    and quant (`UD-Q8_K_XL`) for that listing.
 23. [ ] **Vortex — v49 deferrals.** The Status screen's mtplx wrapper version
     (still resolves the MTPLX.app 2.11.3 copy first); repointing the shipped
     Qwen MTPLX config entry at `/opt/homebrew/bin/mtplx` (config edit);
     extra MTPLX model folders (`mtplx folders`).
+
+Items 24–29 come from Qwen4-35B-A3B onboarding (2026-12-04). Repo behavior was
+checked against the code. The outage length, interrupted runs, engine
+responses and throughput are operator-reported observations from that session,
+not reproduced here. Delivery order: **#24 → #27 → #26**; decide #25 in
+parallel; #26 and #28 may share a milestone but keep separate acceptance tests,
+so Splash work can't delay a working llama.cpp entry.
+
+24. [ ] **P1 · Vortex — stay available when a local catalog entry is invalid.**
+    `load_catalog` validates the whole merged catalog at once, so one bad row
+    in `config/catalog.local.json` stops startup. Observed: a hand-added entry
+    reused port 8001 (already `mtplx-qwen38-27b-optimized-quality`), and Vortex
+    exited with `merged catalog invalid: duplicate port 8001` until the row
+    was fixed. Add already picks an unused port and `Catalog.add` rejects
+    duplicates; the gap is **startup**. Spec: define which entry wins a
+    collision, serve the healthy entries, show the rejected row and its reason
+    on the dashboard, and keep the rejected row on disk when later edits are
+    saved.
+25. [ ] **Decision first · Vortex — protect active workloads during restart.**
+    The dashboard already warns that Restart unloads all models, but
+    `POST /api/restart` terminates ready models and returns their ids only
+    afterwards. Observed: restarts unloaded `Qwen3.8-27B-MLX-8bit` twice on
+    2026-12-04 (once mid–test run). Decide whether API callers must see the
+    affected ids and confirm before termination. Record restart continuity
+    (re-adopting running servers; see the retired sidecar-reconcile item) as a
+    separate design decision. The `409` while an unload is in progress is an
+    intentional guard, not a bug. P1 applies to the workload-interruption risk
+    only.
+26. [ ] **P1 (Qwen4 onboarding) · Vortex — generate a working llama.cpp launch
+    configuration.** Add uses `RUNTIME_BINARIES["gguf"]`
+    (`/opt/homebrew/bin/llama-server`) and generates only `-m`, host and port.
+    Observed: Homebrew llama.cpp 1.1.0 fails on Qwen4
+    (`unknown pre-tokenizer type: 'qwen4'`); a source build
+    (`~/src/llama.cpp`, 1.1.1-dev `8b42ea7`) works. Spec: an operator-configurable
+    binary; a smoke test that loads the first shard of a split GGUF and serves
+    one request. Specify vision (`--mmproj`), MTP (`--spec-type draft-mtp`) and
+    context separately, so basic load success is distinguishable from feature
+    support. Reference launcher:
+    `~/.lmstudio/models/unsloth/Qwen4-35B-A3B-GGUF/start-qwen4.sh`.
+27. [ ] **P2, do next · Vortex — resolve and verify the actual GGUF file before
+    Add.** The LM Studio index joins `models_root` to the path LM Studio reports
+    (`discovery.lmstudio_model_paths`); it doesn't strip a publisher
+    explicitly, yet the Qwen4 entry pointed at
+    `~/.lmstudio/models/Qwen4-35B-A3B-GGUF/…` while the files are under
+    `~/.lmstudio/models/unsloth/Qwen4-35B-A3B-GGUF/…`. Spec: capture the failing
+    `lms` listing as a regression fixture; resolve it to the existing first
+    shard; Add and Add New must both report a missing or ambiguous file before
+    persisting an entry.
+28. [ ] **P2 · Vortex — Add can create a Splash entry alongside a llama.cpp
+    entry for the same model.** Coexistence is an acceptance criterion, because
+    duplicate detection currently considers source paths. Captured working
+    config (hand entry `qwen4-35b-a3b-splash`, port 8301, Splash 1.7.6):
+    `splash serve --model local/qwen4-35b-a3b --model-dir <UD-Q8_K_XL dir>
+    --mmproj <mmproj-F16.gguf> --draft-model
+    ~/.lmstudio/models/RadixArk/Qwen4-35B-A3B-Dflash2 --port 8301
+    --max-context 128K`; upstream alias `local/qwen4-35b-a3b`. With local files
+    Splash doesn't fetch the draft itself, so `--draft-model` is required.
+    OpenCode stalled when the default `owner/repo:VARIANT` id was used and
+    worked with `local/qwen4-35b-a3b`. Local observation, benchmark conditions
+    not yet recorded: about 2× llama.cpp decode on the same Q8 files.
+29. [ ] **P3 · Vortex — normalize the thinking-off request for verified
+    runtimes.** Observed: Splash 1.7.6 rejects `reasoning_effort: "off"`
+    (`invalid reasoning_effort`) and accepts `"none"`; llama.cpp `8b42ea7`
+    accepts `"off"`. Spec: capture one accepted and one rejected request per
+    installed engine version; define one client-facing value; translate it only
+    for the affected runtime; pass omitted and unrelated values through
+    unchanged.
 
 ## Parallel worktree execution map
 
