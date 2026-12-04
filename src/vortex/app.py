@@ -42,6 +42,7 @@ from .memory import (
     model_rss_gb,
     ram_used_source,
 )
+from .mtplx_packs import discover_all_models
 from .operations import OperationStore
 from .restart import spawn_relauncher
 from .speed_routes import register_speed_routes
@@ -56,7 +57,7 @@ def build_app(
     catalog: Catalog | None = None,
     sidecar_dir: Path | None = None,
     wrapper_discovery=discover_wrappers,
-    model_discovery=discover_models,
+    model_discovery=discover_all_models,
     on_shutdown: Callable[[], None] | None = None,
     on_restart: Callable[[], None] | None = None,
     local_catalog_path: Path | None = None,
