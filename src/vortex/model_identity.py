@@ -39,9 +39,9 @@ def describe_model(entry: CatalogEntry) -> dict[str, object]:
             engine=entry.engine,
             runtime=entry.runtime,
             quant=entry.quant,
-            source_path=entry.source_path,
-            upstream_alias=entry.upstream_alias,
-            launch_command=entry.launch_command,
+            source_path=entry.source_path or "",
+            upstream_alias=entry.upstream_alias or "",
+            launch_command=list(entry.launch_command),
         )
     except Exception as exc:
         logger.error("Failed to compute model identity for %s", entry.public_id)
@@ -144,17 +144,18 @@ def _self_check() -> None:
         args = list(_BASE_ARGS)
         for key, val in overrides.items():
             if key == "launch_command":
-                args = list(val)  # type: ignore[arg-type]
+                assert isinstance(val, list)
+                args = [str(item) for item in val]
             else:
                 fields[key] = val
         return _compute_identity(
             public_id=str(fields["public_id"]),
             engine=str(fields["engine"]),
             runtime=str(fields["runtime"]),
-            quant=str(fields["quant"]) if fields["quant"] is not None else None,  # type: ignore[arg-type]
+            quant=str(fields["quant"]) if fields["quant"] is not None else None,
             source_path=str(fields["source_path"]),
             upstream_alias=str(fields["upstream_alias"]),
-            launch_command=args,  # type: ignore[arg-type]
+            launch_command=args,
         )
 
     baseline = _digest()
