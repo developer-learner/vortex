@@ -2,6 +2,12 @@
 
 ## Canonical pending-work register
 
+- [x] **Client model identity, Vortex portion (v53).** Discovery metadata
+  and optional identity precondition on chat, including streaming. Client
+  adoption remains separate work in Testchat and SW Dev Blueprint. Keep
+  original selections across refresh, pause on mismatch and require an
+  explicit choice to switch. Model slots and startup isolation remain separate.
+
 > Reconciled by **Codex (GPT-5), 2026-08-23** against the current Blueprint,
 > Vortex, and Testchat trees; refreshed after Testchat's final adoption proof.
 > This is the deduplicated current list. All
