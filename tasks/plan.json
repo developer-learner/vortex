@@ -1,12 +1,12 @@
 {
   "version": 1,
-  "erd_version": 52,
+  "erd_version": 53,
   "tasks": [
     {
       "id": "T1",
       "file": "src/vortex/model_identity.py",
       "depends_on": [],
-      "brief": "Create a pure function describe_model(entry: CatalogEntry) returning a dict\nwith precisely these fields: identity, display_name (fall back to public_id),\nquant (nullable), engine and runtime. CatalogEntry comes from .catalog.\nIdentity is a deterministic lowercase SHA-256 hex digest of compact, sorted\nUTF-8 JSON with these fields: public_id, engine, runtime, quant, source_path,\nupstream_alias and launch_command. For launch_command retain the ordered\nargument list except the --port value pair and --port=value form. This keeps\na move to another port stable. Keep paths and command arguments private\ninside the digest. Use the standard library. Self-check that changing a\nweight path or quant changes the digest, and a renamed display label or\nchanged port preserves it.",
+      "brief": "Keep the describe_model catalog descriptor and existing SHA-256 logic through the end of _strip_port. Remove the entire trailing Self-checks section including its fixtures, _self_check function and invocation. Importing this production module should only declare the model interface, never run tests. Verification belongs exclusively in the frozen tests. Mentally verify that describe_model retains its five fields and all digest inputs are unchanged.",
       "contracts": [
         "src.vortex.model_identity",
         "src.vortex.model_identity:describe_model"
@@ -22,7 +22,7 @@
       "depends_on": [
         "T1"
       ],
-      "brief": "Repair src/vortex/app.py. First remove the entire misplaced import of ModelIdentityError and describe_model just below the .manager import. Import only describe_model from .model_identity, on its own line immediately ABOVE the .mtplx_packs import and AFTER the closing parenthesis of the .memory group. Alphabetical order: manager, memory, model_identity, mtplx_packs. ModelIdentityError is unused. Verify there is exactly one model_identity import in that location.\n\nKeep the v51 behaviour: expand each GET /v1/models row with describe_model(entry), retaining id, object and owned_by. After readiness and before any upstream call on POST /v1/chat/completions check the optional X-Vortex-Model-Identity header against the selected entry's description identity. Reject any supplied mismatch (including empty string) with HTTPException 409 detail model_changed. Preserve 404 for unavailable models and existing routing for matching and absent headers. Verify streaming and ordinary calls share that check.",
+      "brief": "Correct the X-Vortex-Model-Identity check in src/vortex/app.py immediately after the 404 readiness check. It is a single RAW STRING, the value under the identity key in the dict returned by describe_model(entry). Compare identity_header directly to that one string, character for character. Remove both JSON conversions in that header check. Empty strings and malformed strings are ordinary mismatches. A present mismatch raises HTTPException 409 detail model_changed before either streaming or non-streaming forwarding. Missing header or matching digest continues normally. Keep the current GET /v1/models fields, alias handling, and sorted imports intact. Verify mentally that the digest copied directly from one discovery row succeeds while an empty string yields 409.",
       "contracts": [],
       "tests": [
         "tests/test_client_identity.py::test_changed_selection_never_reaches_runtime",
