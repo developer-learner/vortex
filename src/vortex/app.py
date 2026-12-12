@@ -35,6 +35,7 @@ from .lifecycle import (
     log_stale_sidecars,
 )
 from .manager import BusyError, Manager, MemoryConflict
+from .model_identity import describe_model
 from .memory import (
     estimate_ram_total_gb,
     estimate_ram_used_gb,
@@ -101,17 +102,16 @@ def build_app(
     @app.get("/v1/models")
     def list_v1_models() -> dict:
         ready = manager.client_ready()
-        return {
-            "object": "list",
-            "data": [
-                {
-                    "id": e.public_id,
-                    "object": "model",
-                    "owned_by": e.runtime,
-                }
-                for e in ready
-            ],
-        }
+        data = []
+        for e in ready:
+            item: dict[str, object] = {
+                "id": e.public_id,
+                "object": "model",
+                "owned_by": e.runtime,
+            }
+            item.update(describe_model(e))
+            data.append(item)
+        return {"object": "list", "data": data}
 
     @app.post("/v1/chat/completions")
     async def chat_completions(request: Request) -> Response:
@@ -133,6 +133,9 @@ def build_app(
         entry = catalog.by_public_id(model) if model else None
         if entry is None or manager.entry_state(entry, ops.active_for(entry.public_id)) != "ready":
             raise HTTPException(status_code=404, detail=f"model {model!r} is not loaded")
+        identity_header = request.headers.get("X-Vortex-Model-Identity")
+        if identity_header is not None and identity_header != json.dumps(describe_model(entry)):
+            raise HTTPException(status_code=409, detail="model_changed")
         stream = bool(body.get("stream", False))
         # The client addresses the model by its public_id; the runtime knows it
         # by its own upstream_alias. Remap before forwarding (both paths).

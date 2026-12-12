@@ -1,0 +1,50 @@
+<<<<<<< SEARCH
+from .manager import BusyError, Manager, MemoryConflict
+=======
+from .manager import BusyError, Manager, MemoryConflict
+from .model_identity import describe_model
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    @app.get("/v1/models")
+    def list_v1_models() -> dict:
+        ready = manager.client_ready()
+        return {
+            "object": "list",
+            "data": [
+                {
+                    "id": e.public_id,
+                    "object": "model",
+                    "owned_by": e.runtime,
+                }
+                for e in ready
+            ],
+        }
+=======
+    @app.get("/v1/models")
+    def list_v1_models() -> dict:
+        ready = manager.client_ready()
+        data = []
+        for e in ready:
+            item: dict[str, object] = {
+                "id": e.public_id,
+                "object": "model",
+                "owned_by": e.runtime,
+            }
+            item.update(describe_model(e))
+            data.append(item)
+        return {"object": "list", "data": data}
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        if entry is None or manager.entry_state(entry, ops.active_for(entry.public_id)) != "ready":
+            raise HTTPException(status_code=404, detail=f"model {model!r} is not loaded")
+        stream = bool(body.get("stream", False))
+=======
+        if entry is None or manager.entry_state(entry, ops.active_for(entry.public_id)) != "ready":
+            raise HTTPException(status_code=404, detail=f"model {model!r} is not loaded")
+        identity_header = request.headers.get("X-Vortex-Model-Identity")
+        if identity_header is not None and identity_header != json.dumps(describe_model(entry)):
+            raise HTTPException(status_code=409, detail="model_changed")
+        stream = bool(body.get("stream", False))
+>>>>>>> REPLACE
