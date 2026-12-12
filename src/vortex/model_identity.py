@@ -8,9 +8,7 @@ engine, runtime, upstream alias, and launch command structure.
 import hashlib
 import json
 import logging
-from typing import Optional
-
-from pydantic import BaseModel
+from .catalog import CatalogEntry
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +17,7 @@ class ModelIdentityError(Exception):
     """Raised when model identity cannot be computed."""
 
 
-def describe_model(entry: "CatalogEntry") -> dict[str, object]:
+def describe_model(entry: CatalogEntry) -> dict[str, object]:
     """Return a deterministic descriptor dict for *entry*.
 
     Fields returned:
@@ -69,7 +67,7 @@ def _compute_identity(
     public_id: str,
     engine: str,
     runtime: str,
-    quant: Optional[str],
+    quant: str | None,
     source_path: str,
     upstream_alias: str,
     launch_command: list[str],
