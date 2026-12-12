@@ -1,4 +1,4 @@
-# ERD-DELTA v51 — explicit client model identity
+# ERD-DELTA v52 — explicit client model identity
 
 ## Changed acceptance criteria
 
@@ -46,15 +46,8 @@ inside the digest. Use the standard library. Self-check that changing a
 weight path or quant changes the digest, and a renamed display label or
 changed port preserves it.
 
-### T2 — src/vortex/app.py (protect client selection)
+### T2 — src/vortex/app.py (replaces)
 
-Use describe_model from .model_identity. In GET /v1/models expand each ready
-model's existing public description with those five fields, retaining id,
-object and owned_by. For POST /v1/chat/completions after the existing model
-lookup and readiness refusal, before either streaming or ordinary forwarding,
-compare any supplied X-Vortex-Model-Identity request header with the selected
-entry's describe_model identity. On mismatch including an empty header, raise
-HTTPException with status 409 and detail model_changed. Omitted or matching
-header keeps the existing upstream alias routing. The header is gateway-only.
-Self-check both streaming modes reject a mismatch before any upstream I/O,
-and missing/unready models still return 404.
+Repair src/vortex/app.py. First remove the entire misplaced import of ModelIdentityError and describe_model just below the .manager import. Import only describe_model from .model_identity, on its own line immediately ABOVE the .mtplx_packs import and AFTER the closing parenthesis of the .memory group. Alphabetical order: manager, memory, model_identity, mtplx_packs. ModelIdentityError is unused. Verify there is exactly one model_identity import in that location.
+
+Keep the v51 behaviour: expand each GET /v1/models row with describe_model(entry), retaining id, object and owned_by. After readiness and before any upstream call on POST /v1/chat/completions check the optional X-Vortex-Model-Identity header against the selected entry's description identity. Reject any supplied mismatch (including empty string) with HTTPException 409 detail model_changed. Preserve 404 for unavailable models and existing routing for matching and absent headers. Verify streaming and ordinary calls share that check.
