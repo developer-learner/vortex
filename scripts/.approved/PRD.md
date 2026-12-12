@@ -583,3 +583,19 @@ installed mtplx binaries, and checking a pack's checksums.
   serves its folder, THEN adding that pack SHALL be refused with the existing
   "already in the catalog as <id>" reason, such that one pack never gets two
   entries.
+
+## Client model identity (v51)
+
+A client discovers the actual model through Vortex and can keep that choice
+even as ports change. A saved choice must never silently follow a replacement.
+
+- **AC-60:** WHEN a client requests a description of a catalog entry, Vortex SHALL give it a stable identity independent of its port, endpoint URLs and cosmetic labels.
+- **AC-61:** WHEN a model's public id, source, engine, quantization, runtime, upstream model or non-network launch arguments change, Vortex SHALL distinguish the resulting identity even if the port is reused.
+- **AC-62:** WHEN a client lists ready models, Vortex SHALL include each model's identity and human-readable model, quantization, engine and runtime alongside the existing discovery fields.
+- **AC-63:** IF a chat request supplies an identity other than the currently selected entry's identity, Vortex SHALL return a 409 model_changed error before sending any message to an engine, including streaming requests.
+- **AC-64:** WHEN a requested ready model matches the supplied identity, Vortex SHALL serve that model through the existing route and upstream alias.
+- **AC-65:** WHEN a selected model is unavailable, Vortex SHALL retain the existing 404 response even if another model is available.
+
+Existing clients can omit the identity header. This protects a client's
+catalog selection, not an unreported in-place replacement of model bytes.
+The client picker, history and build-seat integration belong to later milestones.
