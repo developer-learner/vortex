@@ -35,7 +35,6 @@ from .lifecycle import (
     log_stale_sidecars,
 )
 from .manager import BusyError, Manager, MemoryConflict
-from .model_identity import ModelIdentityError, describe_model
 from .memory import (
     estimate_ram_total_gb,
     estimate_ram_used_gb,
@@ -43,6 +42,7 @@ from .memory import (
     model_rss_gb,
     ram_used_source,
 )
+from .model_identity import describe_model
 from .mtplx_packs import discover_all_models
 from .operations import OperationStore
 from .restart import spawn_relauncher
