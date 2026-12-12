@@ -576,3 +576,7 @@
 ## Results
 
   Delta-mapped frozen tests green against spec v50 — feature done (verdict scope: mapped tests only, D-112). Feature built and validated. Existing tests: no regressions — 38 passed, 0 skipped, 0 known failing.
+
+## Results
+
+  Full frozen TPM suite green against spec v53 (on-demand regression check, D-112). Feature built and validated. Existing tests: no regressions — 38 passed, 0 skipped, 0 known failing.
