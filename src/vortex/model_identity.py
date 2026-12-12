@@ -8,6 +8,7 @@ engine, runtime, upstream alias, and launch command structure.
 import hashlib
 import json
 import logging
+
 from .catalog import CatalogEntry
 
 logger = logging.getLogger(__name__)
@@ -114,5 +115,3 @@ def _strip_port(args: list[str]) -> list[str]:
             continue
         result.append(arg)
     return result
-
-
