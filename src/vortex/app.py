@@ -135,9 +135,8 @@ def build_app(
             raise HTTPException(status_code=404, detail=f"model {model!r} is not loaded")
         identity_header = request.headers.get("X-Vortex-Model-Identity")
         if identity_header is not None:
-            expected = json.dumps(describe_model(entry), sort_keys=True)
-            supplied = json.dumps(json.loads(identity_header), sort_keys=True)
-            if supplied != expected:
+            expected = describe_model(entry)["identity"]
+            if identity_header != expected:
                 raise HTTPException(status_code=409, detail="model_changed")
         stream = bool(body.get("stream", False))
         # The client addresses the model by its public_id; the runtime knows it
