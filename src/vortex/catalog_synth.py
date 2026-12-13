@@ -4,9 +4,9 @@ from __future__ import annotations
 import os
 import re
 
-from .catalog import Catalog, CatalogEntry
 from pathlib import Path
 
+from .catalog import Catalog, CatalogEntry
 from .discovery import DiscoveredModel, LMSTUDIO_MODELS_ROOT
 from .labels import describe
 from .mtplx_entry import mtplx_entry, repo_id_for
