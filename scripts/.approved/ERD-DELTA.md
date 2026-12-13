@@ -1,55 +1,39 @@
-# ERD-DELTA v57 — verified GGUF file on Add (T14)
+# ERD-DELTA v58 — verified GGUF repair (T14), planning-only
 
 ## Changed acceptance criteria
 
-AC-72: GGUF synthesis uses the reported file when it exists, else the single
-existing file at the same relative path one folder deeper under the LM Studio
-models root. AC-73: no file or several files raise SynthesisError ("not found"
-/ "ambiguous"), which the existing Add and Add all new routes already report
-as 422 and as a skipped model (AC-32, AC-33).
+None. Planning-only repair: the v57 brief named the new imports but not the
+sorted import block, and the coder failed ruff I001 three times (and once
+imported `Path` twice). This brief states the exact block.
 
 ## Superseded acceptance criteria
 
-AC-28 is refined, not retired: its `-m <path>` is now the verified file. Two
-frozen tests used made-up GGUF paths and are restaged with real files:
-`tests/test_catalog_synth.py::test_gguf_model_becomes_a_llama_server_entry`
-(tmp file, `models_root=tmp_path`) and the `beta-gguf` row of
-`tests/test_catalog_add_api.py`, which now points at the empty fixture
-`tests/fixtures/pub/Beta/Beta-Q4_K_M.gguf`.
+None.
 
 ## Changed files
 
-- `src/vortex/catalog_synth.py` — EDIT: `synthesize_entry` gains
-  `models_root` and resolves and verifies GGUF files.
-
-The routes in `src/vortex/catalog_routes.py` need no change: they already
-turn SynthesisError into 422 (Add) and a skipped row (Add all new), and they
-call `synthesize_entry(model, catalog)`, so they get the default models root.
-`lmstudio_model_paths` in `src/vortex/discovery.py` is unchanged: it still
-joins the reported path onto the models root.
+None.
 
 ## Test-to-file mapping
 
-* `tests/test_gguf_resolution.py::test_reported_path_without_its_folder_resolves_to_the_real_shard` -> `src/vortex/catalog_synth.py`
-* `tests/test_gguf_resolution.py::test_an_existing_reported_file_is_used_as_is` -> `src/vortex/catalog_synth.py`
-* `tests/test_gguf_resolution.py::test_a_missing_gguf_is_refused` -> `src/vortex/catalog_synth.py`
-* `tests/test_gguf_resolution.py::test_an_ambiguous_gguf_is_refused` -> `src/vortex/catalog_synth.py`
-* `tests/test_gguf_resolution.py::test_a_resolved_file_already_served_is_refused` -> `src/vortex/catalog_synth.py`
-* `tests/test_gguf_resolution.py::test_add_reports_a_missing_gguf_and_saves_nothing` -> `src/vortex/catalog_synth.py`
-* `tests/test_gguf_resolution.py::test_add_all_new_skips_a_missing_gguf_with_its_reason` -> `src/vortex/catalog_synth.py`
-* `tests/test_catalog_synth.py::test_gguf_model_becomes_a_llama_server_entry` -> `src/vortex/catalog_synth.py`
-* `tests/test_catalog_add_api.py::test_add_new_adds_every_synthesizable_new_model_on_distinct_ports` -> `src/vortex/catalog_synth.py`
-* `tests/test_catalog_synth.py::test_unsynthesizable_models_raise_with_a_reason` -> `src/vortex/catalog_synth.py`
-
-## Task DAG
-
-Task order: T1 (catalog_synth.py)
+None.
 
 ## Coder briefs (verbatim)
 
-### T1 — src/vortex/catalog_synth.py (verify GGUF file)
+### T1 — src/vortex/catalog_synth.py (replaces)
 
-Give `synthesize_entry` a new keyword parameter `models_root: Path = LMSTUDIO_MODELS_ROOT`, after `binaries`. Import `LMSTUDIO_MODELS_ROOT` from `.discovery` on the existing `from .discovery import ...` line, and `from pathlib import Path`.
+Give `synthesize_entry` a new keyword parameter `models_root: Path = LMSTUDIO_MODELS_ROOT`, after `binaries`.
+
+The module's import block must be exactly this, in this order, with one blank line between the two groups and `Path` imported only once (keep a leading `from __future__ import annotations` line and its blank line if the file has one):
+
+    import os
+    import re
+    from pathlib import Path
+
+    from .catalog import Catalog, CatalogEntry
+    from .discovery import LMSTUDIO_MODELS_ROOT, DiscoveredModel
+    from .labels import describe
+    from .mtplx_entry import mtplx_entry, repo_id_for
 
 Add a helper `_resolve_gguf(reported: str, models_root: Path) -> str` that returns the file path to use or raises `SynthesisError`:
 1. If `Path(reported).is_file()`, return `reported` unchanged.

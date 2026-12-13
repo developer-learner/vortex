@@ -1,6 +1,6 @@
 78b444ac64756a6ca7dfbf3efd0bef81ded9f3faddb85e74f08dfaab18225e43  scripts/.approved/PRD.md
 c55f4f8a4330fde02a8805176395b184d1bd17b714255d7029a326b45a495cd1  scripts/.approved/ERD.md
-a8b0a8dd3c255c97b0d246c6c366a8f68a226f4507da63afe58b94b9b20265cb  scripts/.approved/ERD-DELTA.md
+5313c96f544ca36c7fdfe777d8889da4bd077b0b9f9af8439d2104a277b23ec5  scripts/.approved/ERD-DELTA.md
 9c3b9d2fcad5f65eeeb4c6a304a4a9c423262c8408cb1338cd80c1df61806a8e  scripts/.approved/contracts.json
 38ddcdfd61e1d0879233ccba2d9b63a98a9b2da230c3115f15705397284748f1  scripts/.approved/test-nodeids
 c55f4f8a4330fde02a8805176395b184d1bd17b714255d7029a326b45a495cd1  scripts/.approved/ERD-DELTA-v1.md
@@ -56,6 +56,7 @@ db4fd12e3837d8149fba401611632a10f19c09eb69847d6273bd7ad2a08d300f  scripts/.appro
 2cfc0489e8e695e711776389cbc32ef1051c1f57bf04d8fb5c7e3276e5490607  scripts/.approved/ERD-DELTA-v55.md
 ce39d3acc439171ce52e754a0ddbb1083326f1a6fe58d61782a71ac5c03d036d  scripts/.approved/ERD-DELTA-v56.md
 a8b0a8dd3c255c97b0d246c6c366a8f68a226f4507da63afe58b94b9b20265cb  scripts/.approved/ERD-DELTA-v57.md
+5313c96f544ca36c7fdfe777d8889da4bd077b0b9f9af8439d2104a277b23ec5  scripts/.approved/ERD-DELTA-v58.md
 1567975ac022c05a417a73a6cf56e80af6e94c321275fdc82e1be86e8340b22d  scripts/.approved/ERD-DELTA-v6.md
 c04ebe52ef1cb8fff689c8ee64e706eb0c59eae9971140a502debba1adcb591d  scripts/.approved/ERD-DELTA-v7.md
 e9e9bba4a13a7ef985130ae10ff4e958f1a127428fc64c8f935bc4d234d5a343  scripts/.approved/ERD-DELTA-v8.md
