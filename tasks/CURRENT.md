@@ -630,3 +630,25 @@
 ## Results
 
   Delta-mapped frozen tests green against spec v61 — feature done (verdict scope: mapped tests only, D-112). Feature built and validated. Existing tests: no regressions — 38 passed, 0 skipped, 0 known failing.
+
+### T15 close-out (v59–v61, 2026-12-13, TPM seat: Claude Code)
+
+- Add builds a full llama.cpp launch for GGUF models: binary from
+  `config/runtimes.local.json` (else Homebrew), `--alias --jinja -ngl 99`,
+  `-c` capped at 131072, `--mmproj` when exactly one projector sits beside or
+  above the file, MTP drafting for `qwen4exp`.
+- Operator config set on this Mac: `config/runtimes.local.json` names the
+  source build `~/src/llama.cpp/build/bin/llama-server` (gitignored).
+- Live load (host, spare port 8398): the generated command for
+  Qwen3.8-27B-OBLITERATED Q4_K_M loaded with its vision projector and 131K
+  context and answered a chat request. Qwen4 (62 GB) was not loaded: it
+  does not fit beside the running Splash Qwen4; its generated command
+  carries the same flags as `start-qwen4.sh` except sampling and memory
+  placement (out of scope).
+- Freezes: 3. v60 (planning-only) renumbered tasks to the carried plan's
+  ids; v61 removed a duplicated `--host/--port` suffix the v60 build left
+  (found by inspecting the live command; the v59 tests read only the first
+  occurrence). T1 also failed ruff I001 twice despite the exact import block
+  in the brief, then passed after the EM consult.
+- Host checks: ruff and mypy clean, 306 passed, coverage 91.1%.
+- Post-`[success]` hand-fix count: 0 (the duplicate rode v61, not a hand-fix).

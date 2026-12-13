@@ -247,8 +247,8 @@ so Splash work can't delay a working llama.cpp entry.
     separate design decision. The `409` while an unload is in progress is an
     intentional guard, not a bug. P1 applies to the workload-interruption risk
     only.
-26. [ ] **P1 (Qwen4 onboarding) · Vortex — generate a working llama.cpp launch
-    configuration.** Add uses `RUNTIME_BINARIES["gguf"]`
+26. [x] **P1 (Qwen4 onboarding) · Vortex — generate a working llama.cpp launch
+    configuration.** DONE v61 (2026-12-13), `c24cabd`. Add uses `RUNTIME_BINARIES["gguf"]`
     (`/opt/homebrew/bin/llama-server`) and generates only `-m`, host and port.
     Observed: Homebrew llama.cpp 1.1.0 fails on Qwen4
     (`unknown pre-tokenizer type: 'qwen4'`); a source build

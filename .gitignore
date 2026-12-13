@@ -32,3 +32,4 @@ scripts/.approved/incoming/
 
 # Vortex entries added from discovery (per-machine, written by the daemon)
 config/catalog.local.json
+config/runtimes.local.json

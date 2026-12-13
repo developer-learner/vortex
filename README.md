@@ -62,6 +62,15 @@ vortex models          # or: vortex status, vortex load <id>, vortex unload <id>
 Scanning never makes a model loadable; it can only report "discovered, not
 configured".
 
+`config/catalog.local.json` (gitignored) — entries added from the dashboard.
+A duplicate or invalid row is set aside and listed under "Not loaded from
+catalog.local.json"; it never stops startup.
+
+`config/runtimes.local.json` (gitignored, optional) — which llama-server
+binary Add uses for GGUF models, e.g.
+`{"llama-server": "/Users/you/src/llama.cpp/build/bin/llama-server"}`.
+Without it, Add uses `/opt/homebrew/bin/llama-server`.
+
 ## Safety invariants
 
 - Every configured port is owned by exactly one process (single-owner).
