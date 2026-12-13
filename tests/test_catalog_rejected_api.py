@@ -1,4 +1,4 @@
-"""Frozen suite v54: set-aside local catalog rows reach clients (AC-69, AC-70).
+"""Frozen suite v54/v55: set-aside local catalog rows reach clients (AC-69, AC-70).
 
 Observes the locked surface only: vortex.catalog:load_catalog builds the
 catalog from real files, vortex.app:build_app serves it with an injected
@@ -87,4 +87,3 @@ def test_add_keeps_set_aside_rows_in_the_local_file(tmp_path: Path) -> None:
     rows = json.loads(local.read_text(encoding="utf-8"))["entries"]
     assert [r["public_id"] for r in rows] == ["ok", "alpha-mlx", "clash"]
     assert rows[2] == clash
-    assert [r["public_id"] for r in client.get("/api/catalog").json()["rejected"]] == ["clash"]

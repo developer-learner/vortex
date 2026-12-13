@@ -1,5 +1,5 @@
 {
-  "erd_version": 54,
+  "erd_version": 55,
   "files": [
     "src/vortex/catalog.py",
     "src/vortex/app.py",
@@ -66,6 +66,15 @@
     "src.vortex.model_identity:describe_model"
   ],
   "no_edit_files": [],
+  "externals": [
+    {
+      "id": "external:mtplx-pack-layout",
+      "probe": "cd ~/.mtplx/models && for d in Youssofal--Inkling-2-Mini-MTPLX-Optimized-Quality Youssofal--Qwen3.8-27B-MTPLX-Optimized-Quality; do echo \"== $d\"; ls -1p \"$d\"; grep -o '\"model_type\": *\"[^\"]*\"' \"$d/config.json\" | head -1; done",
+      "capture": "captures/mtplx-packs.txt",
+      "notes": "MTPLX cache layout: <Owner>--<Name>/ folders. The spec relies on config.json (model_type), *.safetensors, mtplx_runtime.json and sub-folders such as tiktoken/. A pull in progress leaves <shard>.safetensors.incomplete (observed 2026-12-04, not in this capture)."
+    }
+  ],
+  "test_mapping": {},
   "smoke_checks": {},
   "modules": {
     "src/vortex/app.py": {
@@ -83,15 +92,6 @@
       ]
     }
   },
-  "externals": [
-    {
-      "id": "external:mtplx-pack-layout",
-      "probe": "cd ~/.mtplx/models && for d in Youssofal--Inkling-2-Mini-MTPLX-Optimized-Quality Youssofal--Qwen3.8-27B-MTPLX-Optimized-Quality; do echo \"== $d\"; ls -1p \"$d\"; grep -o '\"model_type\": *\"[^\"]*\"' \"$d/config.json\" | head -1; done",
-      "capture": "captures/mtplx-packs.txt",
-      "notes": "MTPLX cache layout: <Owner>--<Name>/ folders. The spec relies on config.json (model_type), *.safetensors, mtplx_runtime.json and sub-folders such as tiktoken/. A pull in progress leaves <shard>.safetensors.incomplete (observed 2026-12-04, not in this capture)."
-    }
-  ],
-  "test_mapping": {},
   "routes": [
     {
       "id": "route:GET /",
