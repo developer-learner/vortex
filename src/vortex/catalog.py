@@ -207,7 +207,7 @@ def load_catalog(path: Path, local_path: Path | None = None) -> Catalog:
                         if isinstance(pid_val, str):
                             pid = pid_val
                     if not isinstance(row, dict):
-                        rej = RejectedEntry(public_id=None, reason="invalid entry: expected dict", raw=row)
+                        rej = RejectedEntry(public_id=None, reason="invalid entry: expected dict", raw=None)
                         rejected.append(rej)
                         _log.warning("rejected local entry: %s", rej.reason)
                         continue
