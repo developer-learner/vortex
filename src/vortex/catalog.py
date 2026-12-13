@@ -249,17 +249,14 @@ def load_catalog(path: Path, local_path: Path | None = None) -> Catalog:
 
 
 def save_local_entries(catalog: Catalog, local_path: Path) -> None:
-    """Persist only origin='local' entries to local_path atomically."""
-    local_entries = [
+    """Persist only origin='local' entries (plus rejected raws) to local_path atomically."""
+    all_rows: list[object] = [
         e.model_dump(mode="json") for e in catalog.entries if e.origin == "local"
     ]
-    rejected_rows: list[dict[str, object]] = []
     for rej in catalog.rejected:
         if rej.raw is not None:
-            rejected_rows.append(rej.raw)
-    data: dict[str, object] = {"entries": local_entries}
-    if rejected_rows:
-        data["rejected"] = rejected_rows
+            all_rows.append(rej.raw)
+    data: dict[str, object] = {"entries": all_rows}
     tmp_path = local_path.with_suffix(local_path.suffix + ".tmp")
     with open(tmp_path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
