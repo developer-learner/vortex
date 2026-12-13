@@ -5,7 +5,9 @@ import os
 import re
 
 from .catalog import Catalog, CatalogEntry
-from .discovery import DiscoveredModel
+from pathlib import Path
+
+from .discovery import DiscoveredModel, LMSTUDIO_MODELS_ROOT
 from .labels import describe
 from .mtplx_entry import mtplx_entry, repo_id_for
 
@@ -19,8 +21,25 @@ class SynthesisError(ValueError):
     """A discovered model that cannot become a catalog entry."""
 
 
+def _resolve_gguf(reported: str, models_root: Path) -> str:
+    p = Path(reported)
+    if p.is_file():
+        return reported
+    if p.is_relative_to(models_root):
+        rel = p.relative_to(models_root)
+        matches = sorted(mp for mp in models_root.glob("*/" + str(rel)) if mp.is_file())
+        if len(matches) == 1:
+            return str(matches[0])
+        if len(matches) > 1:
+            raise SynthesisError(
+                "ambiguous model file " + str(rel) + ": " + str(len(matches)) + " folders hold it"
+            )
+    raise SynthesisError("model file not found: " + reported)
+
+
 def synthesize_entry(model: DiscoveredModel, catalog: Catalog,
-                     binaries: dict[str, str] = RUNTIME_BINARIES) -> CatalogEntry:
+                     binaries: dict[str, str] = RUNTIME_BINARIES,
+                     models_root: Path = LMSTUDIO_MODELS_ROOT) -> CatalogEntry:
     path, fmt = model.path, model.fmt
     if path is None:
         raise SynthesisError(f"no local path known for {model.key}")
@@ -28,6 +47,8 @@ def synthesize_entry(model: DiscoveredModel, catalog: Catalog,
         raise SynthesisError(f"unsupported format {fmt}")
     if model.architecture is None:
         raise SynthesisError("no architecture reported (not a chat model)")
+    if fmt == "gguf":
+        path = _resolve_gguf(path, models_root)
     pid = re.sub(r"[^a-z0-9._-]", "-", model.key.lower())
     # CatalogEntry.public_id must start with a letter or digit. A key that
     # sanitizes to a leading symbol ("../foo", "__nl__") would otherwise raise
