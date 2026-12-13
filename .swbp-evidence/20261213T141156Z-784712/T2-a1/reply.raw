@@ -1,0 +1,14 @@
+<<<<<<< SEARCH
+    @app.get("/api/catalog")
+    def catalog_view() -> dict:
+        active_by_id = {e.public_id: ops.active_for(e.public_id) for e in catalog.entries}
+        return {
+            "entries": [
+=======
+    @app.get("/api/catalog")
+    def catalog_view() -> dict:
+        active_by_id = {e.public_id: ops.active_for(e.public_id) for e in catalog.entries}
+        return {
+            "rejected": [{"public_id": r.public_id, "reason": r.reason} for r in catalog.rejected],
+            "entries": [
+>>>>>>> REPLACE
