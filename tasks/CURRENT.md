@@ -622,3 +622,7 @@
 - Freezes: 2 (v57 + planning-only repair v58). Coder calls: 5 for T1; every
   failure was ruff I001 on the import block the brief named but did not show.
 - Post-`[success]` hand-fix count: 0.
+
+## Results
+
+  Delta-mapped frozen tests green against spec v60 — feature done (verdict scope: mapped tests only, D-112). Feature built and validated. Existing tests: no regressions — 38 passed, 0 skipped, 0 known failing.

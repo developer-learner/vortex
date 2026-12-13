@@ -296,6 +296,20 @@
           "fingerprint": "b53dc09067a2742ab74cf581928e75b5be9b83e9135e66b00908d526c4b856f3"
         }
       }
+    },
+    "60": {
+      "tasks": {
+        "T1": {
+          "file": "src/vortex/catalog_synth.py",
+          "file_sha256": "efd8802d25f8f9758f248d213938f8d40b61ef1495e80d3751014fcb00786897",
+          "fingerprint": "b8624d32b3bfb646381adab5956a59bbf803802b49226c4e86861895866291ea"
+        },
+        "T2": {
+          "file": "src/vortex/gguf_launch.py",
+          "file_sha256": "1f4d43f6c197b9df1283d5d5abb28abd29688670d8bacd362bd0cdf58c004b75",
+          "fingerprint": "7ff74f0000579bd75dd58e26e5a29e726a296088072b523547841017a935aefa"
+        }
+      }
     }
   }
 }
