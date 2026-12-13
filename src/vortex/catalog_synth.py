@@ -9,6 +9,7 @@ from .catalog import Catalog, CatalogEntry
 from .discovery import LMSTUDIO_MODELS_ROOT, DiscoveredModel
 from .labels import describe
 from .mtplx_entry import mtplx_entry, repo_id_for
+from .gguf_launch import gguf_launch_command, llama_server_binary
 
 PORT_RANGE = range(8200, 8300)
 RUNTIME_BINARIES = {"mlx": "/opt/homebrew/bin/mlx-serve",
@@ -37,9 +38,11 @@ def _resolve_gguf(reported: str, models_root: Path) -> str:
 
 
 def synthesize_entry(model: DiscoveredModel, catalog: Catalog,
-                     binaries: dict[str, str] = RUNTIME_BINARIES,
+                     binaries: dict[str, str] | None = None,
                      *,
                      models_root: Path = LMSTUDIO_MODELS_ROOT) -> CatalogEntry:
+    if binaries is None:
+        binaries = {**RUNTIME_BINARIES, "gguf": llama_server_binary()}
     path, fmt = model.path, model.fmt
     if path is None:
         raise SynthesisError(f"no local path known for {model.key}")
@@ -83,7 +86,16 @@ def synthesize_entry(model: DiscoveredModel, catalog: Catalog,
             # mlx-serve only auto-enables MTP on dense models; force it for MoE too.
             net = [*net, "--mtp"]
     else:
-        rt, eng, cmd = "llama-server", "llama.cpp", [binaries[fmt], "-m", path]
+        alias = os.path.basename(path.rstrip("/"))
+        rt, eng = "llama-server", "llama.cpp"
+        cmd = gguf_launch_command(
+            binaries["gguf"],
+            path,
+            port,
+            alias=alias,
+            architecture=model.architecture,
+            max_context=model.max_context,
+        )
     # Plain GiB (size / 1024^3), the unit the catalog and Activity Monitor
     # use (CEO 2026-10-11); the old size+10%-in-decimal-GB estimate mixed
     # units with the admission budget. Exclusive above 40 GiB, as before.
