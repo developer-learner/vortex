@@ -6,6 +6,8 @@ import re
 
 from pathlib import Path
 
+from pathlib import Path
+
 from .catalog import Catalog, CatalogEntry
 from .discovery import DiscoveredModel, LMSTUDIO_MODELS_ROOT
 from .labels import describe
