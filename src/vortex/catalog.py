@@ -252,10 +252,13 @@ def save_local_entries(catalog: Catalog, local_path: Path) -> None:
     local_entries = [
         e.model_dump(mode="json") for e in catalog.entries if e.origin == "local"
     ]
+    rejected_rows: list[dict[str, object]] = []
     for rej in catalog.rejected:
         if rej.raw is not None:
-            local_entries.append(rej.raw)
-    data = {"entries": local_entries}
+            rejected_rows.append(rej.raw)
+    data: dict[str, object] = {"entries": local_entries}
+    if rejected_rows:
+        data["rejected"] = rejected_rows
     tmp_path = local_path.with_suffix(local_path.suffix + ".tmp")
     with open(tmp_path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
