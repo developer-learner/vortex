@@ -1,52 +1,22 @@
 {
   "version": 1,
-  "erd_version": 56,
+  "erd_version": 57,
   "tasks": [
     {
       "id": "T1",
-      "file": "src/vortex/catalog.py",
+      "file": "src/vortex/catalog_synth.py",
       "depends_on": [],
-      "brief": "Add a pydantic model `RejectedEntry` with fields `public_id: str | None = None`, `reason: str`, `raw: object = None`. `raw` is the row as it was in the file, any JSON value. Give `Catalog` a field `rejected: list[RejectedEntry] = Field(default_factory=list)`; the duplicate checks keep looking at `entries` only.\n\nLog through a module logger: add `log = logging.getLogger(__name__)` near the top and call `log.warning(\"...%s\", value)`, never `logging.warning(...)`.\n\nChange only the local-file half of `load_catalog(path, local_path=None)`. Load `path` exactly as today, so a bad config file still raises. Then, when `local_path` exists:\n1. Parse it with `json.loads(local_path.read_text(encoding=\"utf-8\"))`. On `ValueError`, or when the result is not a dict whose \"entries\" value is a list: `os.replace(local_path, local_path.with_name(local_path.name + \".unreadable\"))` and add one `RejectedEntry(public_id=None, reason=\"local catalog unreadable: \" + detail + \"; moved to \" + new name, raw=None)`.\n2. Otherwise walk the rows in order. A rejection's `public_id` is the row's \"public_id\" when the row is a dict and that value is a str, else None. A row that is not a dict, or whose `CatalogEntry.model_validate({**row, \"origin\": \"local\"})` raises `ValidationError`, gets reason \"invalid entry: \" plus the first error's msg. A valid row whose public id is taken gets \"duplicate public id \" plus the id; one whose port is taken gets \"duplicate port \" plus the port and \" (used by \" plus the other id and \")\". Taken means used by a config entry or an earlier accepted local row. Every rejected row gets `raw=row`.\n3. Build the `Catalog` from config entries then accepted local entries, with `rejected=` the list, and log each rejection.\n\n`save_local_entries(catalog, local_path)`: the file keeps exactly one key, \"entries\". Build one list annotated `list[object]`: first the `model_dump(mode=\"json\")` of every origin \"local\" entry, as today, then the `raw` of every rejected entry whose `raw` is not None, unchanged, in order. Write `{\"entries\": that list}` the same atomic way as today. There is no separate key for rejected rows.\n\nTypes must pass `mypy --explicit-package-bases src/`: `raw` is `object`, so any list that receives it is `list[object]`.\n\nSelf-check: after a save, \"entries\" ends with the set-aside rows (a clashing dict, the string \"not a row\") exactly as written.",
+      "brief": "Give `synthesize_entry` a new keyword parameter `models_root: Path = LMSTUDIO_MODELS_ROOT`, after `binaries`. Import `LMSTUDIO_MODELS_ROOT` from `.discovery` on the existing `from .discovery import ...` line, and `from pathlib import Path`.\n\nAdd a helper `_resolve_gguf(reported: str, models_root: Path) -> str` that returns the file path to use or raises `SynthesisError`:\n1. If `Path(reported).is_file()`, return `reported` unchanged.\n2. If `Path(reported)` is inside `models_root` (use `Path(reported).is_relative_to(models_root)`), let `rel` be the path relative to `models_root` and collect `sorted(p for p in models_root.glob(\"*/\" + str(rel)) if p.is_file())`. Exactly one match: return `str(match)`. Two or more: raise `SynthesisError(\"ambiguous model file \" + str(rel) + \": \" + str(count) + \" folders hold it\")`.\n3. Otherwise raise `SynthesisError(\"model file not found: \" + reported)`.\n\nIn `synthesize_entry`, keep the existing order of checks. Right after the architecture check, when `model.fmt == \"gguf\"`, set the path to `_resolve_gguf(model.path, models_root)`; for every other format the path stays `model.path`. Use that path everywhere after this point: the \"already in the catalog\" comparison with entries' `source_path` and `launch_command`, the `-m` argument, `upstream_alias`, and `source_path`.\n\nMLX and MTPLX synthesis stay exactly as they are.\n\nSelf-check: a GGUF model whose reported file is missing but exists once under `models_root/<one folder>/` gets an entry whose `-m` and `source_path` are that existing file.",
       "contracts": [],
       "tests": [
-        "tests/test_catalog_local.py::test_a_clean_local_file_sets_nothing_aside",
-        "tests/test_catalog_local.py::test_earlier_local_row_wins_a_local_collision",
-        "tests/test_catalog_local.py::test_invalid_local_rows_are_set_aside",
-        "tests/test_catalog_local.py::test_local_file_without_an_entries_list_is_moved_aside",
-        "tests/test_catalog_local.py::test_local_rows_colliding_with_config_are_set_aside",
-        "tests/test_catalog_local.py::test_save_after_an_unreadable_file_keeps_the_moved_copy",
-        "tests/test_catalog_local.py::test_save_writes_set_aside_rows_back_unchanged",
-        "tests/test_catalog_local.py::test_unreadable_local_file_is_moved_aside",
-        "tests/test_catalog_rejected_api.py::test_add_keeps_set_aside_rows_in_the_local_file",
-        "tests/test_catalog_rejected_api.py::test_healthy_local_entry_is_served_beside_a_set_aside_row"
-      ]
-    },
-    {
-      "id": "T2",
-      "file": "src/vortex/app.py",
-      "depends_on": [
-        "T1"
-      ],
-      "brief": "In the `GET /api/catalog` handler, add a top-level key `\"rejected\"` beside the existing `\"entries\"` key of the response. Its value is `[{\"public_id\": r.public_id, \"reason\": r.reason} for r in catalog.rejected]`, using the catalog object the handler already reads, so it is an empty list when nothing was set aside. Do not include `raw`. Leave the `entries` rows and every other route unchanged.\n\nSelf-check: the response for a catalog with no rejected rows is the old response plus `\"rejected\": []`.",
-      "contracts": [],
-      "tests": [
-        "tests/test_catalog_rejected_api.py::test_catalog_lists_set_aside_rows_with_reasons",
-        "tests/test_catalog_rejected_api.py::test_catalog_rejected_is_empty_when_every_row_loads"
-      ]
-    },
-    {
-      "id": "T3",
-      "file": "src/vortex/ui.py",
-      "depends_on": [
-        "T2"
-      ],
-      "brief": "Add one container directly above the catalog table: `<div id=\"rejectedrows\" class=\"rejected\" hidden></div>`.\n\nAdd this function beside the other render functions:\n`function renderRejected(list) {` \u2014 get `document.getElementById(\"rejectedrows\")`; when `list` is missing or empty set `.hidden = true`, clear its innerHTML and return. Otherwise build `\"<strong>Not loaded from catalog.local.json</strong><ul>\"`, then for each item `var rj = list[i];` add `\"<li>\" + esc(rj.public_id || \"whole file\") + \": \" + esc(rj.reason) + \"</li>\"`, close the list, assign innerHTML, and set `.hidden = false`.\n\nIn the code that handles the `/api/catalog` response (where it reads `.entries`), add a call `renderRejected(data.rejected)`, written with whatever name that code already uses for the parsed response in place of `data`.\n\nUse `rj` for these rows; the names `m` and `s` are reserved for catalog and status fields. Add CSS `.rejected { color: #f0b429; margin: 8px 0; }` with the other styles.\n\nSelf-check: `renderRejected` appears at least twice in the page, and the container starts hidden.",
-      "contracts": [],
-      "tests": [
-        "tests/test_ui_rejected_rows.py::test_catalog_poll_feeds_the_renderer",
-        "tests/test_ui_rejected_rows.py::test_page_has_a_hidden_rejected_section",
-        "tests/test_ui_rejected_rows.py::test_renderer_hides_the_section_when_the_list_is_empty",
-        "tests/test_ui_rejected_rows.py::test_renderer_titles_and_lists_each_row_escaped"
+        "tests/test_catalog_synth.py::test_gguf_model_becomes_a_llama_server_entry",
+        "tests/test_gguf_resolution.py::test_a_missing_gguf_is_refused",
+        "tests/test_gguf_resolution.py::test_a_resolved_file_already_served_is_refused",
+        "tests/test_gguf_resolution.py::test_add_all_new_skips_a_missing_gguf_with_its_reason",
+        "tests/test_gguf_resolution.py::test_add_reports_a_missing_gguf_and_saves_nothing",
+        "tests/test_gguf_resolution.py::test_an_ambiguous_gguf_is_refused",
+        "tests/test_gguf_resolution.py::test_an_existing_reported_file_is_used_as_is",
+        "tests/test_gguf_resolution.py::test_reported_path_without_its_folder_resolves_to_the_real_shard"
       ]
     }
   ]
