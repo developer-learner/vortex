@@ -14,6 +14,7 @@ Terms (see docs/GLOSSARY.md):
 from __future__ import annotations
 
 import json
+import logging
 import os
 from pathlib import Path
 from typing import Literal
@@ -81,10 +82,19 @@ class CatalogEntry(BaseModel):
         return v
 
 
+class RejectedEntry(BaseModel):
+    """A local entry that could not be loaded."""
+
+    public_id: str | None = None
+    reason: str
+    raw: dict[str, object] | None = None
+
+
 class Catalog(BaseModel):
     """The full set of loadable models (config-first)."""
 
     entries: list[CatalogEntry] = Field(default_factory=list)
+    rejected: list[RejectedEntry] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _check_uniqueness(self) -> Catalog:
@@ -156,20 +166,80 @@ def load_catalog(path: Path, local_path: Path | None = None) -> Catalog:
     with open(path, encoding="utf-8") as f:
         raw = json.load(f)
     try:
-        catalog = Catalog.model_validate(raw)
+        config_catalog = Catalog.model_validate(raw)
     except ValidationError as exc:
         raise ValueError(f"catalog {path} invalid: {exc}") from exc
+    config_entries = list(config_catalog.entries)
+    rejected: list[RejectedEntry] = []
+    accepted_local: list[CatalogEntry] = []
+    taken_ids: dict[str, str] = {e.public_id: e.runtime for e in config_entries}
+    taken_ports: dict[int, str] = {e.port: e.public_id for e in config_entries}
     if local_path is not None and local_path.exists():
-        with open(local_path, encoding="utf-8") as f:
-            local_raw = json.load(f)
-        local_entries = local_raw.get("entries", [])
-        for row in local_entries:
-            row["origin"] = "local"
-        merged_raw = {"entries": [e.model_dump() for e in catalog.entries] + local_entries}
         try:
-            catalog = Catalog.model_validate(merged_raw)
-        except ValidationError as exc:
-            raise ValueError(f"merged catalog invalid: {exc}") from exc
+            local_raw = json.loads(local_path.read_text(encoding="utf-8"))
+        except ValueError as exc:
+            unreadable_name = local_path.name + ".unreadable"
+            os.replace(local_path, local_path.with_name(unreadable_name))
+            rejected.append(RejectedEntry(
+                public_id=None,
+                reason=f"local catalog unreadable: {exc}; moved to {unreadable_name}",
+                raw=None,
+            ))
+            logging.warning("local catalog unreadable: %s; moved to %s", exc, unreadable_name)
+        else:
+            if not isinstance(local_raw, dict) or not isinstance(local_raw.get("entries"), list):
+                unreadable_name = local_path.name + ".unreadable"
+                os.replace(local_path, local_path.with_name(unreadable_name))
+                detail = "expected dict with 'entries' list"
+                rejected.append(RejectedEntry(
+                    public_id=None,
+                    reason=f"local catalog unreadable: {detail}; moved to {unreadable_name}",
+                    raw=None,
+                ))
+                logging.warning("local catalog unreadable: %s; moved to %s", detail, unreadable_name)
+            else:
+                for row in local_raw["entries"]:
+                    pid: str | None = None
+                    if isinstance(row, dict):
+                        pid_val = row.get("public_id")
+                        if isinstance(pid_val, str):
+                            pid = pid_val
+                    if not isinstance(row, dict):
+                        rej = RejectedEntry(public_id=None, reason="invalid entry: expected dict", raw=row)
+                        rejected.append(rej)
+                        logging.warning("rejected local entry: %s", rej.reason)
+                        continue
+                    try:
+                        entry = CatalogEntry.model_validate({**row, "origin": "local"})
+                    except ValidationError as exc:
+                        first_msg = exc.errors()[0]["msg"]
+                        rej = RejectedEntry(public_id=pid, reason=f"invalid entry: {first_msg}", raw=row)
+                        rejected.append(rej)
+                        logging.warning("rejected local entry: %s", rej.reason)
+                        continue
+                    if entry.public_id in taken_ids:
+                        rej = RejectedEntry(
+                            public_id=entry.public_id,
+                            reason=f"duplicate public id {entry.public_id}",
+                            raw=row,
+                        )
+                        rejected.append(rej)
+                        logging.warning("rejected local entry: %s", rej.reason)
+                        continue
+                    if entry.port in taken_ports:
+                        other_id = taken_ports[entry.port]
+                        rej = RejectedEntry(
+                            public_id=entry.public_id,
+                            reason=f"duplicate port {entry.port} (used by {other_id})",
+                            raw=row,
+                        )
+                        rejected.append(rej)
+                        logging.warning("rejected local entry: %s", rej.reason)
+                        continue
+                    accepted_local.append(entry)
+                    taken_ids[entry.public_id] = entry.runtime
+                    taken_ports[entry.port] = entry.public_id
+    catalog = Catalog(entries=config_entries + accepted_local, rejected=rejected)
     catalog.assert_unique_public_ids()
     catalog.assert_unique_ports()
     return catalog
@@ -180,6 +250,9 @@ def save_local_entries(catalog: Catalog, local_path: Path) -> None:
     local_entries = [
         e.model_dump(mode="json") for e in catalog.entries if e.origin == "local"
     ]
+    for rej in catalog.rejected:
+        if rej.raw is not None:
+            local_entries.append(rej.raw)
     data = {"entries": local_entries}
     tmp_path = local_path.with_suffix(local_path.suffix + ".tmp")
     with open(tmp_path, "w", encoding="utf-8") as f:
