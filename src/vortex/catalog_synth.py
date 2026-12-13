@@ -8,8 +8,8 @@ from pathlib import Path
 from .catalog import Catalog, CatalogEntry
 from .discovery import LMSTUDIO_MODELS_ROOT, DiscoveredModel
 from .labels import describe
-from .mtplx_entry import mtplx_entry, repo_id_for
 from .gguf_launch import gguf_launch_command, llama_server_binary
+from .mtplx_entry import mtplx_entry, repo_id_for
 
 PORT_RANGE = range(8200, 8300)
 RUNTIME_BINARIES = {"mlx": "/opt/homebrew/bin/mlx-serve",
