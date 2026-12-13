@@ -1,4 +1,4 @@
-"""Frozen suite v39: add / add-new / remove routes (AC-31..AC-34).
+"""Frozen suite v39/v57 (beta-gguf now points at a real fixture file, AC-72): add / add-new / remove routes (AC-31..AC-34).
 
 Observes only the locked surface: vortex.app:build_app with an injected
 model_discovery and local_catalog_path, and the declared routes. Discovery is
@@ -35,7 +35,7 @@ def _model(key: str, path: str | None, fmt: str = "mlx", arch: str | None = "qwe
 
 LIBRARY = [
     _model("alpha-mlx", "/models/pub/Alpha-MLX-4bit"),
-    _model("beta-gguf", "/models/pub/Beta/Beta-Q4_K_M.gguf", fmt="gguf"),
+    _model("beta-gguf", str(TESTS_DIR / "fixtures/pub/Beta/Beta-Q4_K_M.gguf"), fmt="gguf"),
     _model("nomic-embed", "/models/nomic/embed.gguf", fmt="gguf", arch=None),
     _model("served-already", "/models/pub/Served"),
 ]
