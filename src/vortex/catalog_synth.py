@@ -96,6 +96,7 @@ def synthesize_entry(model: DiscoveredModel, catalog: Catalog,
             architecture=model.architecture,
             max_context=model.max_context,
         )
+        net = []
     # Plain GiB (size / 1024^3), the unit the catalog and Activity Monitor
     # use (CEO 2026-10-11); the old size+10%-in-decimal-GB estimate mixed
     # units with the admission budget. Exclusive above 40 GiB, as before.

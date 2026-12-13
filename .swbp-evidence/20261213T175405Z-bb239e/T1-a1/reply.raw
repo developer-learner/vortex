@@ -1,0 +1,40 @@
+<<<<<<< SEARCH
+    net = ["--host", "127.0.0.1", "--port", str(port)]
+    labels = describe(path, fmt, model.quantization, model.architecture)
+    if fmt == "mlx":
+        rt, eng, cmd = "mlx-serve", "mlx-serve", [binaries[fmt], "--model", path, "--serve"]
+        if labels.has_mtp:
+            # mlx-serve only auto-enables MTP on dense models; force it for MoE too.
+            net = [*net, "--mtp"]
+    else:
+        alias = os.path.basename(path.rstrip("/"))
+        rt, eng = "llama-server", "llama.cpp"
+        cmd = gguf_launch_command(
+            binaries["gguf"],
+            path,
+            port,
+            alias=alias,
+            architecture=model.architecture,
+            max_context=model.max_context,
+        )
+=======
+    net = ["--host", "127.0.0.1", "--port", str(port)]
+    labels = describe(path, fmt, model.quantization, model.architecture)
+    if fmt == "mlx":
+        rt, eng, cmd = "mlx-serve", "mlx-serve", [binaries[fmt], "--model", path, "--serve"]
+        if labels.has_mtp:
+            # mlx-serve only auto-enables MTP on dense models; force it for MoE too.
+            net = [*net, "--mtp"]
+    else:
+        alias = os.path.basename(path.rstrip("/"))
+        rt, eng = "llama-server", "llama.cpp"
+        cmd = gguf_launch_command(
+            binaries["gguf"],
+            path,
+            port,
+            alias=alias,
+            architecture=model.architecture,
+            max_context=model.max_context,
+        )
+        net = []
+>>>>>>> REPLACE
