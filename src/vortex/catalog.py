@@ -16,6 +16,8 @@ from __future__ import annotations
 import json
 import logging
 import os
+
+_log = logging.getLogger(__name__)
 from pathlib import Path
 from typing import Literal
 
@@ -185,7 +187,7 @@ def load_catalog(path: Path, local_path: Path | None = None) -> Catalog:
                 reason=f"local catalog unreadable: {exc}; moved to {unreadable_name}",
                 raw=None,
             ))
-            logging.warning("local catalog unreadable: %s; moved to %s", exc, unreadable_name)
+            _log.warning("local catalog unreadable: %s; moved to %s", exc, unreadable_name)
         else:
             if not isinstance(local_raw, dict) or not isinstance(local_raw.get("entries"), list):
                 unreadable_name = local_path.name + ".unreadable"
@@ -196,7 +198,7 @@ def load_catalog(path: Path, local_path: Path | None = None) -> Catalog:
                     reason=f"local catalog unreadable: {detail}; moved to {unreadable_name}",
                     raw=None,
                 ))
-                logging.warning("local catalog unreadable: %s; moved to %s", detail, unreadable_name)
+                _log.warning("local catalog unreadable: %s; moved to %s", detail, unreadable_name)
             else:
                 for row in local_raw["entries"]:
                     pid: str | None = None
@@ -207,7 +209,7 @@ def load_catalog(path: Path, local_path: Path | None = None) -> Catalog:
                     if not isinstance(row, dict):
                         rej = RejectedEntry(public_id=None, reason="invalid entry: expected dict", raw=row)
                         rejected.append(rej)
-                        logging.warning("rejected local entry: %s", rej.reason)
+                        _log.warning("rejected local entry: %s", rej.reason)
                         continue
                     try:
                         entry = CatalogEntry.model_validate({**row, "origin": "local"})
@@ -215,7 +217,7 @@ def load_catalog(path: Path, local_path: Path | None = None) -> Catalog:
                         first_msg = exc.errors()[0]["msg"]
                         rej = RejectedEntry(public_id=pid, reason=f"invalid entry: {first_msg}", raw=row)
                         rejected.append(rej)
-                        logging.warning("rejected local entry: %s", rej.reason)
+                        _log.warning("rejected local entry: %s", rej.reason)
                         continue
                     if entry.public_id in taken_ids:
                         rej = RejectedEntry(
@@ -224,7 +226,7 @@ def load_catalog(path: Path, local_path: Path | None = None) -> Catalog:
                             raw=row,
                         )
                         rejected.append(rej)
-                        logging.warning("rejected local entry: %s", rej.reason)
+                        _log.warning("rejected local entry: %s", rej.reason)
                         continue
                     if entry.port in taken_ports:
                         other_id = taken_ports[entry.port]
@@ -234,7 +236,7 @@ def load_catalog(path: Path, local_path: Path | None = None) -> Catalog:
                             raw=row,
                         )
                         rejected.append(rej)
-                        logging.warning("rejected local entry: %s", rej.reason)
+                        _log.warning("rejected local entry: %s", rej.reason)
                         continue
                     accepted_local.append(entry)
                     taken_ids[entry.public_id] = entry.runtime
