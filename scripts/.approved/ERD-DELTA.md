@@ -1,41 +1,92 @@
-# ERD-DELTA v53 — explicit client model identity
+# ERD-DELTA v54 — catalog resilience (T13)
 
 ## Changed acceptance criteria
 
-AC-60 and AC-61 define a port-independent catalog identity. AC-62 exposes
-the selected runtime. AC-63, AC-64 and AC-65 protect a pinned request.
-Existing clients using only a public id keep today's behaviour.
+AC-66 and AC-67 set aside a duplicate or invalid row of
+`config/catalog.local.json` instead of stopping startup. Config entries come
+before every local row, and local rows are checked in file order, so the
+earlier entry wins. AC-68 moves an unreadable local file aside and starts with
+the config entries. AC-69 writes set-aside rows back unchanged on every save.
+AC-70 adds a `rejected` list to `/api/catalog`. AC-71 shows that list on the
+dashboard.
 
 ## Superseded acceptance criteria
 
-None.
+AC-35, its local-file half only: local rows are no longer "rejected exactly as
+config entries are". Duplicates inside `config/catalog.json` still stop
+startup. The frozen test
+`tests/test_catalog_local.py::test_local_entries_colliding_with_config_are_rejected`
+is replaced by `test_local_rows_colliding_with_config_are_set_aside`.
 
 ## Changed files
 
-- `src/vortex/model_identity.py` — NEW: pure catalog description.
-- `src/vortex/app.py` — EDIT: discovery and optional identity precondition.
+- `src/vortex/catalog.py` — EDIT: `RejectedEntry`, `Catalog.rejected`,
+  tolerant local merge in `load_catalog`, `save_local_entries` keeps
+  set-aside rows.
+- `src/vortex/app.py` — EDIT: `/api/catalog` gains the `rejected` list.
+- `src/vortex/ui.py` — EDIT: the "Not loaded from catalog.local.json"
+  section.
+
+The add, add-new and remove routes in `src/vortex/catalog_routes.py` need no
+change: they save through `save_local_entries(catalog, path)` with the live
+catalog, which now carries `rejected`.
 
 ## Test-to-file mapping
 
-* `tests/test_model_identity.py::test_identity_survives_port_and_label_changes` -> `src/vortex/model_identity.py`
-* `tests/test_model_identity.py::test_reused_port_distinguishes_variants` -> `src/vortex/model_identity.py`
-* `tests/test_client_identity.py::test_visible_model_details` -> `src/vortex/app.py`
-* `tests/test_client_identity.py::test_changed_selection_never_reaches_runtime` -> `src/vortex/app.py`
-* `tests/test_client_identity.py::test_matching_selection_preserves_routing` -> `src/vortex/app.py`
-* `tests/test_client_identity.py::test_unavailable_selection_stays_unavailable` -> `src/vortex/app.py`
+* `tests/test_catalog_local.py::test_local_rows_colliding_with_config_are_set_aside` -> `src/vortex/catalog.py`
+* `tests/test_catalog_local.py::test_earlier_local_row_wins_a_local_collision` -> `src/vortex/catalog.py`
+* `tests/test_catalog_local.py::test_invalid_local_rows_are_set_aside` -> `src/vortex/catalog.py`
+* `tests/test_catalog_local.py::test_a_clean_local_file_sets_nothing_aside` -> `src/vortex/catalog.py`
+* `tests/test_catalog_local.py::test_unreadable_local_file_is_moved_aside` -> `src/vortex/catalog.py`
+* `tests/test_catalog_local.py::test_local_file_without_an_entries_list_is_moved_aside` -> `src/vortex/catalog.py`
+* `tests/test_catalog_local.py::test_save_writes_set_aside_rows_back_unchanged` -> `src/vortex/catalog.py`
+* `tests/test_catalog_local.py::test_save_after_an_unreadable_file_keeps_the_moved_copy` -> `src/vortex/catalog.py`
+* `tests/test_catalog_rejected_api.py::test_add_keeps_set_aside_rows_in_the_local_file` -> `src/vortex/catalog.py`
+* `tests/test_catalog_rejected_api.py::test_healthy_local_entry_is_served_beside_a_set_aside_row` -> `src/vortex/catalog.py`
+* `tests/test_catalog_rejected_api.py::test_catalog_lists_set_aside_rows_with_reasons` -> `src/vortex/app.py`
+* `tests/test_catalog_rejected_api.py::test_catalog_rejected_is_empty_when_every_row_loads` -> `src/vortex/app.py`
+* `tests/test_ui_rejected_rows.py::test_page_has_a_hidden_rejected_section` -> `src/vortex/ui.py`
+* `tests/test_ui_rejected_rows.py::test_renderer_titles_and_lists_each_row_escaped` -> `src/vortex/ui.py`
+* `tests/test_ui_rejected_rows.py::test_renderer_hides_the_section_when_the_list_is_empty` -> `src/vortex/ui.py`
+* `tests/test_ui_rejected_rows.py::test_catalog_poll_feeds_the_renderer` -> `src/vortex/ui.py`
 
 ## Task DAG
 
-Task order: T1 (model_identity.py) -> T2 (app.py)
+Task order: T1 (catalog.py) -> T2 (app.py) -> T3 (ui.py)
 
-`src/vortex/app.py` depends on `src/vortex/model_identity.py`
+`src/vortex/app.py` depends on `src/vortex/catalog.py`
+`src/vortex/ui.py` depends on `src/vortex/app.py`
 
 ## Coder briefs (verbatim)
 
-### T1 — src/vortex/model_identity.py (replaces)
+### T1 — src/vortex/catalog.py (set aside bad local rows)
 
-Keep the describe_model catalog descriptor and existing SHA-256 logic through the end of _strip_port. Remove the entire trailing Self-checks section including its fixtures, _self_check function and invocation. Importing this production module should only declare the model interface, never run tests. Verification belongs exclusively in the frozen tests. Mentally verify that describe_model retains its five fields and all digest inputs are unchanged.
+Add a pydantic model `RejectedEntry` with fields `public_id: str | None = None`, `reason: str`, `raw: dict[str, object] | None = None`. Give `Catalog` a field `rejected: list[RejectedEntry] = Field(default_factory=list)`; the duplicate checks keep looking at `entries` only.
 
-### T2 — src/vortex/app.py (replaces)
+Change only the local-file half of `load_catalog(path, local_path=None)`. Load `path` exactly as today, so a bad config file still raises. Then, when `local_path` exists:
+1. Parse it with `json.loads(local_path.read_text(encoding="utf-8"))`. On `ValueError`, or when the result is not a dict whose "entries" value is a list: `os.replace(local_path, local_path.with_name(local_path.name + ".unreadable"))` and add one `RejectedEntry(public_id=None, reason="local catalog unreadable: <detail>; moved to <name>.unreadable", raw=None)`.
+2. Otherwise walk the rows in order. `public_id` for a rejection is the row's "public_id" when the row is a dict and that value is a str, else None. A row that is not a dict, or whose `CatalogEntry.model_validate({**row, "origin": "local"})` raises `ValidationError`, gets reason "invalid entry: <first error msg>". A valid row whose public id is already taken gets "duplicate public id <id>"; one whose port is taken gets "duplicate port <port> (used by <other id>)". Taken means used by a config entry or an earlier accepted local row. Rejected rows keep `raw=row`.
+3. Build the `Catalog` from config entries then accepted local entries, with `rejected=` the list. Log each rejection with `logging` at warning level using `%s` arguments.
 
-Correct the X-Vortex-Model-Identity check in src/vortex/app.py immediately after the 404 readiness check. It is a single RAW STRING, the value under the identity key in the dict returned by describe_model(entry). Compare identity_header directly to that one string, character for character. Remove both JSON conversions in that header check. Empty strings and malformed strings are ordinary mismatches. A present mismatch raises HTTPException 409 detail model_changed before either streaming or non-streaming forwarding. Missing header or matching digest continues normally. Keep the current GET /v1/models fields, alias handling, and sorted imports intact. Verify mentally that the digest copied directly from one discovery row succeeds while an empty string yields 409.
+`save_local_entries(catalog, local_path)`: after the local entries, append the `raw` of every rejected entry whose `raw` is not None, unchanged. Everything else in the file stays as it is.
+
+Self-check: a config row and a local row on the same port leave the config row loaded and one rejection mentioning "duplicate port".
+
+### T2 — src/vortex/app.py (rejected list on /api/catalog)
+
+In the `GET /api/catalog` handler, add a top-level key `"rejected"` beside the existing `"entries"` key of the response. Its value is `[{"public_id": r.public_id, "reason": r.reason} for r in catalog.rejected]`, using the catalog object the handler already reads, so it is an empty list when nothing was set aside. Do not include `raw`. Leave the `entries` rows and every other route unchanged.
+
+Self-check: the response for a catalog with no rejected rows is the old response plus `"rejected": []`.
+
+### T3 — src/vortex/ui.py (Not loaded section)
+
+Add one container directly above the catalog table: `<div id="rejectedrows" class="rejected" hidden></div>`.
+
+Add this function beside the other render functions:
+`function renderRejected(list) {` — get `document.getElementById("rejectedrows")`; when `list` is missing or empty set `.hidden = true`, clear its innerHTML and return. Otherwise build `"<strong>Not loaded from catalog.local.json</strong><ul>"`, then for each item `var rj = list[i];` add `"<li>" + esc(rj.public_id || "whole file") + ": " + esc(rj.reason) + "</li>"`, close the list, assign innerHTML, and set `.hidden = false`.
+
+In the code that handles the `/api/catalog` response (where it reads `.entries`), add a call `renderRejected(data.rejected)`, written with whatever name that code already uses for the parsed response in place of `data`.
+
+Use `rj` for these rows; the names `m` and `s` are reserved for catalog and status fields. Add CSS `.rejected { color: #f0b429; margin: 8px 0; }` with the other styles.
+
+Self-check: `renderRejected` appears at least twice in the page, and the container starts hidden.

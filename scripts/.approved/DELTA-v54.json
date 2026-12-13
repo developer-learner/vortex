@@ -1,0 +1,44 @@
+{
+  "changed_contract_ids": [],
+  "changed_tests": [
+    "tests/test_catalog_local.py::test_a_clean_local_file_sets_nothing_aside",
+    "tests/test_catalog_local.py::test_earlier_local_row_wins_a_local_collision",
+    "tests/test_catalog_local.py::test_invalid_local_rows_are_set_aside",
+    "tests/test_catalog_local.py::test_local_file_without_an_entries_list_is_moved_aside",
+    "tests/test_catalog_local.py::test_local_rows_colliding_with_config_are_set_aside",
+    "tests/test_catalog_local.py::test_save_after_an_unreadable_file_keeps_the_moved_copy",
+    "tests/test_catalog_local.py::test_save_writes_set_aside_rows_back_unchanged",
+    "tests/test_catalog_local.py::test_unreadable_local_file_is_moved_aside",
+    "tests/test_catalog_rejected_api.py::test_add_keeps_set_aside_rows_in_the_local_file",
+    "tests/test_catalog_rejected_api.py::test_catalog_lists_set_aside_rows_with_reasons",
+    "tests/test_catalog_rejected_api.py::test_catalog_rejected_is_empty_when_every_row_loads",
+    "tests/test_catalog_rejected_api.py::test_healthy_local_entry_is_served_beside_a_set_aside_row",
+    "tests/test_ui_rejected_rows.py::test_catalog_poll_feeds_the_renderer",
+    "tests/test_ui_rejected_rows.py::test_page_has_a_hidden_rejected_section",
+    "tests/test_ui_rejected_rows.py::test_renderer_hides_the_section_when_the_list_is_empty",
+    "tests/test_ui_rejected_rows.py::test_renderer_titles_and_lists_each_row_escaped"
+  ],
+  "retired_tests": [
+    "tests/test_catalog_local.py::test_local_entries_colliding_with_config_are_rejected"
+  ],
+  "verdict_only_tests": [
+    "tests/test_catalog_local.py::test_add_appends_and_rejects_duplicates",
+    "tests/test_catalog_local.py::test_entries_default_to_config_origin_and_no_source_path",
+    "tests/test_catalog_local.py::test_load_merges_the_local_file_as_local_origin",
+    "tests/test_catalog_local.py::test_load_without_a_local_file_is_just_the_config",
+    "tests/test_catalog_local.py::test_remove_only_removes_local_entries",
+    "tests/test_catalog_local.py::test_save_writes_only_local_entries_and_round_trips"
+  ],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/vortex/catalog.py",
+    "src/vortex/app.py",
+    "src/vortex/ui.py"
+  ],
+  "inventory_files": [
+    "src/vortex/catalog.py",
+    "src/vortex/app.py",
+    "src/vortex/ui.py"
+  ]
+}

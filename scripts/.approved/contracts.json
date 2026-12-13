@@ -1,12 +1,14 @@
 {
-  "erd_version": 51,
+  "erd_version": 54,
   "files": [
-    "src/vortex/model_identity.py",
-    "src/vortex/app.py"
+    "src/vortex/catalog.py",
+    "src/vortex/app.py",
+    "src/vortex/ui.py"
   ],
   "changed_files": [
-    "src/vortex/model_identity.py",
-    "src/vortex/app.py"
+    "src/vortex/catalog.py",
+    "src/vortex/app.py",
+    "src/vortex/ui.py"
   ],
   "entry_points": [
     "src.vortex.ui",
@@ -63,19 +65,24 @@
     "src.vortex.model_identity",
     "src.vortex.model_identity:describe_model"
   ],
+  "no_edit_files": [],
+  "smoke_checks": {},
   "modules": {
-    "src/vortex/model_identity.py": {
-      "exports": [
-        "describe_model"
-      ]
-    },
     "src/vortex/app.py": {
       "exports": [
         "build_app"
       ]
+    },
+    "src/vortex/catalog.py": {
+      "exports": [
+        "Catalog",
+        "CatalogEntry",
+        "RejectedEntry",
+        "load_catalog",
+        "save_local_entries"
+      ]
     }
   },
-  "no_edit_files": [],
   "externals": [
     {
       "id": "external:mtplx-pack-layout",
@@ -85,7 +92,6 @@
     }
   ],
   "test_mapping": {},
-  "smoke_checks": {},
   "routes": [
     {
       "id": "route:GET /",

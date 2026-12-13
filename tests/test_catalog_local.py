@@ -1,6 +1,7 @@
-"""Frozen suite v39: entry origin, the local catalog file, add/remove/save
+"""Frozen suite v39/v54: entry origin, the local catalog file, add/remove/save
 (AC-31, AC-34, AC-35 — the catalog-level half; the routes are in
-tests/test_catalog_add_api.py)."""
+tests/test_catalog_add_api.py). v54: a bad local row is set aside instead of
+stopping startup (AC-66..AC-69)."""
 
 from __future__ import annotations
 
@@ -8,7 +9,6 @@ import json
 from pathlib import Path
 
 import pytest
-from pydantic import ValidationError
 
 from vortex.catalog import Catalog, CatalogEntry, load_catalog, save_local_entries
 
@@ -56,15 +56,121 @@ def test_load_without_a_local_file_is_just_the_config(tmp_path: Path) -> None:
     assert [e.public_id for e in catalog.entries] == ["cfg"]
 
 
-def test_local_entries_colliding_with_config_are_rejected(tmp_path: Path) -> None:
-    """Duplicate ids or ports across the two files fail like config duplicates (AC-35)."""
+def test_local_rows_colliding_with_config_are_set_aside(tmp_path: Path) -> None:
+    """Config wins a collision; the local row is set aside with its reason (AC-66)."""
     config = _write(tmp_path / "catalog.json", [_raw("cfg", 8300)])
-    same_port = _write(tmp_path / "a.json", [_raw("other", 8300)])
-    with pytest.raises((ValueError, ValidationError), match="duplicate port"):
-        load_catalog(config, local_path=same_port)
-    same_id = _write(tmp_path / "b.json", [_raw("cfg", 8201)])
-    with pytest.raises((ValueError, ValidationError), match="duplicate public id"):
-        load_catalog(config, local_path=same_id)
+    local = _write(tmp_path / "catalog.local.json", [
+        _raw("other", 8300),
+        _raw("cfg", 8201),
+        _raw("ok", 8202),
+    ])
+    catalog = load_catalog(config, local_path=local)
+    assert [e.public_id for e in catalog.entries] == ["cfg", "ok"]
+    assert catalog.by_public_id("cfg").origin == "config"
+    assert catalog.by_public_id("cfg").port == 8300
+    assert catalog.by_public_id("ok").origin == "local"
+    assert [r.public_id for r in catalog.rejected] == ["other", "cfg"]
+    assert "duplicate port" in catalog.rejected[0].reason
+    assert "8300" in catalog.rejected[0].reason
+    assert "duplicate public id" in catalog.rejected[1].reason
+
+
+def test_earlier_local_row_wins_a_local_collision(tmp_path: Path) -> None:
+    """Among local rows, file order decides (AC-66)."""
+    config = _write(tmp_path / "catalog.json", [_raw("cfg", 8300)])
+    local = _write(tmp_path / "catalog.local.json", [
+        _raw("first", 8200),
+        _raw("second", 8200),
+        _raw("first", 8205),
+    ])
+    catalog = load_catalog(config, local_path=local)
+    assert [e.public_id for e in catalog.entries] == ["cfg", "first"]
+    assert catalog.by_public_id("first").port == 8200
+    assert [r.public_id for r in catalog.rejected] == ["second", "first"]
+    assert "duplicate port" in catalog.rejected[0].reason
+    assert "duplicate public id" in catalog.rejected[1].reason
+
+
+def test_invalid_local_rows_are_set_aside(tmp_path: Path) -> None:
+    """A row that is not a valid entry is set aside as 'invalid entry' (AC-67)."""
+    config = _write(tmp_path / "catalog.json", [_raw("cfg", 8300)])
+    local = _write(tmp_path / "catalog.local.json", [
+        {"public_id": "half"},
+        "not a row",
+        _raw("bad url", 8203),
+        _raw("good", 8204),
+    ])
+    catalog = load_catalog(config, local_path=local)
+    assert [e.public_id for e in catalog.entries] == ["cfg", "good"]
+    assert [r.public_id for r in catalog.rejected] == ["half", None, "bad url"]
+    for rejected in catalog.rejected:
+        assert rejected.reason.startswith("invalid entry")
+
+
+def test_a_clean_local_file_sets_nothing_aside(tmp_path: Path) -> None:
+    config = _write(tmp_path / "catalog.json", [_raw("cfg", 8300)])
+    local = _write(tmp_path / "catalog.local.json", [_raw("added", 8200)])
+    assert load_catalog(config, local_path=local).rejected == []
+    assert load_catalog(config).rejected == []
+
+
+def test_unreadable_local_file_is_moved_aside(tmp_path: Path) -> None:
+    """Broken JSON: start with config only and keep the text on disk (AC-68)."""
+    config = _write(tmp_path / "catalog.json", [_raw("cfg", 8300)])
+    local = tmp_path / "catalog.local.json"
+    local.write_text("{broken", encoding="utf-8")
+    catalog = load_catalog(config, local_path=local)
+    assert [e.public_id for e in catalog.entries] == ["cfg"]
+    assert len(catalog.rejected) == 1
+    assert catalog.rejected[0].public_id is None
+    assert "unreadable" in catalog.rejected[0].reason
+    kept = tmp_path / "catalog.local.json.unreadable"
+    assert kept.read_text(encoding="utf-8") == "{broken"
+    assert not local.exists()
+
+
+def test_local_file_without_an_entries_list_is_moved_aside(tmp_path: Path) -> None:
+    """Valid JSON of the wrong shape is unreadable too (AC-68)."""
+    config = _write(tmp_path / "catalog.json", [_raw("cfg", 8300)])
+    local = tmp_path / "catalog.local.json"
+    local.write_text(json.dumps([_raw("added", 8200)]), encoding="utf-8")
+    catalog = load_catalog(config, local_path=local)
+    assert [e.public_id for e in catalog.entries] == ["cfg"]
+    assert "unreadable" in catalog.rejected[0].reason
+    assert (tmp_path / "catalog.local.json.unreadable").exists()
+    assert not local.exists()
+
+
+def test_save_writes_set_aside_rows_back_unchanged(tmp_path: Path) -> None:
+    """Saving after an add keeps every set-aside row, after the local entries (AC-69)."""
+    config = _write(tmp_path / "catalog.json", [_raw("cfg", 8300)])
+    clash = _raw("clash", 8300)
+    half = {"public_id": "half", "note": "kept as written"}
+    local = _write(tmp_path / "catalog.local.json", [clash, _raw("ok", 8201), half])
+    catalog = load_catalog(config, local_path=local)
+    catalog.add(CatalogEntry.model_validate(_raw("new", 8202, origin="local")))
+    save_local_entries(catalog, local)
+    rows = json.loads(local.read_text(encoding="utf-8"))["entries"]
+    assert [r.get("public_id") for r in rows] == ["ok", "new", "clash", "half"]
+    assert rows[2] == clash
+    assert rows[3] == half
+    reloaded = load_catalog(config, local_path=local)
+    assert [e.public_id for e in reloaded.entries] == ["cfg", "ok", "new"]
+    assert [r.public_id for r in reloaded.rejected] == ["clash", "half"]
+
+
+def test_save_after_an_unreadable_file_keeps_the_moved_copy(tmp_path: Path) -> None:
+    """The moved-aside text survives later saves (AC-68, AC-69)."""
+    config = _write(tmp_path / "catalog.json", [_raw("cfg", 8300)])
+    local = tmp_path / "catalog.local.json"
+    local.write_text("{broken", encoding="utf-8")
+    catalog = load_catalog(config, local_path=local)
+    catalog.add(CatalogEntry.model_validate(_raw("new", 8202, origin="local")))
+    save_local_entries(catalog, local)
+    rows = json.loads(local.read_text(encoding="utf-8"))["entries"]
+    assert [r["public_id"] for r in rows] == ["new"]
+    kept = tmp_path / "catalog.local.json.unreadable"
+    assert kept.read_text(encoding="utf-8") == "{broken"
 
 
 def test_add_appends_and_rejects_duplicates() -> None:

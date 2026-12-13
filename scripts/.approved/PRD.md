@@ -599,3 +599,53 @@ even as ports change. A saved choice must never silently follow a replacement.
 Existing clients can omit the identity header. This protects a client's
 catalog selection, not an unreported in-place replacement of model bytes.
 The client picker, history and build-seat integration belong to later milestones.
+
+## Catalog resilience (v54)
+
+A mistake in the operator's local catalog file must not take Vortex down.
+On 2026-12-04 a hand-added row in `config/catalog.local.json` reused port
+8001, and Vortex refused to start (`merged catalog invalid: duplicate port
+8001`) until the row was fixed by hand. Every client routed through Vortex
+lost its models for that time.
+
+The CEO set the outcome on 2026-12-13: serve every healthy entry, show the
+rejected row and its reason on the dashboard, and never lose the row from
+disk. The TPM fixed the collision rule: the committed `config/catalog.json`
+always wins, and among local rows the earlier row in the file wins.
+
+Out of scope: an invalid committed `config/catalog.json` (it still stops
+startup, as today), editing or removing a rejected row from the dashboard
+(the operator fixes the file by hand and restarts), and Restart behaviour
+(T16).
+
+This replaces the local-file half of AC-35 ("rejecting duplicate ids or
+ports exactly as config entries are"). Local entries still merge at startup
+with origin "local".
+
+- **AC-66:** WHEN the daemon starts and a row of `config/catalog.local.json`
+  repeats the public id or the port of an entry already in the catalog, THE
+  SYSTEM SHALL keep the earlier entry (config entries come before every local
+  row, local rows in file order) and set the later row aside with a reason
+  naming the duplicate public id or port, such that startup succeeds and
+  every other entry is loadable.
+- **AC-67:** WHEN the daemon starts and a row of `config/catalog.local.json`
+  is not a valid catalog entry, THE SYSTEM SHALL set that row aside with a
+  reason beginning "invalid entry", such that startup succeeds and every
+  other entry is loadable.
+- **AC-68:** IF `config/catalog.local.json` cannot be read as an object with
+  an "entries" list, THEN THE SYSTEM SHALL move it to
+  `catalog.local.json.unreadable` beside it, start with the config entries
+  only, and record one rejection with no public id whose reason contains
+  "unreadable", such that startup succeeds and the original text is kept on
+  disk.
+- **AC-69:** WHEN the local catalog is saved after an add or a remove, THE
+  SYSTEM SHALL write every set-aside row back to the file unchanged after the
+  local entries, such that a set-aside row is never lost and is set aside
+  again on the next start.
+- **AC-70:** THE `/api/catalog` response SHALL carry a "rejected" list with
+  one `{"public_id", "reason"}` object per set-aside row (an empty list when
+  none), such that a client can see what was not loaded and why.
+- **AC-71:** WHILE the catalog has set-aside rows, THE dashboard SHALL show
+  a section titled "Not loaded from catalog.local.json" listing each row's
+  public id (or "whole file") and reason, and SHALL hide that section when
+  there are none, such that a rejected row is never silent.
