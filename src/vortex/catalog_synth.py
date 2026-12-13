@@ -3,13 +3,10 @@ from __future__ import annotations
 
 import os
 import re
-
-from pathlib import Path
-
 from pathlib import Path
 
 from .catalog import Catalog, CatalogEntry
-from .discovery import DiscoveredModel, LMSTUDIO_MODELS_ROOT
+from .discovery import LMSTUDIO_MODELS_ROOT, DiscoveredModel
 from .labels import describe
 from .mtplx_entry import mtplx_entry, repo_id_for
 
@@ -41,6 +38,7 @@ def _resolve_gguf(reported: str, models_root: Path) -> str:
 
 def synthesize_entry(model: DiscoveredModel, catalog: Catalog,
                      binaries: dict[str, str] = RUNTIME_BINARIES,
+                     *,
                      models_root: Path = LMSTUDIO_MODELS_ROOT) -> CatalogEntry:
     path, fmt = model.path, model.fmt
     if path is None:
