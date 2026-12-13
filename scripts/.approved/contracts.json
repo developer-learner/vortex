@@ -1,11 +1,9 @@
 {
-  "erd_version": 59,
+  "erd_version": 61,
   "files": [
-    "src/vortex/gguf_launch.py",
     "src/vortex/catalog_synth.py"
   ],
   "changed_files": [
-    "src/vortex/gguf_launch.py",
     "src/vortex/catalog_synth.py"
   ],
   "entry_points": [
@@ -84,6 +82,7 @@
       "notes": "Source build 1.1.1-dev 8b42ea7 serves Qwen4; Homebrew 1.1.0 fails with unknown pre-tokenizer type 'qwen4' (operator-reported 2026-12-04). Flags used: -m, --host, --port, --alias, --jinja, -ngl, -c, --mmproj, --spec-type draft-mtp, --spec-draft-n-max."
     }
   ],
+  "test_mapping": {},
   "modules": {
     "src/vortex/catalog_synth.py": {
       "exports": [
@@ -92,17 +91,8 @@
         "SynthesisError",
         "synthesize_entry"
       ]
-    },
-    "src/vortex/gguf_launch.py": {
-      "exports": [
-        "DEFAULT_LLAMA_SERVER",
-        "find_mmproj",
-        "gguf_launch_command",
-        "llama_server_binary"
-      ]
     }
   },
-  "test_mapping": {},
   "routes": [
     {
       "id": "route:GET /",

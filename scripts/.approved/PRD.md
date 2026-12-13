@@ -713,3 +713,13 @@ and changing entries that already exist.
 - **AC-78:** WHEN the model reports a maximum context, THE launch command
   SHALL add `-c` with the smaller of that value and 131072; with no reported
   value it SHALL add nothing, such that a huge context never exhausts memory.
+
+## One copy of each launch flag (v61)
+
+The v59/v60 build appended a second `--host 127.0.0.1 --port <port>` after
+the launch command (seen on the host, 2026-12-13). llama-server takes the
+last value, so loads worked, but the entry no longer matched AC-75.
+
+- **AC-79:** THE launch command of an added GGUF model SHALL be exactly the
+  command AC-75..AC-78 describe, with each flag once, such that the saved
+  entry reads the same as the launcher it reproduces.

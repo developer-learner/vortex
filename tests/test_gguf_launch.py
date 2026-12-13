@@ -1,4 +1,4 @@
-"""Frozen suite v59: a working llama.cpp launch for added GGUF models (AC-74..AC-78).
+"""Frozen suite v59/v61: a working llama.cpp launch for added GGUF models (AC-74..AC-78).
 
 The flags are the ones the reference launcher
 `~/.lmstudio/models/unsloth/Qwen4-35B-A3B-GGUF/start-qwen4.sh` uses, checked
@@ -123,6 +123,9 @@ def test_synthesized_qwen4_entry_uses_the_given_binary_and_features(tmp_path: Pa
     binaries = {**RUNTIME_BINARIES, "gguf": SOURCE_BUILD}
     entry = synthesize_entry(model, Catalog(), binaries=binaries, models_root=tmp_path)
     cmd = entry.launch_command
+    assert cmd == gguf_launch_command(SOURCE_BUILD, str(shard), entry.port,
+                                      alias=entry.upstream_alias, architecture="qwen4exp",
+                                      max_context=1_048_576), "no flag repeated or added"
     assert cmd[0] == SOURCE_BUILD
     assert _value(cmd, "--port") == str(entry.port)
     assert _value(cmd, "--mmproj") == str(mmproj)
@@ -139,3 +142,5 @@ def test_add_uses_the_configured_binary_by_default(tmp_path: Path) -> None:
         fmt="gguf", source="lmstudio", path=str(plain))
     entry = synthesize_entry(model, Catalog(), models_root=tmp_path)
     assert entry.launch_command[0] == llama_server_binary()
+    for flag in ("-m", "--host", "--port", "--alias", "--jinja", "-ngl", "-c"):
+        assert entry.launch_command.count(flag) == 1, flag
