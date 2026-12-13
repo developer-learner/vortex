@@ -606,3 +606,7 @@
 - Pipeline observation: the planning-only v56 freeze made subtree re-plan
   refuse ("file(s) left the inventory") and fall back to full plan emission.
   It still planned correctly.
+
+## Results
+
+  Delta-mapped frozen tests green against spec v58 — feature done (verdict scope: mapped tests only, D-112). Feature built and validated. Existing tests: no regressions — 38 passed, 0 skipped, 0 known failing.
