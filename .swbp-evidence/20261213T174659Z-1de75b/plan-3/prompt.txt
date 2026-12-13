@@ -1,0 +1,221 @@
+Decompose the frozen ERD into atomic ONE-FILE tasks and reply with ONLY the plan as JSON matching the schema you were given — no prose, no markdown fence. SCHEMA — name these keys verbatim; the validator rejects any others. Top-level object: {"erd_version": N, "version": N, "tasks": [ ... ]} — the tasks array is under the key "tasks" (never "plan"). Each task object has EXACTLY these six keys: {"id": "...", "file": "...", "depends_on": [], "brief": "...", "contracts": [], "tests": ["<node-id>", ...]}. The names test_nodes, acceptance, regression, and status are NOT valid task keys and are rejected. CONTRACT IDS — the task "contracts" array holds ONLY exact strings from the valid-id list the shell prints after this rule (or is empty). Copy ids VERBATIM: a registered id is its exact string — never convert a file path to dotted form (src/api/models.py is a path; "src.api.models" is not a registered id), never add or drop a file extension, never invent a prefix. The validator rejects any contracts entry not on the list. Valid contract ids (copy verbatim): src/vortex/gguf_launch.py, src/vortex/catalog_synth.py, src.vortex.catalog_synth, src.vortex.catalog_synth:synthesize_entry, src.vortex.catalog_synth:SynthesisError, src.vortex.catalog_synth:PORT_RANGE, src.vortex.catalog_synth:RUNTIME_BINARIES, src.vortex.gguf_launch, src.vortex.gguf_launch:DEFAULT_LLAMA_SERVER, src.vortex.gguf_launch:find_mmproj, src.vortex.gguf_launch:gguf_launch_command, src.vortex.gguf_launch:llama_server_binary ERD-DELTA active packet is the authoritative current-change slice; it includes every skipped freeze since the last successful milestone. The test-nodeids block is the required frozen milestone scope. Map every listed node-id. Requirements: exactly one task per file in this exact active inventory and no others: src/vortex/gguf_launch.py, src/vortex/catalog_synth.py. Every test node-id in test-nodeids that exercises an active-inventory file maps to exactly one task (the task after which it should pass, given its depends_on) — node-ids testing only carried-forward files are handled by the shell: do NOT map them and do NOT emit a 'regression' key (the validator rejects it); the full-suite fallback may contain carried tests; the frozen milestone scope requires every listed test. Placement is gate-owned, never yours: a node-id pinned by contracts.json's test_mapping is auto-placed by the gate at the task owning its pinned file; a node-id from a Playwright-importing test file with no mapping entry is auto-placed at the DAG's final task (D-64) — map every node-id where natural and add NO depends_on edges for this. Every task's contracts list uses ids that exist in contracts.json; when no registered id covers a file, use an empty contracts array and never invent one. Every brief self-contained per BLUEPRINT.md Rule 8 (exact path, signatures, inputs/outputs, acceptance) — the coder sees only the brief. For an EXISTING file (D-59 edit mode: the coder gets the file content and emits anchored SEARCH/REPLACE blocks; carried behavior is structurally untouched) the brief describes ONLY the change from current behavior — do NOT restate what the file already does (the plan gate rejects an existing-file brief that backticks a symbol the file already defines but the active ERD-delta packet never names as changed — restated carried behavior, D-133); for a NEW file the brief describes the whole file (target under 150 lines). Do NOT include a smoke_check field — smoke checks are TPM-authored and live in contracts.json. Set erd_version to 60. Set the top-level version key to an integer >= 1 (1 for a fresh plan; bump it on every re-emit). NO status fields. The previous plan failed validation with these errors — fix all of them: PLAN GATE FAIL: task T1 claims contract(s) ['src.vortex.catalog_synth', 'src.vortex.catalog_synth:PORT_RANGE', 'src.vortex.catalog_synth:RUNTIME_BINARIES', 'src.vortex.catalog_synth:SynthesisError', 'src.vortex.catalog_synth:synthesize_entry'] that are unchanged in the active milestone delta range and pinned to its own file 'src/vortex/catalog_synth.py' — a task claims only contracts this milestone changed and interfaces it directly depends on; unchanged self-owned contracts must not ride (v99: GET-only milestone claiming PUT/DELETE). Trim these claims or the milestone's acceptance and invalidation both over-reach.
+
+### standing (.pipeline-state/standing-summary.md)
+```
+# ERD — vortex M1: operator dashboard (erd_version 1)
+
+Stack: the existing FastAPI app (`src/vortex/app.py`, package `vortex`).
+NO new dependencies, NO new files beyond the one below, NO external
+assets (everything inline in one HTML document). Zero new endpoints.
+
+The dashboard's design source is `examples/ui-demo/index.html` (committed,
+CEO-approved look). Task 1 PORTS that document into Python; task 2 WIRES
+the route. The JS logic is already proven — port it verbatim except for
+the exact adjustments listed.
+
+## Constraints (both files)
+
+Type hints on the new function signature. No new imports beyond
+`UI_PAGE`. No global mutable state. No external asset references
+(no `src="http…"` / `href="http…"` anywhere in the page). Each file
+under 300 lines. No TODO comments. No print/logging in ui.py.
+
+## File map
+
+(no architecture file bullets)
+
+```
+
+### ERD-delta (.pipeline-state/active-erd-delta.md)
+```
+## Active freeze instructions — compacted v59..v60
+
+<!-- latest freeze preamble: v60 -->
+# ERD-DELTA v60 — llama.cpp launch, task ids (T15), planning-only
+
+<!-- active freeze section: v59 -->
+## Changed acceptance criteria
+
+AC-74: the llama-server binary comes from `config/runtimes.local.json` when
+it names an absolute path, else Homebrew. AC-75: every added GGUF entry
+launches with `-m`, host, port, `--alias`, `--jinja` and `-ngl 99`. AC-76:
+`--mmproj` when exactly one projector file sits beside or above the model
+file. AC-77: MTP drafting for architecture `qwen4exp` only. AC-78: `-c` capped
+at 131072 when the model reports a context.
+
+<!-- active freeze section: v59 -->
+## Superseded acceptance criteria
+
+AC-28 is refined, not retired: the llama-server launch now carries the flags
+above. The frozen test
+`tests/test_catalog_synth.py::test_gguf_model_becomes_a_llama_server_entry`
+is restaged to pass `binaries=RUNTIME_BINARIES` explicitly, so it no longer
+depends on the host's `config/runtimes.local.json`.
+
+<!-- active freeze section: v60 -->
+## Changed acceptance criteria
+
+None. Planning-only repair: v59 numbered `src/vortex/catalog_synth.py` T2,
+but the carried plan already holds it as T1, so the plan gate refused the
+synthesized plan. The same two briefs, unchanged in content, under the
+carried id for `catalog_synth.py` and a new id T2 for the new module.
+
+<!-- active freeze section: v60 -->
+## Superseded acceptance criteria
+
+None.
+
+<!-- active freeze section: v60 -->
+## Changed files
+
+None.
+
+<!-- active freeze section: v60 -->
+## Test-to-file mapping
+
+None.
+
+## Test-to-file mapping (active, deduplicated)
+
+* `tests/test_gguf_launch.py::test_binary_defaults_to_homebrew_without_a_runtimes_file` -> `src/vortex/gguf_launch.py`
+* `tests/test_gguf_launch.py::test_binary_comes_from_the_runtimes_file` -> `src/vortex/gguf_launch.py`
+* `tests/test_gguf_launch.py::test_an_invalid_runtimes_file_falls_back_to_homebrew` -> `src/vortex/gguf_launch.py`
+* `tests/test_gguf_launch.py::test_mmproj_is_found_above_or_beside_the_model_file` -> `src/vortex/gguf_launch.py`
+* `tests/test_gguf_launch.py::test_no_or_several_mmproj_files_mean_text_only` -> `src/vortex/gguf_launch.py`
+* `tests/test_gguf_launch.py::test_qwen4_launch_matches_the_reference_launcher` -> `src/vortex/gguf_launch.py`
+* `tests/test_gguf_launch.py::test_a_plain_model_gets_only_the_basic_launch` -> `src/vortex/gguf_launch.py`
+* `tests/test_gguf_launch.py::test_synthesized_qwen4_entry_uses_the_given_binary_and_features` -> `src/vortex/catalog_synth.py`
+* `tests/test_gguf_launch.py::test_add_uses_the_configured_binary_by_default` -> `src/vortex/catalog_synth.py`
+* `tests/test_catalog_synth.py::test_gguf_model_becomes_a_llama_server_entry` -> `src/vortex/catalog_synth.py`
+
+## Task DAG (active, deduplicated)
+
+`src/vortex/catalog_synth.py` depends on `src/vortex/gguf_launch.py`
+
+## Coder briefs (active, deduplicated)
+
+### v59/T1 — src/vortex/gguf_launch.py
+
+Create `src/vortex/gguf_launch.py` with a one-line module docstring and exactly this import block:
+
+    import json
+    import logging
+    from pathlib import Path
+
+Then `log = logging.getLogger(__name__)` and these constants: `DEFAULT_LLAMA_SERVER = "/opt/homebrew/bin/llama-server"`, `RUNTIMES_FILE = Path(__file__).resolve().parents[2] / "config" / "runtimes.local.json"`, `MTP_ARCHITECTURES = frozenset({"qwen4exp"})`, `MAX_CONTEXT = 131072`. Set `__all__` to the four public names below.
+
+`llama_server_binary(path: Path = RUNTIMES_FILE) -> str`: if `path` does not exist return `DEFAULT_LLAMA_SERVER`. Read it with `json.loads(path.read_text(encoding="utf-8"))`; on `OSError` or `ValueError` log a warning with `log.warning("... %s", exc)` and return the default. Return the "llama-server" value when the data is a dict and that value is a str for which `Path(value).is_absolute()`; otherwise log a warning and return the default.
+
+`find_mmproj(model_file: str) -> str | None`: look in `Path(model_file).parent` and that folder's parent for files matching `mmproj*.gguf` (`is_file()`). Exactly one match: return it as str. None or several: return None.
+
+`gguf_launch_command(binary: str, model_file: str, port: int, *, alias: str, architecture: str | None, max_context: int | None) -> list[str]`: start with `[binary, "-m", model_file, "--host", "127.0.0.1", "--port", str(port), "--alias", alias, "--jinja", "-ngl", "99"]`. Then append `["-c", str(min(max_context, MAX_CONTEXT))]` when `max_context` is truthy; `["--mmproj", found]` when `find_mmproj(model_file)` returns a path; `["--spec-type", "draft-mtp", "--spec-draft-n-max", "2"]` when `architecture in MTP_ARCHITECTURES`. Return the list.
+
+Self-check: for a Qwen4 shard with one `mmproj-F16.gguf` one folder up and max context 1048576, the command holds `-c 131072`, `--mmproj` and `draft-mtp`.
+
+### v59/T2 — src/vortex/catalog_synth.py
+
+1. Change the `binaries` parameter of `synthesize_entry` to `binaries: dict[str, str] | None = None`. At the top of the function, when it is None, use `{**RUNTIME_BINARIES, "gguf": llama_server_binary()}`. Leave `RUNTIME_BINARIES` itself unchanged.
+
+2. In the GGUF branch, build the launch command as `gguf_launch_command(binaries["gguf"], path, port, alias=<the upstream alias this function already computes>, architecture=model.architecture, max_context=model.max_context)`, where `path` is the verified file this function already uses for `-m`. The runtime stays "llama-server" and the engine "llama.cpp". MLX and MTPLX branches stay exactly as they are.
+
+3. The import block must be exactly this (keep a leading `from __future__ import annotations` line and its blank line if the file has one), with each name imported once:
+
+    import os
+    import re
+    from pathlib import Path
+
+    from .catalog import Catalog, CatalogEntry
+    from .discovery import LMSTUDIO_MODELS_ROOT, DiscoveredModel
+    from .gguf_launch import gguf_launch_command, llama_server_binary
+    from .labels import describe
+    from .mtplx_entry import mtplx_entry, repo_id_for
+
+Self-check: `synthesize_entry(model, catalog)` for a GGUF model starts its launch command with `llama_server_binary()`, and passing `binaries=` still wins.
+
+
+## Changed contracts (machine-computed from the active DELTA range)
+
+The milestone's DELTA snapshots declare these contracts changed:
+- `src.vortex.gguf_launch`
+- `src.vortex.gguf_launch:DEFAULT_LLAMA_SERVER`
+- `src.vortex.gguf_launch:find_mmproj`
+- `src.vortex.gguf_launch:gguf_launch_command`
+- `src.vortex.gguf_launch:llama_server_binary`
+
+Claim rule: a task claims only ids listed here, plus cross-file interfaces its work directly depends on (pinned to another file, or unpinned). A contract pinned to the task's OWN file that is not listed here must not be claimed — the plan gate rejects ride-along claims (v99: a GET-only milestone claiming PUT/DELETE dragged unchanged behavior into acceptance and invalidation).
+
+```
+
+### contracts (.pipeline-state/contracts-delta.json)
+```
+{"erd_version":59,"files":["src/vortex/gguf_launch.py","src/vortex/catalog_synth.py"],"changed_files":["src/vortex/gguf_launch.py","src/vortex/catalog_synth.py"],"entry_points":["src.vortex.catalog_synth","src.vortex.catalog_synth:synthesize_entry","src.vortex.catalog_synth:SynthesisError","src.vortex.catalog_synth:PORT_RANGE","src.vortex.catalog_synth:RUNTIME_BINARIES","src.vortex.gguf_launch","src.vortex.gguf_launch:DEFAULT_LLAMA_SERVER","src.vortex.gguf_launch:find_mmproj","src.vortex.gguf_launch:gguf_launch_command","src.vortex.gguf_launch:llama_server_binary"],"no_edit_files":[],"smoke_checks":{},"externals":[{"id":"external:mtplx-pack-layout","probe":"cd ~/.mtplx/models && for d in Youssofal--Inkling-2-Mini-MTPLX-Optimized-Quality Youssofal--Qwen3.8-27B-MTPLX-Optimized-Quality; do echo \"== $d\"; ls -1p \"$d\"; grep -o '\"model_type\": *\"[^\"]*\"' \"$d/config.json\" | head -1; done","capture":"captures/mtplx-packs.txt","notes":"MTPLX cache layout: <Owner>--<Name>/ folders. The spec relies on config.json (model_type), *.safetensors, mtplx_runtime.json and sub-folders such as tiktoken/. A pull in progress leaves <shard>.safetensors.incomplete (observed 2026-12-04, not in this capture)."},{"id":"external:llama-server-help","probe":"~/src/llama.cpp/build/bin/llama-server --version; ~/src/llama.cpp/build/bin/llama-server --help; /opt/homebrew/bin/llama-server --version","capture":"captures/llama-server-help.txt","notes":"Source build 1.1.1-dev 8b42ea7 serves Qwen4; Homebrew 1.1.0 fails with unknown pre-tokenizer type 'qwen4' (operator-reported 2026-12-04). Flags used: -m, --host, --port, --alias, --jinja, -ngl, -c, --mmproj, --spec-type draft-mtp, --spec-draft-n-max."}],"modules":{"src/vortex/catalog_synth.py":{"exports":["PORT_RANGE","RUNTIME_BINARIES","SynthesisError","synthesize_entry"]},"src/vortex/gguf_launch.py":{"exports":["DEFAULT_LLAMA_SERVER","find_mmproj","gguf_launch_command","llama_server_binary"]}},"test_mapping":{},"routes":[{"id":"route:GET /","method":"GET","path":"/"},{"id":"route:GET /v1/models","method":"GET","path":"/v1/models"},{"id":"route:POST /v1/chat/completions","method":"POST","path":"/v1/chat/completions"},{"id":"route:GET /api/catalog","method":"GET","path":"/api/catalog"},{"id":"route:GET /api/status","method":"GET","path":"/api/status"},{"id":"route:POST /api/models/{public_id}/load","method":"POST","path":"/api/models/{public_id}/load"},{"id":"route:POST /api/models/{public_id}/unload","method":"POST","path":"/api/models/{public_id}/unload"},{"id":"route:GET /api/operations/{op_id}","method":"GET","path":"/api/operations/{op_id}"}],"schemas":[],"errors":[],"ui":[]}
+
+```
+
+### test-nodeids (.pipeline-state/nodeids-scope.txt)
+```
+tests/test_catalog_synth.py::test_gguf_model_becomes_a_llama_server_entry
+tests/test_gguf_launch.py::test_a_plain_model_gets_only_the_basic_launch
+tests/test_gguf_launch.py::test_add_uses_the_configured_binary_by_default
+tests/test_gguf_launch.py::test_an_invalid_runtimes_file_falls_back_to_homebrew
+tests/test_gguf_launch.py::test_binary_comes_from_the_runtimes_file
+tests/test_gguf_launch.py::test_binary_defaults_to_homebrew_without_a_runtimes_file
+tests/test_gguf_launch.py::test_mmproj_is_found_above_or_beside_the_model_file
+tests/test_gguf_launch.py::test_no_or_several_mmproj_files_mean_text_only
+tests/test_gguf_launch.py::test_qwen4_launch_matches_the_reference_launcher
+tests/test_gguf_launch.py::test_synthesized_qwen4_entry_uses_the_given_binary_and_features
+
+```
+
+### plan-being-revised (tasks/plan.json)
+```
+{
+  "version": 2,
+  "erd_version": 60,
+  "tasks": [
+    {
+      "id": "T2",
+      "file": "src/vortex/gguf_launch.py",
+      "depends_on": [],
+      "brief": "Create `src/vortex/gguf_launch.py` \u2014 a new module. CONSTRAINTS: synchronous only; stdlib imports only (`json`, `logging`, `pathlib.Path`); no async, no third-party libs; under 150 lines.\n\nModule docstring (one line), then:\n```\nimport json\nimport logging\nfrom pathlib import Path\n\nlog = logging.getLogger(__name__)\n```\n\nConstants:\n- `DEFAULT_LLAMA_SERVER = \"/opt/homebrew/bin/llama-server\"`\n- `RUNTIMES_FILE = Path(__file__).resolve().parents[2] / \"config\" / \"runtimes.local.json\"`\n- `MTP_ARCHITECTURES = frozenset({\"qwen4exp\"})`\n- `MAX_CONTEXT = 131072`\n\nSet `__all__` to `[\"DEFAULT_LLAMA_SERVER\", \"find_mmproj\", \"gguf_launch_command\", \"llama_server_binary\"]`.\n\n**`llama_server_binary(path: Path = RUNTIMES_FILE) -> str`**\nIf `path` does not exist (`not path.exists()`), return `DEFAULT_LLAMA_SERVER`. Read with `json.loads(path.read_text(encoding=\"utf-8\"))`; on `OSError` or `ValueError` call `log.warning(\"Failed to read runtimes file: %s\", exc)` and return `DEFAULT_LLAMA_SERVER`. If the parsed data is a `dict` and `data.get(\"llama-server\")` is a `str` for which `Path(value).is_absolute()`, return that string. Otherwise log a warning and return `DEFAULT_LLAMA_SERVER`.\n\n**`find_mmproj(model_file: str) -> str | None`**\nLook in `Path(model_file).parent` and `Path(model_file).parent.parent` for files matching glob `mmproj*.gguf` where `.is_file()` is true. Collect all matches. Exactly one match: return `str(match)`. Zero or several: return `None`.\n\n**`gguf_launch_command(binary: str, model_file: str, port: int, *, alias: str, architecture: str | None, max_context: int | None) -> list[str]`**\nStart with `[binary, \"-m\", model_file, \"--host\", \"127.0.0.1\", \"--port\", str(port), \"--alias\", alias, \"--jinja\", \"-ngl\", \"99\"]`.\nThen conditionally append:\n- `[\"-c\", str(min(max_context, MAX_CONTEXT))]` when `max_context` is truthy (not None and not 0).\n- `[\"--mmproj\", found]` when `find_mmproj(model_file)` returns a non-None path.\n- `[\"--spec-type\", \"draft-mtp\", \"--spec-draft-n-max\", \"2\"]` when `architecture` is in `MTP_ARCHITECTURES`.\nReturn the list.\n\nAcceptance: for a Qwen4 shard with one `mmproj-F16.gguf` one folder up and `max_context=1048576`, the command holds `-c 131072`, `--mmproj <path>`, and `draft-mtp`.",
+      "contracts": [
+        "src.vortex.gguf_launch",
+        "src.vortex.gguf_launch:DEFAULT_LLAMA_SERVER",
+        "src.vortex.gguf_launch:find_mmproj",
+        "src.vortex.gguf_launch:gguf_launch_command",
+        "src.vortex.gguf_launch:llama_server_binary"
+      ],
+      "tests": [
+        "tests/test_gguf_launch.py::test_a_plain_model_gets_only_the_basic_launch",
+        "tests/test_gguf_launch.py::test_an_invalid_runtimes_file_falls_back_to_homebrew",
+        "tests/test_gguf_launch.py::test_binary_comes_from_the_runtimes_file",
+        "tests/test_gguf_launch.py::test_binary_defaults_to_homebrew_without_a_runtimes_file",
+        "tests/test_gguf_launch.py::test_mmproj_is_found_above_or_beside_the_model_file",
+        "tests/test_gguf_launch.py::test_no_or_several_mmproj_files_mean_text_only",
+        "tests/test_gguf_launch.py::test_qwen4_launch_matches_the_reference_launcher"
+      ]
+    },
+    {
+      "id": "T1",
+      "file": "src/vortex/catalog_synth.py",
+      "depends_on": [
+        "T2"
+      ],
+      "brief": "Edit `src/vortex/catalog_synth.py` \u2014 three anchored changes only.\n\nCONSTRAINTS: synchronous; keep `from __future__ import annotations` if present at top of file; do NOT alter MLX or MTPLX branches.\n\n**Change 1 \u2014 imports.** Add these two names to the existing import block (each imported once):\n```\nfrom .gguf_launch import gguf_launch_command, llama_server_binary\n```\n\n**Change 2 \u2014 `synthesize_entry` signature and binary default.** Change the `binaries` parameter from its current form to `binaries: dict[str, str] | None = None`. At the very top of the function body (before any other logic), add:\n```python\nif binaries is None:\n    binaries = {**RUNTIME_BINARIES, \"gguf\": llama_server_binary()}\n```\nLeave `RUNTIME_BINARIES` itself unchanged.\n\n**Change 3 \u2014 GGUF branch launch command.** In the GGUF branch of `synthesize_entry`, replace whatever currently builds the launch command list with:\n```python\ngguf_launch_command(\n    binaries[\"gguf\"],\n    path,\n    port,\n    alias=<the upstream alias this function already computes>,\n    architecture=model.architecture,\n    max_context=model.max_context,\n)\n```\nwhere `path` is the verified file path this function already uses for `-m`. The runtime stays `\"llama-server\"` and the engine stays `\"llama.cpp\"`.\n\nAcceptance: `synthesize_entry(model, catalog)` for a GGUF model starts its launch command with `llama_server_binary()`; passing `binaries=` explicitly still wins over the default.",
+      "contracts": [
+        "src.vortex.catalog_synth",
+        "src.vortex.catalog_synth:synthesize_entry",
+        "src.vortex.catalog_synth:SynthesisError",
+        "src.vortex.catalog_synth:PORT_RANGE",
+        "src.vortex.catalog_synth:RUNTIME_BINARIES"
+      ],
+      "tests": [
+        "tests/test_catalog_synth.py::test_gguf_model_becomes_a_llama_server_entry",
+        "tests/test_gguf_launch.py::test_add_uses_the_configured_binary_by_default",
+        "tests/test_gguf_launch.py::test_synthesized_qwen4_entry_uses_the_given_binary_and_features"
+      ]
+    }
+  ]
+}
+
+```
