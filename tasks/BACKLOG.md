@@ -258,8 +258,8 @@ so Splash work can't delay a working llama.cpp entry.
     context separately, so basic load success is distinguishable from feature
     support. Reference launcher:
     `~/.lmstudio/models/unsloth/Qwen4-35B-A3B-GGUF/start-qwen4.sh`.
-27. [ ] **P2, do next · Vortex — resolve and verify the actual GGUF file before
-    Add.** The LM Studio index joins `models_root` to the path LM Studio reports
+27. [x] **P2, do next · Vortex — resolve and verify the actual GGUF file before
+    Add.** DONE v58 (2026-12-13), `20fc923`. The LM Studio index joins `models_root` to the path LM Studio reports
     (`discovery.lmstudio_model_paths`); it doesn't strip a publisher
     explicitly, yet the Qwen4 entry pointed at
     `~/.lmstudio/models/Qwen4-35B-A3B-GGUF/…` while the files are under
