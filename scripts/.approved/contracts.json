@@ -1,9 +1,11 @@
 {
-  "erd_version": 57,
+  "erd_version": 59,
   "files": [
+    "src/vortex/gguf_launch.py",
     "src/vortex/catalog_synth.py"
   ],
   "changed_files": [
+    "src/vortex/gguf_launch.py",
     "src/vortex/catalog_synth.py"
   ],
   "entry_points": [
@@ -59,10 +61,29 @@
     "src.vortex.mtplx_packs:discover_all_models",
     "src.vortex.mtplx_packs:MTPLX_MODELS_ROOT",
     "src.vortex.model_identity",
-    "src.vortex.model_identity:describe_model"
+    "src.vortex.model_identity:describe_model",
+    "src.vortex.gguf_launch",
+    "src.vortex.gguf_launch:DEFAULT_LLAMA_SERVER",
+    "src.vortex.gguf_launch:find_mmproj",
+    "src.vortex.gguf_launch:gguf_launch_command",
+    "src.vortex.gguf_launch:llama_server_binary"
   ],
   "no_edit_files": [],
   "smoke_checks": {},
+  "externals": [
+    {
+      "id": "external:mtplx-pack-layout",
+      "probe": "cd ~/.mtplx/models && for d in Youssofal--Inkling-2-Mini-MTPLX-Optimized-Quality Youssofal--Qwen3.8-27B-MTPLX-Optimized-Quality; do echo \"== $d\"; ls -1p \"$d\"; grep -o '\"model_type\": *\"[^\"]*\"' \"$d/config.json\" | head -1; done",
+      "capture": "captures/mtplx-packs.txt",
+      "notes": "MTPLX cache layout: <Owner>--<Name>/ folders. The spec relies on config.json (model_type), *.safetensors, mtplx_runtime.json and sub-folders such as tiktoken/. A pull in progress leaves <shard>.safetensors.incomplete (observed 2026-12-04, not in this capture)."
+    },
+    {
+      "id": "external:llama-server-help",
+      "probe": "~/src/llama.cpp/build/bin/llama-server --version; ~/src/llama.cpp/build/bin/llama-server --help; /opt/homebrew/bin/llama-server --version",
+      "capture": "captures/llama-server-help.txt",
+      "notes": "Source build 1.1.1-dev 8b42ea7 serves Qwen4; Homebrew 1.1.0 fails with unknown pre-tokenizer type 'qwen4' (operator-reported 2026-12-04). Flags used: -m, --host, --port, --alias, --jinja, -ngl, -c, --mmproj, --spec-type draft-mtp, --spec-draft-n-max."
+    }
+  ],
   "modules": {
     "src/vortex/catalog_synth.py": {
       "exports": [
@@ -71,16 +92,16 @@
         "SynthesisError",
         "synthesize_entry"
       ]
+    },
+    "src/vortex/gguf_launch.py": {
+      "exports": [
+        "DEFAULT_LLAMA_SERVER",
+        "find_mmproj",
+        "gguf_launch_command",
+        "llama_server_binary"
+      ]
     }
   },
-  "externals": [
-    {
-      "id": "external:mtplx-pack-layout",
-      "probe": "cd ~/.mtplx/models && for d in Youssofal--Inkling-2-Mini-MTPLX-Optimized-Quality Youssofal--Qwen3.8-27B-MTPLX-Optimized-Quality; do echo \"== $d\"; ls -1p \"$d\"; grep -o '\"model_type\": *\"[^\"]*\"' \"$d/config.json\" | head -1; done",
-      "capture": "captures/mtplx-packs.txt",
-      "notes": "MTPLX cache layout: <Owner>--<Name>/ folders. The spec relies on config.json (model_type), *.safetensors, mtplx_runtime.json and sub-folders such as tiktoken/. A pull in progress leaves <shard>.safetensors.incomplete (observed 2026-12-04, not in this capture)."
-    }
-  ],
   "test_mapping": {},
   "routes": [
     {
