@@ -1,0 +1,23 @@
+<<<<<<< SEARCH
+from typing import Optional
+
+from pydantic import BaseModel
+
+logger = logging.getLogger(__name__)
+=======
+from .catalog import CatalogEntry
+
+logger = logging.getLogger(__name__)
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+def describe_model(entry: "CatalogEntry") -> dict[str, object]:
+=======
+def describe_model(entry: CatalogEntry) -> dict[str, object]:
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    quant: Optional[str],
+=======
+    quant: str | None,
+>>>>>>> REPLACE

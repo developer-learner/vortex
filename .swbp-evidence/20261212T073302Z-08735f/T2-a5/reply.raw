@@ -1,0 +1,19 @@
+<<<<<<< SEARCH
+from .manager import BusyError, Manager, MemoryConflict
+from .model_identity import ModelIdentityError, describe_model
+from .memory import (
+=======
+from .manager import BusyError, Manager, MemoryConflict
+from .memory import (
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    ram_used_source,
+)
+from .mtplx_packs import discover_all_models
+=======
+    ram_used_source,
+)
+from .model_identity import describe_model
+from .mtplx_packs import discover_all_models
+>>>>>>> REPLACE

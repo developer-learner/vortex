@@ -1,0 +1,26 @@
+{
+  "changed_contract_ids": [
+    "src.vortex.model_identity",
+    "src.vortex.model_identity:describe_model"
+  ],
+  "changed_tests": [
+    "tests/test_client_identity.py::test_changed_selection_never_reaches_runtime",
+    "tests/test_client_identity.py::test_matching_selection_preserves_routing",
+    "tests/test_client_identity.py::test_unavailable_selection_stays_unavailable",
+    "tests/test_client_identity.py::test_visible_model_details",
+    "tests/test_model_identity.py::test_identity_survives_port_and_label_changes",
+    "tests/test_model_identity.py::test_reused_port_distinguishes_variants"
+  ],
+  "retired_tests": [],
+  "verdict_only_tests": [],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/vortex/model_identity.py",
+    "src/vortex/app.py"
+  ],
+  "inventory_files": [
+    "src/vortex/model_identity.py",
+    "src/vortex/app.py"
+  ]
+}

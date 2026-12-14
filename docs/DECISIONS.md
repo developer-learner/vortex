@@ -21,6 +21,18 @@
 
 ## Decisions
 
+## 2026-12-12 — Bind requests to the selected catalog model (v51–v53)
+
+Discovery returns a digest of the public id, engine, runtime, quantization,
+source path, upstream alias and ordered launch arguments excluding --port
+and --port=value. Cosmetic labels and endpoint URLs do not determine the
+digest. Clients treat it as opaque. The optional identity header is checked
+after availability and before either forwarding path. Stale selections
+return 409, including an empty supplied header. This protects against
+reusing a catalog id for a different configuration while preserving existing
+clients. It does not attest to model file contents. Slot names cannot
+authorize a model change.
+
 ## D-182 — 2026-09-03 — Anneal probe addresses the runtime by its real model id
 
 **Decision:** `_anneal_probe` takes the model id and posts it instead of the

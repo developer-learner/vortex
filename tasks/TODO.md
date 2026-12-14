@@ -18,6 +18,9 @@
 > v31 RAM display parity, dashboard endpoint column, `nemotron` catalog entry,
 > Splash/mtplx catalog entries, v32–v35 discovered-models, D-186 migration.
 
+> **2026-12-04:** added T13–T18 from Qwen4-35B-A3B onboarding (`BACKLOG.md`
+> #24–#29). The rest of this list wasn't re-verified in that pass.
+
 ## Legend
 
 - **Criticality:** P0 blocks the pipeline/release path · P1 safety ·
@@ -31,11 +34,24 @@
 
 | # | Item | Crit | Cost | Kind | Blocker |
 |---|------|------|------|------|---------|
+| T13 | Stay available when a local catalog entry is invalid (BACKLOG #24) | P1 | S/M | milestone | — |
+| T14 | Resolve and verify the actual GGUF file before Add (BACKLOG #27) | P2 | S | milestone | — |
+| T15 | Generate a working llama.cpp launch configuration (BACKLOG #26) | P1 | M | milestone | — |
+| T16 | Protect active workloads during restart (BACKLOG #25) | P1 | M | decision → milestone | CEO call: confirm-before-terminate, restart continuity |
+| T17 | Splash entry alongside llama.cpp for the same model (BACKLOG #28) | P2 | M | milestone (may share with T15; separate acceptance tests) | — |
+| T18 | Normalize thinking-off request per runtime (BACKLOG #29) | P3 | S | milestone | — |
 | T10 | vmlx live exercise (+ provisioning/tuning v2) | P2 | M + operator | ad hoc (exercise); v2 = milestone | ~35 GB free RAM; drive from outside the session |
 | T3 | Remove Starlette TestClient deprecation warning | P3 | S/M | milestone (dependency change) | CEO approval for httpx2 |
 | T12 | Build `vortex ctx-tune <model>`? | P3 | L if built | decision → milestone | CEO call (recommendation: defer until after T1) |
 
 ## Details
+
+### T13–T18 — Qwen4 onboarding follow-ups (added 2026-12-04)
+
+- Full specs live in `BACKLOG.md` #24–#29; #22 (labels milestone) also gained
+  the LM Studio GGUF `ud` fixture.
+- **Order:** T13 → T14 → T15; decide T16 in parallel; T17 may share T15's
+  milestone but with its own acceptance test; T18 last.
 
 ### T10 — vmlx live exercise / provisioning v2
 
@@ -79,6 +95,6 @@
 
 ## Recommended order
 
-1. T10 when host memory allows.
-2. T3 / T12 as their decision gates open.
-3. Next feature milestone: none queued — needs a CEO feature choice.
+1. T13 → T14 → T15 (Qwen4 onboarding fixes), with the T16 decision in parallel; then T17, T18.
+2. T10 when host memory allows.
+3. T3 / T12 as their decision gates open.

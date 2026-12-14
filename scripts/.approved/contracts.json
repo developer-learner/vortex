@@ -1,21 +1,13 @@
 {
-  "erd_version": 49,
+  "erd_version": 51,
   "files": [
-    "src/vortex/discovery.py",
-    "src/vortex/mtplx_entry.py",
-    "src/vortex/mtplx_packs.py",
-    "src/vortex/catalog_synth.py",
+    "src/vortex/model_identity.py",
     "src/vortex/app.py"
   ],
   "changed_files": [
-    "src/vortex/discovery.py",
-    "src/vortex/mtplx_entry.py",
-    "src/vortex/mtplx_packs.py",
-    "src/vortex/catalog_synth.py",
+    "src/vortex/model_identity.py",
     "src/vortex/app.py"
   ],
-  "no_edit_files": [],
-  "smoke_checks": {},
   "entry_points": [
     "src.vortex.ui",
     "src.vortex.ui:UI_PAGE",
@@ -67,8 +59,23 @@
     "src.vortex.mtplx_packs",
     "src.vortex.mtplx_packs:mtplx_rows",
     "src.vortex.mtplx_packs:discover_all_models",
-    "src.vortex.mtplx_packs:MTPLX_MODELS_ROOT"
+    "src.vortex.mtplx_packs:MTPLX_MODELS_ROOT",
+    "src.vortex.model_identity",
+    "src.vortex.model_identity:describe_model"
   ],
+  "modules": {
+    "src/vortex/model_identity.py": {
+      "exports": [
+        "describe_model"
+      ]
+    },
+    "src/vortex/app.py": {
+      "exports": [
+        "build_app"
+      ]
+    }
+  },
+  "no_edit_files": [],
   "externals": [
     {
       "id": "external:mtplx-pack-layout",
@@ -78,6 +85,7 @@
     }
   ],
   "test_mapping": {},
+  "smoke_checks": {},
   "routes": [
     {
       "id": "route:GET /",

@@ -1,0 +1,221 @@
+
+### existing (src/vortex/model_identity.py)
+```
+"""Deterministic model identity computation.
+
+Computes a stable SHA-256 digest for catalog entries that is insensitive to
+display labels and port numbers but sensitive to weight paths, quantisation,
+engine, runtime, upstream alias, and launch command structure.
+"""
+
+import hashlib
+import json
+import logging
+from .catalog import CatalogEntry
+
+logger = logging.getLogger(__name__)
+
+
+class ModelIdentityError(Exception):
+    """Raised when model identity cannot be computed."""
+
+
+def describe_model(entry: CatalogEntry) -> dict[str, object]:
+    """Return a deterministic descriptor dict for *entry*.
+
+    Fields returned:
+        identity      – lowercase hex SHA-256 of the canonical identity payload
+        display_name  – human-readable label, falling back to *public_id*
+        quant         – quantisation string or ``None``
+        engine        – inference engine identifier
+        runtime       – runtime identifier
+
+    The identity digest is computed from **public_id**, **engine**, **runtime**,
+    **quant**, **source_path**, **upstream_alias** and **launch_command** using
+    compact sorted UTF-8 JSON.  Port values inside *launch_command* are stripped
+    so that changing only the listening port preserves the digest, while any
+    change to a weight path or quantisation produces a new one.
+    """
+    try:
+        identity_digest = _compute_identity(
+            public_id=entry.public_id,
+            engine=entry.engine,
+            runtime=entry.runtime,
+            quant=entry.quant,
+            source_path=entry.source_path or "",
+            upstream_alias=entry.upstream_alias or "",
+            launch_command=list(entry.launch_command),
+        )
+    except Exception as exc:
+        logger.error("Failed to compute model identity for %s", entry.public_id)
+        raise ModelIdentityError(
+            f"Cannot compute identity for {entry.public_id}"
+        ) from exc
+
+    return {
+        "identity": identity_digest,
+        "display_name": entry.display_name if entry.display_name else entry.public_id,
+        "quant": entry.quant,
+        "engine": entry.engine,
+        "runtime": entry.runtime,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Internal helpers
+# ---------------------------------------------------------------------------
+
+def _compute_identity(
+    *,
+    public_id: str,
+    engine: str,
+    runtime: str,
+    quant: str | None,
+    source_path: str,
+    upstream_alias: str,
+    launch_command: list[str],
+) -> str:
+    """Build the canonical payload and return its SHA-256 hex digest."""
+    payload: dict[str, object] = {
+        "public_id": public_id,
+        "engine": engine,
+        "runtime": runtime,
+        "quant": quant,
+        "source_path": source_path,
+        "upstream_alias": upstream_alias,
+        "launch_command": _strip_port(launch_command),
+    }
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    logger.debug("Computed identity %s for public_id=%s", digest, public_id)
+    return digest
+
+
+def _strip_port(args: list[str]) -> list[str]:
+    """Remove port values from an ordered argument list.
+
+    Handles two forms:
+        ``--port <value>``   → both tokens removed
+        ``--port=<value>``   → entire token removed
+
+    All other arguments (including their order) are preserved verbatim so that
+    the digest remains stable across port changes.
+    """
+    result: list[str] = []
+    skip_next = False
+    for i, arg in enumerate(args):
+        if skip_next:
+            skip_next = False
+            continue
+        if arg == "--port":
+            # --port followed by a value — drop both
+            if i + 1 < len(args):
+                skip_next = True
+            continue
+        if arg.startswith("--port="):
+            # --port=value form — drop this single token
+            continue
+        result.append(arg)
+    return result
+
+
+# ---------------------------------------------------------------------------
+# Self-checks (run on import; lightweight assertions)
+# ---------------------------------------------------------------------------
+
+_BASE_ARGS: list[str] = [
+    "python", "-m", "vortex.serve",
+    "--model", "/weights/model-v1.gguf",
+    "--port", "8080",
+]
+
+_BASE_FIELDS: dict[str, object] = {
+    "public_id": "llama-7b-q4",
+    "engine": "llama.cpp",
+    "runtime": "cuda-12",
+    "quant": "q4_k_m",
+    "source_path": "/models/llama-7b-q4/",
+    "upstream_alias": "hf:meta/llama-7b",
+}
+
+
+def _self_check() -> None:
+    """Verify identity invariants at import time."""
+
+    def _digest(**overrides: object) -> str:
+        fields: dict[str, object] = {**_BASE_FIELDS}
+        args = list(_BASE_ARGS)
+        for key, val in overrides.items():
+            if key == "launch_command":
+                assert isinstance(val, list)
+                args = [str(item) for item in val]
+            else:
+                fields[key] = val
+        return _compute_identity(
+            public_id=str(fields["public_id"]),
+            engine=str(fields["engine"]),
+            runtime=str(fields["runtime"]),
+            quant=str(fields["quant"]) if fields["quant"] is not None else None,
+            source_path=str(fields["source_path"]),
+            upstream_alias=str(fields["upstream_alias"]),
+            launch_command=args,
+        )
+
+    baseline = _digest()
+
+    # Changing a weight path must change the digest
+    changed_weight = _digest(source_path="/models/different-model/")
+    assert changed_weight != baseline, "Weight-path change must alter identity"
+
+    # Changing quant must change the digest
+    changed_quant = _digest(quant="q8_0")
+    assert changed_quant != baseline, "Quant change must alter identity"
+
+    # Changing only the port (--port <n>) must preserve the digest
+    port_changed = _digest(launch_command=[
+        "python", "-m", "vortex.serve",
+        "--model", "/weights/model-v1.gguf",
+        "--port", "9090",
+    ])
+    assert port_changed == baseline, "Port change must preserve identity"
+
+    # Changing only the port (--port=<n>) must preserve the digest
+    port_eq_changed = _digest(launch_command=[
+        "python", "-m", "vortex.serve",
+        "--model", "/weights/model-v1.gguf",
+        "--port=9090",
+    ])
+    assert port_eq_changed == baseline, "Port=value change must preserve identity"
+
+    # A renamed display label does not enter the digest at all — verified by
+    # construction (display_name is never passed to _compute_identity).
+
+    logger.info("Model identity self-checks passed")
+
+
+_self_check()
+```
+Keep the describe_model catalog descriptor and existing SHA-256 logic through the end of _strip_port. Remove the entire trailing Self-checks section including its fixtures, _self_check function and invocation. Importing this production module should only declare the model interface, never run tests. Verification belongs exclusively in the frozen tests. Mentally verify that describe_model retains its five fields and all digest inputs are unchanged.
+
+Write EXACTLY one file: src/vortex/model_identity.py — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+Conventions for this Python file: type hints on every signature, never Any; stdlib logging for diagnostics (never print() as application logging; deliberate stdout/stderr at a CLI boundary is fine); pydantic for data shapes; domain errors get their own exception types, mapped to a transport error (e.g. HTTPException) only at the boundary; never a bare except; configuration from the environment, never a hardcoded secret.
+
+This file already defines and wires: class ModelIdentityError; function describe_model; function _compute_identity; function _strip_port; function _self_check. Keep every one of them working unless the brief says to remove or change it.
+
+Reply with ONLY edit blocks in this exact format, nothing else:
+<<<<<<< SEARCH
+(an EXACT, character-for-character copy of a short existing section — 3 to 10 lines)
+=======
+(that same section with the change applied)
+>>>>>>> REPLACE
+Rules:
+- Each SEARCH must appear EXACTLY ONCE in the file. Copy it verbatim — same spaces, same quotes.
+- Several small blocks, not one big one. Do not touch code outside your blocks. Do not reformat or reorder anything.
+- Never include any line containing a think tag in a SEARCH section — anchor on nearby tag-free lines instead.
+- In new code, never write the think tag as one literal string — construct it by concatenation, e.g. '<' + 'think>'.
+- If the file already satisfies the brief, reply with exactly this line and nothing else: === NO CHANGES ===
+- If the brief cannot be done as written (it contradicts the file or itself, names something that does not exist, or could only pass by faking a result), reply with exactly one line and nothing else: === SPEC PROBLEM: <one sentence naming the problem> === — reporting is always better than working around the brief, and is never counted against you.
+- Verify each SEARCH against the file one more time before answering.
+- Your reply's VERY FIRST line must be '<<<<<<< SEARCH' (or the NO CHANGES or SPEC PROBLEM line). Do not analyze, plan, or explain anything — every design decision is already made in the brief. Prose before the blocks burns your output budget and truncates the edit mid-block.
+- Every block must be COMPLETE working code — never a stub, placeholder, or '...' body. If the brief needs a new function, write its full body in the block.
