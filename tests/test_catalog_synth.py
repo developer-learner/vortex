@@ -1,4 +1,4 @@
-"""Frozen suite v39/v57: discovered model -> catalog entry synthesis (AC-27..AC-30,
+"""Frozen suite v39/v57/v59: discovered model -> catalog entry synthesis (AC-27..AC-30,
 AC-51).
 
 `synthesize_entry` is pure: it reads a DiscoveredModel and the current catalog
@@ -82,7 +82,7 @@ def test_gguf_model_becomes_a_llama_server_entry(tmp_path: Path) -> None:
     gguf_path = str(gguf)
     model = _model(key="qwen3.8-27b-obliterated", fmt="gguf", path=gguf_path,
                    size_bytes=17_741_855_528)
-    entry = synthesize_entry(model, Catalog(), models_root=tmp_path)
+    entry = synthesize_entry(model, Catalog(), binaries=RUNTIME_BINARIES, models_root=tmp_path)
     assert entry.runtime == "llama-server"
     cmd = entry.launch_command
     assert cmd[0] == RUNTIME_BINARIES["gguf"]

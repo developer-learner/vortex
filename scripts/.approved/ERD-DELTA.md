@@ -1,10 +1,9 @@
-# ERD-DELTA v58 — verified GGUF repair (T14), planning-only
+# ERD-DELTA v61 — one copy of each launch flag (T15 follow-up)
 
 ## Changed acceptance criteria
 
-None. Planning-only repair: the v57 brief named the new imports but not the
-sorted import block, and the coder failed ruff I001 three times (and once
-imported `Path` twice). This brief states the exact block.
+AC-79: the synthesized GGUF launch command equals `gguf_launch_command(...)`
+exactly; no flag repeats.
 
 ## Superseded acceptance criteria
 
@@ -12,36 +11,22 @@ None.
 
 ## Changed files
 
-None.
+- `src/vortex/catalog_synth.py` — EDIT: drop the host/port items still
+  appended after the GGUF launch command.
 
 ## Test-to-file mapping
 
-None.
+* `tests/test_gguf_launch.py::test_synthesized_qwen4_entry_uses_the_given_binary_and_features` -> `src/vortex/catalog_synth.py`
+* `tests/test_gguf_launch.py::test_add_uses_the_configured_binary_by_default` -> `src/vortex/catalog_synth.py`
+
+## Task DAG
+
+Task order: T1 (catalog_synth.py)
 
 ## Coder briefs (verbatim)
 
-### T1 — src/vortex/catalog_synth.py (replaces)
+### T1 — src/vortex/catalog_synth.py (one copy of each flag)
 
-Give `synthesize_entry` a new keyword parameter `models_root: Path = LMSTUDIO_MODELS_ROOT`, after `binaries`.
+In the GGUF branch of `synthesize_entry`, the launch command must be exactly the list returned by `gguf_launch_command(...)`. Today the items `"--host", "127.0.0.1", "--port", str(port)` are still added after that list, so they appear twice. Remove that trailing addition for GGUF only; `gguf_launch_command` already includes host and port. The MLX and MTPLX launch commands stay exactly as they are. Change nothing else, including the import block.
 
-The module's import block must be exactly this, in this order, with one blank line between the two groups and `Path` imported only once (keep a leading `from __future__ import annotations` line and its blank line if the file has one):
-
-    import os
-    import re
-    from pathlib import Path
-
-    from .catalog import Catalog, CatalogEntry
-    from .discovery import LMSTUDIO_MODELS_ROOT, DiscoveredModel
-    from .labels import describe
-    from .mtplx_entry import mtplx_entry, repo_id_for
-
-Add a helper `_resolve_gguf(reported: str, models_root: Path) -> str` that returns the file path to use or raises `SynthesisError`:
-1. If `Path(reported).is_file()`, return `reported` unchanged.
-2. If `Path(reported)` is inside `models_root` (use `Path(reported).is_relative_to(models_root)`), let `rel` be the path relative to `models_root` and collect `sorted(p for p in models_root.glob("*/" + str(rel)) if p.is_file())`. Exactly one match: return `str(match)`. Two or more: raise `SynthesisError("ambiguous model file " + str(rel) + ": " + str(count) + " folders hold it")`.
-3. Otherwise raise `SynthesisError("model file not found: " + reported)`.
-
-In `synthesize_entry`, keep the existing order of checks. Right after the architecture check, when `model.fmt == "gguf"`, set the path to `_resolve_gguf(model.path, models_root)`; for every other format the path stays `model.path`. Use that path everywhere after this point: the "already in the catalog" comparison with entries' `source_path` and `launch_command`, the `-m` argument, `upstream_alias`, and `source_path`.
-
-MLX and MTPLX synthesis stay exactly as they are.
-
-Self-check: a GGUF model whose reported file is missing but exists once under `models_root/<one folder>/` gets an entry whose `-m` and `source_path` are that existing file.
+Self-check: for a GGUF model, `launch_command.count("--port") == 1` and `launch_command.count("--host") == 1`.

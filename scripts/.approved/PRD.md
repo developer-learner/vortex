@@ -673,3 +673,53 @@ This refines AC-28: the `-m` path is the verified file of AC-72.
   synthesis SHALL raise SynthesisError with a reason containing "not found"
   or "ambiguous", such that Add answers 422 with that reason, Add all new
   lists the model as skipped with that reason, and no entry is saved.
+
+## Working llama.cpp launch on Add (v59)
+
+Adding a GGUF model today produces `llama-server -m <file> --host --port`
+with Homebrew's llama-server. Homebrew llama.cpp 1.1.0 cannot load Qwen4
+(`unknown pre-tokenizer type: 'qwen4'`, 2026-12-04); a source build
+(`~/src/llama.cpp`, 1.1.1-dev `8b42ea7`) can. The operator's hand-written
+launcher (`start-qwen4.sh`) also passes the vision projector, MTP drafting,
+a context size, GPU offload, `--jinja` and an alias. The CEO chose the full
+scope on 2026-12-13. Flags are checked against `captures/llama-server-help.txt`.
+
+Each feature flag is added on its own condition, so a basic load stays
+possible when a feature does not apply.
+
+Out of scope: per-model overrides from the dashboard, sampling flags
+(temperature, top-p), memory-placement flags (`--load-mode`, `-ot`), choosing
+among several projector files, MTP for architectures other than `qwen4exp`,
+and changing entries that already exist.
+
+- **AC-74:** THE SYSTEM SHALL launch added GGUF models with the llama-server
+  named by `"llama-server"` in the gitignored `config/runtimes.local.json`
+  when that value is an absolute path, and with
+  `/opt/homebrew/bin/llama-server` otherwise (no file, unreadable file, or an
+  invalid value), such that the operator can point Add at a newer build and
+  a bad file never stops Add.
+- **AC-75:** WHEN a GGUF model is added, its launch command SHALL run that
+  binary with `-m <file> --host 127.0.0.1 --port <port> --alias <upstream
+  alias> --jinja -ngl 99`, such that a plain model loads fully on the GPU
+  with its own chat template.
+- **AC-76:** WHEN exactly one `mmproj*.gguf` file sits in the model file's
+  folder or the folder above it, THE launch command SHALL add `--mmproj
+  <that file>`; with none or several it SHALL add nothing, such that vision
+  is on only when the projector is unambiguous.
+- **AC-77:** WHEN the model's architecture is `qwen4exp`, THE launch command
+  SHALL add `--spec-type draft-mtp --spec-draft-n-max 2`; for any other
+  architecture it SHALL add neither, such that MTP drafting is used only
+  where it is known to work.
+- **AC-78:** WHEN the model reports a maximum context, THE launch command
+  SHALL add `-c` with the smaller of that value and 131072; with no reported
+  value it SHALL add nothing, such that a huge context never exhausts memory.
+
+## One copy of each launch flag (v61)
+
+The v59/v60 build appended a second `--host 127.0.0.1 --port <port>` after
+the launch command (seen on the host, 2026-12-13). llama-server takes the
+last value, so loads worked, but the entry no longer matched AC-75.
+
+- **AC-79:** THE launch command of an added GGUF model SHALL be exactly the
+  command AC-75..AC-78 describe, with each flag once, such that the saved
+  entry reads the same as the launcher it reproduces.

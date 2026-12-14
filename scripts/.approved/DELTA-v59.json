@@ -1,0 +1,33 @@
+{
+  "changed_contract_ids": [
+    "src.vortex.gguf_launch",
+    "src.vortex.gguf_launch:DEFAULT_LLAMA_SERVER",
+    "src.vortex.gguf_launch:find_mmproj",
+    "src.vortex.gguf_launch:gguf_launch_command",
+    "src.vortex.gguf_launch:llama_server_binary"
+  ],
+  "changed_tests": [
+    "tests/test_catalog_synth.py::test_gguf_model_becomes_a_llama_server_entry",
+    "tests/test_gguf_launch.py::test_a_plain_model_gets_only_the_basic_launch",
+    "tests/test_gguf_launch.py::test_add_uses_the_configured_binary_by_default",
+    "tests/test_gguf_launch.py::test_an_invalid_runtimes_file_falls_back_to_homebrew",
+    "tests/test_gguf_launch.py::test_binary_comes_from_the_runtimes_file",
+    "tests/test_gguf_launch.py::test_binary_defaults_to_homebrew_without_a_runtimes_file",
+    "tests/test_gguf_launch.py::test_mmproj_is_found_above_or_beside_the_model_file",
+    "tests/test_gguf_launch.py::test_no_or_several_mmproj_files_mean_text_only",
+    "tests/test_gguf_launch.py::test_qwen4_launch_matches_the_reference_launcher",
+    "tests/test_gguf_launch.py::test_synthesized_qwen4_entry_uses_the_given_binary_and_features"
+  ],
+  "retired_tests": [],
+  "verdict_only_tests": [],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/vortex/gguf_launch.py",
+    "src/vortex/catalog_synth.py"
+  ],
+  "inventory_files": [
+    "src/vortex/gguf_launch.py",
+    "src/vortex/catalog_synth.py"
+  ]
+}
