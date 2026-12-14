@@ -649,3 +649,27 @@ with origin "local".
   a section titled "Not loaded from catalog.local.json" listing each row's
   public id (or "whole file") and reason, and SHALL hide that section when
   there are none, such that a rejected row is never silent.
+
+## Verified GGUF file on Add (v57)
+
+On 2026-12-04, adding Qwen4-35B-A3B from LM Studio created an entry that
+pointed at `~/.lmstudio/models/Qwen4-35B-A3B-GGUF/…`, but the files are under
+`~/.lmstudio/models/unsloth/Qwen4-35B-A3B-GGUF/…`. LM Studio's own listing
+leaves out the `unsloth` folder (captured 2026-12-13 as
+`tests/fixtures/lms-ls-qwen4-ud.json`). The entry could never load, and nothing
+said why until a load was tried.
+
+Out of scope: MLX folders (unchanged), checking the other shards of a split
+GGUF, the llama.cpp launch flags (T15), and changing what discovery lists.
+
+This refines AC-28: the `-m` path is the verified file of AC-72.
+
+- **AC-72:** WHEN a discovered GGUF model is synthesized, THE SYSTEM SHALL use
+  its reported path if that is an existing file, and otherwise the single
+  existing file at the same path one folder deeper under the LM Studio models
+  root, such that the entry's `-m` argument and source path name a file that
+  exists and the "already in the catalog" check compares that file.
+- **AC-73:** IF no such file exists, or more than one folder holds it, THEN
+  synthesis SHALL raise SynthesisError with a reason containing "not found"
+  or "ambiguous", such that Add answers 422 with that reason, Add all new
+  lists the model as skipped with that reason, and no entry is saved.

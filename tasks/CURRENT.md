@@ -606,3 +606,19 @@
 - Pipeline observation: the planning-only v56 freeze made subtree re-plan
   refuse ("file(s) left the inventory") and fall back to full plan emission.
   It still planned correctly.
+
+## Results
+
+  Delta-mapped frozen tests green against spec v58 — feature done (verdict scope: mapped tests only, D-112). Feature built and validated. Existing tests: no regressions — 38 passed, 0 skipped, 0 known failing.
+
+### T14 close-out (v57–v58, 2026-12-13, TPM seat: Claude Code)
+
+- Add now resolves and verifies a GGUF file: it uses the reported file if it
+  exists, else the single match one folder deeper under the LM Studio models
+  root; none or several -> refused ("not found" / "ambiguous"), nothing saved.
+- Live check against the real library (read-only): the Qwen4 `ud` listing
+  now resolves to `unsloth/Qwen4-35B-A3B-GGUF/UD-Q8_K_XL/…-00001-of-00002.gguf`.
+- Host checks: ruff and mypy clean, 297 passed, coverage 90.9%.
+- Freezes: 2 (v57 + planning-only repair v58). Coder calls: 5 for T1; every
+  failure was ruff I001 on the import block the brief named but did not show.
+- Post-`[success]` hand-fix count: 0.

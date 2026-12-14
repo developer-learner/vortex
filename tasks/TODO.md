@@ -35,7 +35,7 @@
 | # | Item | Crit | Cost | Kind | Blocker |
 |---|------|------|------|------|---------|
 | ~~T13~~ | ~~Stay available when a local catalog entry is invalid (BACKLOG #24)~~ — DONE v56 (2026-12-13) | P1 | S/M | milestone | — |
-| T14 | Resolve and verify the actual GGUF file before Add (BACKLOG #27) | P2 | S | milestone | — |
+| ~~T14~~ | ~~Resolve and verify the actual GGUF file before Add (BACKLOG #27)~~ — DONE v58 (2026-12-13) | P2 | S | milestone | — |
 | T15 | Generate a working llama.cpp launch configuration (BACKLOG #26) | P1 | M | milestone | — |
 | T16 | Protect active workloads during restart (BACKLOG #25) | P1 | M | decision → milestone | CEO call: confirm-before-terminate, restart continuity |
 | T17 | Splash entry alongside llama.cpp for the same model (BACKLOG #28) | P2 | M | milestone (may share with T15; separate acceptance tests) | — |

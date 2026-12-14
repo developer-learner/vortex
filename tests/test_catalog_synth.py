@@ -1,4 +1,4 @@
-"""Frozen suite v39: discovered model -> catalog entry synthesis (AC-27..AC-30,
+"""Frozen suite v39/v57: discovered model -> catalog entry synthesis (AC-27..AC-30,
 AC-51).
 
 `synthesize_entry` is pure: it reads a DiscoveredModel and the current catalog
@@ -7,6 +7,8 @@ and returns a validated CatalogEntry, or raises SynthesisError with a reason.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from vortex.catalog import Catalog, CatalogEntry
@@ -14,7 +16,7 @@ from vortex.catalog_synth import PORT_RANGE, RUNTIME_BINARIES, SynthesisError, s
 from vortex.discovery import DiscoveredModel
 
 MLX_PATH = "/models/butterf1ying/Qwen3.8-Flash-Next-Uncensored-REAP288-MTP-MLX-4bit"
-GGUF_PATH = "/models/OBLITERATUS/Qwen3.8-27B-OBLITERATED/Qwen3.8-27B-OBLITERATED-Q4_K_M.gguf"
+GGUF_REL = "OBLITERATUS/Qwen3.8-27B-OBLITERATED/Qwen3.8-27B-OBLITERATED-Q4_K_M.gguf"
 
 
 def _model(**overrides: object) -> DiscoveredModel:
@@ -72,15 +74,19 @@ def test_mlx_model_becomes_an_mlx_serve_entry() -> None:
     CatalogEntry.model_validate(entry.model_dump())
 
 
-def test_gguf_model_becomes_a_llama_server_entry() -> None:
-    """GGUF -> llama-server -m <path> (AC-28)."""
-    model = _model(key="qwen3.8-27b-obliterated", fmt="gguf", path=GGUF_PATH,
+def test_gguf_model_becomes_a_llama_server_entry(tmp_path: Path) -> None:
+    """GGUF -> llama-server -m <path> (AC-28); v57: the file must exist (AC-72)."""
+    gguf = tmp_path / GGUF_REL
+    gguf.parent.mkdir(parents=True)
+    gguf.write_bytes(b"")
+    gguf_path = str(gguf)
+    model = _model(key="qwen3.8-27b-obliterated", fmt="gguf", path=gguf_path,
                    size_bytes=17_741_855_528)
-    entry = synthesize_entry(model, Catalog())
+    entry = synthesize_entry(model, Catalog(), models_root=tmp_path)
     assert entry.runtime == "llama-server"
     cmd = entry.launch_command
     assert cmd[0] == RUNTIME_BINARIES["gguf"]
-    assert cmd[cmd.index("-m") + 1] == GGUF_PATH
+    assert cmd[cmd.index("-m") + 1] == gguf_path
     assert cmd[cmd.index("--port") + 1] == str(entry.port)
     assert entry.origin == "local"
 
