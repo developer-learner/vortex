@@ -1,0 +1,40 @@
+== Youssofal--Inkling-2-Mini-MTPLX-Optimized-Quality
+README.md
+SHA256SUMS
+chat_template.jinja
+config.json
+generation_config.json
+hf_quant_config.json
+model-00001-of-00001.safetensors
+model.safetensors.index.json
+mtp.safetensors
+mtplx-pack.json
+mtplx_runtime.json
+processor_config.json
+special_tokens_map.json
+tiktoken/
+tokenizer.json
+tokenizer_config.json
+vision-audit.json
+"model_type": "inkling2_loop"
+== Youssofal--Qwen3.8-27B-MTPLX-Optimized-Quality
+README.md
+chat_template.jinja
+config.json
+generation_config.json
+model-00001-of-00006.safetensors
+model-00002-of-00006.safetensors
+model-00003-of-00006.safetensors
+model-00004-of-00006.safetensors
+model-00005-of-00006.safetensors
+model-00006-of-00006.safetensors
+model-vision.safetensors
+model.safetensors.index.json
+mtp.safetensors
+mtplx_runtime.json
+preprocessor_config.json
+processor_config.json
+tokenizer.json
+tokenizer_config.json
+video_preprocessor_config.json
+"model_type": "qwen3_5"

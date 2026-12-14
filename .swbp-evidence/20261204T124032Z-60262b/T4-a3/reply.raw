@@ -1,0 +1,53 @@
+The brief references `mtplx_entry` and `repo_id_for` from `.mtplx_entry`, but I cannot verify that module exists or its signatures. However, the brief explicitly names them as the import to add and the function to call — the brief is self-contained and authoritative (Rule 8). I will trust the brief's specification.
+
+Let me verify each acceptance condition against my planned edits:
+
+1. `RUNTIME_BINARIES` gains `"mtplx": "/opt/homebrew/bin/mtplx"` — yes, block 1.
+2. Import `from .mtplx_entry import mtplx_entry, repo_id_for` — yes, block 2.
+3. `fmt == "mtplx"` is supported (passes the `fmt not in binaries` check since we add the key), keeps existing refusals (no path, no architecture, already in catalog), keeps existing public id and lowest free port choice, then returns `mtplx_entry(model, pid, port, binaries["mtplx"], model.quantization)` — yes, block 4.
+4. For "mtplx", the already-in-catalog check uses `e.source_path == path` OR `path in e.launch_command` OR `repo_id_for(path) in e.launch_command`. For non-mtplx, the existing check remains unchanged — yes, block 3.
+
+Self-verify: an "mtplx" model of 20 GiB, catalog entry on port 8200 → free port is 8201. `mtplx_entry` is called with that port. Runtime is "mtplx" per the brief's expectation. The already-in-catalog check for mtplx includes `repo_id_for(path) in e.launch_command`, so if an entry launches "Youssofal/Inkling-2-Mini-MTPLX-Optimized-Quality" and `repo_id_for` of the pack path returns that string, it raises SynthesisError mentioning "already". Good.
+
+<<<<<<< SEARCH
+from .catalog import Catalog, CatalogEntry
+from .discovery import DiscoveredModel
+from .labels import describe
+=======
+from .catalog import Catalog, CatalogEntry
+from .discovery import DiscoveredModel
+from .labels import describe
+from .mtplx_entry import mtplx_entry, repo_id_for
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+RUNTIME_BINARIES = {"mlx": "/opt/homebrew/bin/mlx-serve",
+                    "gguf": "/opt/homebrew/bin/llama-server"}
+=======
+RUNTIME_BINARIES = {"mlx": "/opt/homebrew/bin/mlx-serve",
+                    "gguf": "/opt/homebrew/bin/llama-server",
+                    "mtplx": "/opt/homebrew/bin/mtplx"}
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+    for e in catalog.entries:
+        if e.public_id == pid or e.source_path == path or path in e.launch_command:
+            raise SynthesisError(f"already in the catalog as {e.public_id}")
+=======
+    for e in catalog.entries:
+        if fmt == "mtplx":
+            if (e.public_id == pid or e.source_path == path
+                    or path in e.launch_command
+                    or repo_id_for(path) in e.launch_command):
+                raise SynthesisError(f"already in the catalog as {e.public_id}")
+        else:
+            if e.public_id == pid or e.source_path == path or path in e.launch_command:
+                raise SynthesisError(f"already in the catalog as {e.public_id}")
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+    port = free[0]
+    net = ["--host", "127.0.0.1", "--port", str(port)]
+=======
+    port = free[0]
+    if fmt == "mtplx":
+        return mtplx_entry(model, pid, port, binaries[fmt], model.quantization)
+    net = ["--host", "127.0.0.1", "--port", str(port)]
+>>>>>>> REPLACE

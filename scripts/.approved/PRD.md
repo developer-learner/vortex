@@ -504,3 +504,82 @@ plain GiB everywhere — and the frozen tests that pin all of it.
   estimates counted against it, such that a load is admitted only when its
   estimate fits the remaining ceiling and the budget reads in the same unit
   as the catalog estimates.
+
+## v49 scope (MTPLX packs in Discovered models and Add)
+
+Scope brief: the outcome is that a model downloaded with `mtplx pull` shows up
+under Discovered models and its Add button makes a working MTPLX catalog entry,
+the way LM Studio models already do. Today an MTPLX pack is invisible to
+discovery (it scans only LM Studio) and Add knows only mlx-serve and
+llama-server, so the CEO hand-wrote the Inkling 2 Mini entry on 2026-12-04;
+that hand entry (`config/catalog.local.json`, port 8207) is the reference the
+synthesized entry must match, and it loaded and answered through :9000.
+
+Essential scope, five files:
+- `src/vortex/mtplx_packs.py` (NEW) owns reading the MTPLX cache: which folders
+  are complete packs and what each row says. No catalog policy.
+- `src/vortex/mtplx_entry.py` (NEW) owns the shape of an MTPLX catalog entry and
+  the folder-name -> repo-id rule. No scanning, no port choice.
+- `src/vortex/discovery.py` turns injected pack rows into DiscoveredModels and
+  decides whether each is already in the catalog.
+- `src/vortex/catalog_synth.py` routes an MTPLX pack to the entry builder and
+  refuses a pack the catalog already launches by repo id.
+- `src/vortex/app.py` makes the dashboard's discovery include the pack scan.
+
+CEO policy change (2026-12-04): `RUNTIME_BINARIES` gains
+`"mtplx": "/opt/homebrew/bin/mtplx"` (the Homebrew MTPLX, 2.13.3 on the
+deployment host; the MTPLX.app copy at ~/.mtplx/bin is 2.11.3 and cannot run
+Inkling 2).
+
+Deferred: the engine-wrapper version the Status screen reports for mtplx (it
+still resolves the MTPLX.app copy first), repointing the shipped Qwen MTPLX
+config entry at the Homebrew binary (a config edit, outside the pipeline),
+extra MTPLX model folders (`mtplx folders`), any dashboard markup change, and
+MTPLX tuning flags. Expected time band: 20–45 minutes of pipeline time.
+
+## Explicitly out of scope for v49
+
+Downloading packs from Vortex, deleting pack folders, choosing between several
+installed mtplx binaries, and checking a pack's checksums.
+
+## v49 acceptance criteria
+
+- **AC-53:** WHEN Vortex scans the MTPLX models folder (`~/.mtplx/models`),
+  THE SYSTEM SHALL list each sub-folder named `<Owner>--<Name>` that holds
+  `config.json`, at least one `.safetensors` file and `mtplx_runtime.json` as
+  one row whose key is the folder name lowercased, display name `<Name>`,
+  publisher `<Owner>`, repo id `<Owner>/<Name>`, architecture the config's
+  `model_type`, and size the total bytes of every file in the folder including
+  sub-folders, with rows sorted by folder name.
+- **AC-54:** IF a folder holds any file ending `.incomplete`, or lacks
+  `config.json`, `mtplx_runtime.json` or a `.safetensors` file, or its name
+  has no `--`, THEN THE SYSTEM SHALL NOT list it, such that a download still
+  in progress never becomes an Add candidate.
+- **AC-55:** THE dashboard's model discovery SHALL report the MTPLX packs
+  after the LM Studio models, each with format `mtplx` and source `mtplx`,
+  such that both kinds appear under Discovered models. manual-only: the
+  dashboard renders discovered rows and their Add control generically (frozen
+  v39 UI tests); the CEO checks the Inkling row live.
+- **AC-56:** THE SYSTEM SHALL report an MTPLX pack as already in the catalog
+  WHEN an entry's upstream alias or public id equals the pack's key, an
+  entry's source path is the pack folder, or an entry's launch command
+  contains the pack folder or the pack's repo id, such that the shipped Qwen
+  MTPLX entry (launched by repo id) is not offered for Add again.
+- **AC-57:** WHEN the operator adds an MTPLX pack, THE SYSTEM SHALL create a
+  local catalog entry with runtime and engine `mtplx` that launches
+  `/opt/homebrew/bin/mtplx quickstart --model <repo id> --host 127.0.0.1
+  --port <port> --model-id <public id>` on the lowest free port in 8200–8299,
+  with upstream alias equal to the public id, source path the pack folder,
+  extras `["MTP"]`, the pack's display name, and the RAM estimate and
+  exclusivity of AC-51, such that the entry loads and answers through
+  Vortex's remap exactly as the 2026-12-04 hand entry did.
+- **AC-58:** IF the MTPLX models folder is missing or unreadable, THEN
+  discovery SHALL report no MTPLX packs and still report the LM Studio
+  models; IF a pack's `config.json` cannot be read, THEN the pack SHALL be
+  listed without an architecture, such that adding it is refused with the
+  existing "no architecture reported" reason, which the dashboard shows as
+  "Add failed: …".
+- **AC-59:** IF a catalog entry already launches an MTPLX pack's repo id or
+  serves its folder, THEN adding that pack SHALL be refused with the existing
+  "already in the catalog as <id>" reason, such that one pack never gets two
+  entries.

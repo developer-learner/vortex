@@ -1,18 +1,21 @@
 {
-  "erd_version": 48,
+  "erd_version": 49,
   "files": [
-    "src/vortex/speedtest.py",
-    "src/vortex/speed_runner.py",
-    "src/vortex/speed_routes.py",
-    "src/vortex/speed_ui.py",
-    "src/vortex/app.py",
-    "src/vortex/ui.py",
-    "src/vortex/catalog_synth.py",
-    "src/vortex/manager.py",
     "src/vortex/discovery.py",
-    "src/vortex/labels.py"
+    "src/vortex/mtplx_entry.py",
+    "src/vortex/mtplx_packs.py",
+    "src/vortex/catalog_synth.py",
+    "src/vortex/app.py"
   ],
-  "changed_files": [],
+  "changed_files": [
+    "src/vortex/discovery.py",
+    "src/vortex/mtplx_entry.py",
+    "src/vortex/mtplx_packs.py",
+    "src/vortex/catalog_synth.py",
+    "src/vortex/app.py"
+  ],
+  "no_edit_files": [],
+  "smoke_checks": {},
   "entry_points": [
     "src.vortex.ui",
     "src.vortex.ui:UI_PAGE",
@@ -57,39 +60,24 @@
     "src.vortex.operations:OperationStore",
     "src.vortex.lifecycle:Lifecycle",
     "src.vortex.lifecycle:SidecarStore",
-    "src.vortex.manager:ADMISSION_BUDGET_GIB"
-  ],
-  "no_edit_files": [
-    "src/vortex/speedtest.py",
-    "src/vortex/speed_runner.py",
-    "src/vortex/speed_routes.py",
-    "src/vortex/speed_ui.py",
-    "src/vortex/app.py",
-    "src/vortex/ui.py",
-    "src/vortex/catalog_synth.py",
-    "src/vortex/manager.py",
-    "src/vortex/discovery.py",
-    "src/vortex/labels.py"
+    "src.vortex.manager:ADMISSION_BUDGET_GIB",
+    "src.vortex.mtplx_entry",
+    "src.vortex.mtplx_entry:mtplx_entry",
+    "src.vortex.mtplx_entry:repo_id_for",
+    "src.vortex.mtplx_packs",
+    "src.vortex.mtplx_packs:mtplx_rows",
+    "src.vortex.mtplx_packs:discover_all_models",
+    "src.vortex.mtplx_packs:MTPLX_MODELS_ROOT"
   ],
   "externals": [
     {
-      "id": "external:lms-ls-json",
-      "probe": "~/.lmstudio/bin/lms ls --json",
-      "capture": "captures/lms-ls.json",
-      "notes": "JSON array; the spec relies on each row's modelKey and path (relative to ~/.lmstudio/models)."
-    },
-    {
-      "id": "external:lmstudio-api-v1-models",
-      "probe": "curl -s http://127.0.0.1:1234/api/v1/models",
-      "capture": "captures/lmstudio-api-v1-models.json",
-      "notes": "Object with a models array; the spec relies on key, format (mlx|gguf), architecture, size_bytes. Discovery has read it since v32; declared here for the first time."
+      "id": "external:mtplx-pack-layout",
+      "probe": "cd ~/.mtplx/models && for d in Youssofal--Inkling-2-Mini-MTPLX-Optimized-Quality Youssofal--Qwen3.8-27B-MTPLX-Optimized-Quality; do echo \"== $d\"; ls -1p \"$d\"; grep -o '\"model_type\": *\"[^\"]*\"' \"$d/config.json\" | head -1; done",
+      "capture": "captures/mtplx-packs.txt",
+      "notes": "MTPLX cache layout: <Owner>--<Name>/ folders. The spec relies on config.json (model_type), *.safetensors, mtplx_runtime.json and sub-folders such as tiktoken/. A pull in progress leaves <shard>.safetensors.incomplete (observed 2026-12-04, not in this capture)."
     }
   ],
   "test_mapping": {},
-  "smoke_checks": {
-    "src/vortex/speed_routes.py": "python3 -c \"compile(open('src/vortex/speed_routes.py').read(), 'src/vortex/speed_routes.py', 'exec')\"",
-    "src/vortex/ui.py": "python3 -c \"compile(open('src/vortex/ui.py').read(), 'src/vortex/ui.py', 'exec')\""
-  },
   "routes": [
     {
       "id": "route:GET /",

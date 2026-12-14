@@ -1,0 +1,45 @@
+<<<<<<< SEARCH
+from .labels import publisher_for
+from .lifecycle import (
+    Lifecycle,
+    PortConflictError,
+    SidecarStore,
+    as_pid,
+    log_stale_sidecars,
+)
+from .manager import BusyError, Manager, MemoryConflict
+from .memory import (
+    estimate_ram_total_gb,
+    estimate_ram_used_gb,
+    loadable_gb,
+    model_rss_gb,
+    ram_used_source,
+)
+from .operations import OperationStore
+=======
+from .labels import publisher_for
+from .lifecycle import (
+    Lifecycle,
+    PortConflictError,
+    SidecarStore,
+    as_pid,
+    log_stale_sidecars,
+)
+from .manager import BusyError, Manager, MemoryConflict
+from .memory import (
+    estimate_ram_total_gb,
+    estimate_ram_used_gb,
+    loadable_gb,
+    model_rss_gb,
+    ram_used_source,
+)
+from .mtplx_packs import discover_all_models
+from .operations import OperationStore
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+    wrapper_discovery=discover_wrappers,
+    model_discovery=discover_models,
+=======
+    wrapper_discovery=discover_wrappers,
+    model_discovery=discover_all_models,
+>>>>>>> REPLACE

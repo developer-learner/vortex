@@ -1,0 +1,62 @@
+{
+  "changed_contract_ids": [
+    "src.vortex.mtplx_entry",
+    "src.vortex.mtplx_entry:mtplx_entry",
+    "src.vortex.mtplx_entry:repo_id_for",
+    "src.vortex.mtplx_packs",
+    "src.vortex.mtplx_packs:MTPLX_MODELS_ROOT",
+    "src.vortex.mtplx_packs:discover_all_models",
+    "src.vortex.mtplx_packs:mtplx_rows"
+  ],
+  "changed_tests": [
+    "tests/test_catalog_synth.py::test_port_range_and_binaries_are_the_ceo_policy",
+    "tests/test_catalog_synth_mtplx.py::test_mtplx_entry_builder_uses_the_given_binary_and_quant",
+    "tests/test_catalog_synth_mtplx.py::test_mtplx_entry_is_exclusive_above_40_gib",
+    "tests/test_catalog_synth_mtplx.py::test_mtplx_pack_becomes_an_mtplx_quickstart_entry",
+    "tests/test_catalog_synth_mtplx.py::test_pack_already_launched_by_repo_id_is_refused",
+    "tests/test_catalog_synth_mtplx.py::test_pack_already_served_from_its_folder_is_refused",
+    "tests/test_catalog_synth_mtplx.py::test_pack_without_an_architecture_is_refused",
+    "tests/test_catalog_synth_mtplx.py::test_repo_id_is_the_folder_name_with_the_first_separator_as_a_slash",
+    "tests/test_discovered_models_api.py::test_build_app_defaults_to_real_model_discovery",
+    "tests/test_discovered_models_api.py::test_discover_post_flags_models_not_in_catalog",
+    "tests/test_discovered_models_api.py::test_get_lists_discovered_models",
+    "tests/test_discovered_models_api.py::test_wire_schema_carries_all_discovered_model_fields",
+    "tests/test_discovery_mtplx.py::test_a_pack_row_becomes_an_mtplx_discovered_model",
+    "tests/test_discovery_mtplx.py::test_lm_studio_rows_come_first_then_packs",
+    "tests/test_discovery_mtplx.py::test_pack_is_in_catalog_when_an_entry_is_named_by_its_key",
+    "tests/test_discovery_mtplx.py::test_pack_is_in_catalog_when_an_entry_launches_its_repo_id",
+    "tests/test_discovery_mtplx.py::test_pack_is_in_catalog_when_an_entry_serves_its_folder",
+    "tests/test_discovery_mtplx.py::test_unrelated_entry_leaves_the_pack_new",
+    "tests/test_discovery_mtplx.py::test_without_the_pack_scan_discovery_is_unchanged",
+    "tests/test_mtplx_app.py::test_adding_a_discovered_pack_creates_a_persisted_mtplx_entry",
+    "tests/test_mtplx_packs.py::test_a_pack_folder_becomes_a_row",
+    "tests/test_mtplx_packs.py::test_default_root_is_read_when_the_scan_runs",
+    "tests/test_mtplx_packs.py::test_discover_all_models_adds_the_pack_scan_to_discovery",
+    "tests/test_mtplx_packs.py::test_folders_that_are_not_complete_packs_are_skipped",
+    "tests/test_mtplx_packs.py::test_missing_models_root_yields_no_rows",
+    "tests/test_mtplx_packs.py::test_models_root_is_the_mtplx_cache",
+    "tests/test_mtplx_packs.py::test_pack_size_counts_every_file_including_sub_folders",
+    "tests/test_mtplx_packs.py::test_rows_are_sorted_by_folder_name",
+    "tests/test_mtplx_packs.py::test_unreadable_config_lists_the_pack_without_an_architecture"
+  ],
+  "retired_tests": [
+    "tests/test_catalog_synth.py::test_unsynthesizable_models_raise_with_a_reason[overrides0-path]",
+    "tests/test_catalog_synth.py::test_unsynthesizable_models_raise_with_a_reason[overrides1-format]",
+    "tests/test_catalog_synth.py::test_unsynthesizable_models_raise_with_a_reason[overrides2-architecture]"
+  ],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/vortex/discovery.py",
+    "src/vortex/mtplx_entry.py",
+    "src/vortex/mtplx_packs.py",
+    "src/vortex/catalog_synth.py",
+    "src/vortex/app.py"
+  ],
+  "inventory_files": [
+    "src/vortex/discovery.py",
+    "src/vortex/mtplx_entry.py",
+    "src/vortex/mtplx_packs.py",
+    "src/vortex/catalog_synth.py",
+    "src/vortex/app.py"
+  ]
+}

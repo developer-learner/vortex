@@ -160,6 +160,17 @@ decision (session-latched behavior accepted without code on 2026-09-01).
     provenance trailers, prompt/reply hashes, and pipeline attestation; an
     author label alone is not reliable attribution.
 
+20. [ ] **Vortex — declare the `mtplx quickstart` CLI as a D-56 external.**
+    v49/v50 rely on `--model`, `--host`, `--port`, `--model-id` (checked live
+    2026-12-04, mtplx 2.13.3) with no frozen capture. Add
+    `external:mtplx-quickstart-cli` (probe `mtplx quickstart --help`) at the
+    next behavioral freeze that touches MTPLX.
+21. [ ] **Blueprint — `validate-plan.py --repair-closures/--repair-contracts`
+    crash on a non-object plan.** Vortex run 3 (2026-12-04): an EM reply that
+    was a bare JSON list raised `AttributeError: 'list' object has no attribute
+    'get'` before the gate's correct "plan must be a JSON object" rejection.
+    Fail with the gate message instead of a traceback.
+
 ### P3 — roadmap and CEO-gated work
 
 14. [x] **Testchat — adopt the current control plane first.** Testchat adopted
@@ -184,6 +195,19 @@ decision (session-latched behavior accepted without code on 2026-09-01).
     the exercise from OUTSIDE the session (or switch the session's model first).
 18. [ ] **Vortex — choose and run CEO-approved mature OSS adoption subject #2.**
 19. [ ] **Vortex — decide whether to build `vortex ctx-tune <model>`.**
+
+22. [ ] **Vortex — "consistent model labels" milestone (CEO, 2026-12-04).**
+    MTPLX entries added by v50 show the folder name as display name, no quant
+    label, a `<owner>--` public-id prefix and no publisher. First ratify the
+    existing labeling policy (how LM Studio / added entries get display name,
+    quant and publisher) into the PRD so the TPM can see it (D-63), then apply
+    it to MTPLX packs. Pack facts captured 2026-12-04: Inkling is NVFP4 with
+    `mtplx-pack.json` display name; Qwen3.6/3.8 Quality 8-bit; Qwen3.8 Speed
+    4-bit with 74 layers at 8-bit; only Inkling ships `mtplx-pack.json`.
+23. [ ] **Vortex — v49 deferrals.** The Status screen's mtplx wrapper version
+    (still resolves the MTPLX.app 2.11.3 copy first); repointing the shipped
+    Qwen MTPLX config entry at `/opt/homebrew/bin/mtplx` (config edit);
+    extra MTPLX model folders (`mtplx folders`).
 
 ## Parallel worktree execution map
 
