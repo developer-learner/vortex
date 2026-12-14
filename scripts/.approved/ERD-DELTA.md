@@ -1,10 +1,11 @@
-# ERD-DELTA v53 — explicit client model identity
+# ERD-DELTA v56 — catalog resilience repair 2 (T13), planning-only
 
 ## Changed acceptance criteria
 
-AC-60 and AC-61 define a port-independent catalog identity. AC-62 exposes
-the selected runtime. AC-63, AC-64 and AC-65 protect a pinned request.
-Existing clients using only a public id keep today's behaviour.
+None. Planning-only repair: the v55 T1 brief said "append" the set-aside
+rows without naming the list, and the coder wrote them under a separate
+"rejected" key, which AC-69 does not allow. Its type for that list also failed
+mypy. This brief states both. No tests or contracts change.
 
 ## Superseded acceptance criteria
 
@@ -12,30 +13,27 @@ None.
 
 ## Changed files
 
-- `src/vortex/model_identity.py` — NEW: pure catalog description.
-- `src/vortex/app.py` — EDIT: discovery and optional identity precondition.
+None.
 
 ## Test-to-file mapping
 
-* `tests/test_model_identity.py::test_identity_survives_port_and_label_changes` -> `src/vortex/model_identity.py`
-* `tests/test_model_identity.py::test_reused_port_distinguishes_variants` -> `src/vortex/model_identity.py`
-* `tests/test_client_identity.py::test_visible_model_details` -> `src/vortex/app.py`
-* `tests/test_client_identity.py::test_changed_selection_never_reaches_runtime` -> `src/vortex/app.py`
-* `tests/test_client_identity.py::test_matching_selection_preserves_routing` -> `src/vortex/app.py`
-* `tests/test_client_identity.py::test_unavailable_selection_stays_unavailable` -> `src/vortex/app.py`
-
-## Task DAG
-
-Task order: T1 (model_identity.py) -> T2 (app.py)
-
-`src/vortex/app.py` depends on `src/vortex/model_identity.py`
+None.
 
 ## Coder briefs (verbatim)
 
-### T1 — src/vortex/model_identity.py (replaces)
+### T1 — src/vortex/catalog.py (replaces)
 
-Keep the describe_model catalog descriptor and existing SHA-256 logic through the end of _strip_port. Remove the entire trailing Self-checks section including its fixtures, _self_check function and invocation. Importing this production module should only declare the model interface, never run tests. Verification belongs exclusively in the frozen tests. Mentally verify that describe_model retains its five fields and all digest inputs are unchanged.
+Add a pydantic model `RejectedEntry` with fields `public_id: str | None = None`, `reason: str`, `raw: object = None`. `raw` is the row as it was in the file, any JSON value. Give `Catalog` a field `rejected: list[RejectedEntry] = Field(default_factory=list)`; the duplicate checks keep looking at `entries` only.
 
-### T2 — src/vortex/app.py (replaces)
+Log through a module logger: add `log = logging.getLogger(__name__)` near the top and call `log.warning("...%s", value)`, never `logging.warning(...)`.
 
-Correct the X-Vortex-Model-Identity check in src/vortex/app.py immediately after the 404 readiness check. It is a single RAW STRING, the value under the identity key in the dict returned by describe_model(entry). Compare identity_header directly to that one string, character for character. Remove both JSON conversions in that header check. Empty strings and malformed strings are ordinary mismatches. A present mismatch raises HTTPException 409 detail model_changed before either streaming or non-streaming forwarding. Missing header or matching digest continues normally. Keep the current GET /v1/models fields, alias handling, and sorted imports intact. Verify mentally that the digest copied directly from one discovery row succeeds while an empty string yields 409.
+Change only the local-file half of `load_catalog(path, local_path=None)`. Load `path` exactly as today, so a bad config file still raises. Then, when `local_path` exists:
+1. Parse it with `json.loads(local_path.read_text(encoding="utf-8"))`. On `ValueError`, or when the result is not a dict whose "entries" value is a list: `os.replace(local_path, local_path.with_name(local_path.name + ".unreadable"))` and add one `RejectedEntry(public_id=None, reason="local catalog unreadable: " + detail + "; moved to " + new name, raw=None)`.
+2. Otherwise walk the rows in order. A rejection's `public_id` is the row's "public_id" when the row is a dict and that value is a str, else None. A row that is not a dict, or whose `CatalogEntry.model_validate({**row, "origin": "local"})` raises `ValidationError`, gets reason "invalid entry: " plus the first error's msg. A valid row whose public id is taken gets "duplicate public id " plus the id; one whose port is taken gets "duplicate port " plus the port and " (used by " plus the other id and ")". Taken means used by a config entry or an earlier accepted local row. Every rejected row gets `raw=row`.
+3. Build the `Catalog` from config entries then accepted local entries, with `rejected=` the list, and log each rejection.
+
+`save_local_entries(catalog, local_path)`: the file keeps exactly one key, "entries". Build one list annotated `list[object]`: first the `model_dump(mode="json")` of every origin "local" entry, as today, then the `raw` of every rejected entry whose `raw` is not None, unchanged, in order. Write `{"entries": that list}` the same atomic way as today. There is no separate key for rejected rows.
+
+Types must pass `mypy --explicit-package-bases src/`: `raw` is `object`, so any list that receives it is `list[object]`.
+
+Self-check: after a save, "entries" ends with the set-aside rows (a clashing dict, the string "not a row") exactly as written.

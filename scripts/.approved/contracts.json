@@ -1,12 +1,14 @@
 {
-  "erd_version": 51,
+  "erd_version": 55,
   "files": [
-    "src/vortex/model_identity.py",
-    "src/vortex/app.py"
+    "src/vortex/catalog.py",
+    "src/vortex/app.py",
+    "src/vortex/ui.py"
   ],
   "changed_files": [
-    "src/vortex/model_identity.py",
-    "src/vortex/app.py"
+    "src/vortex/catalog.py",
+    "src/vortex/app.py",
+    "src/vortex/ui.py"
   ],
   "entry_points": [
     "src.vortex.ui",
@@ -63,18 +65,6 @@
     "src.vortex.model_identity",
     "src.vortex.model_identity:describe_model"
   ],
-  "modules": {
-    "src/vortex/model_identity.py": {
-      "exports": [
-        "describe_model"
-      ]
-    },
-    "src/vortex/app.py": {
-      "exports": [
-        "build_app"
-      ]
-    }
-  },
   "no_edit_files": [],
   "externals": [
     {
@@ -86,6 +76,22 @@
   ],
   "test_mapping": {},
   "smoke_checks": {},
+  "modules": {
+    "src/vortex/app.py": {
+      "exports": [
+        "build_app"
+      ]
+    },
+    "src/vortex/catalog.py": {
+      "exports": [
+        "Catalog",
+        "CatalogEntry",
+        "RejectedEntry",
+        "load_catalog",
+        "save_local_entries"
+      ]
+    }
+  },
   "routes": [
     {
       "id": "route:GET /",

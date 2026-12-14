@@ -1,0 +1,7 @@
+<<<<<<< SEARCH
+                    if not isinstance(row, dict):
+                        rej = RejectedEntry(public_id=None, reason="invalid entry: expected dict", raw=row)
+=======
+                    if not isinstance(row, dict):
+                        rej = RejectedEntry(public_id=None, reason="invalid entry: expected dict", raw=None)
+>>>>>>> REPLACE

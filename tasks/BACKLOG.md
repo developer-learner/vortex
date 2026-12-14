@@ -227,7 +227,7 @@ not reproduced here. Delivery order: **#24 → #27 → #26**; decide #25 in
 parallel; #26 and #28 may share a milestone but keep separate acceptance tests,
 so Splash work can't delay a working llama.cpp entry.
 
-24. [ ] **P1 · Vortex — stay available when a local catalog entry is invalid.**
+24. [x] **P1 · Vortex — stay available when a local catalog entry is invalid.** DONE v56 (2026-12-13), `63f2e67`.
     `load_catalog` validates the whole merged catalog at once, so one bad row
     in `config/catalog.local.json` stops startup. Observed: a hand-added entry
     reused port 8001 (already `mtplx-qwen38-27b-optimized-quality`), and Vortex

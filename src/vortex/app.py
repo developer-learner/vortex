@@ -193,6 +193,7 @@ def build_app(
     def catalog_view() -> dict:
         active_by_id = {e.public_id: ops.active_for(e.public_id) for e in catalog.entries}
         return {
+            "rejected": [{"public_id": r.public_id, "reason": r.reason} for r in catalog.rejected],
             "entries": [
                 {
                     **e.model_dump(),

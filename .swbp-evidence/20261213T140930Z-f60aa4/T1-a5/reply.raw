@@ -1,0 +1,24 @@
+<<<<<<< SEARCH
+def save_local_entries(catalog: Catalog, local_path: Path) -> None:
+    """Persist only origin='local' entries to local_path atomically."""
+    local_entries = [
+        e.model_dump(mode="json") for e in catalog.entries if e.origin == "local"
+    ]
+    for rej in catalog.rejected:
+        if rej.raw is not None:
+            local_entries.append(rej.raw)
+    data = {"entries": local_entries}
+=======
+def save_local_entries(catalog: Catalog, local_path: Path) -> None:
+    """Persist only origin='local' entries to local_path atomically."""
+    local_entries = [
+        e.model_dump(mode="json") for e in catalog.entries if e.origin == "local"
+    ]
+    rejected_rows: list[dict[str, object]] = []
+    for rej in catalog.rejected:
+        if rej.raw is not None:
+            rejected_rows.append(rej.raw)
+    data: dict[str, object] = {"entries": local_entries}
+    if rejected_rows:
+        data["rejected"] = rejected_rows
+>>>>>>> REPLACE

@@ -214,6 +214,7 @@ footer {
   font-size: 11px;
   text-align: center;
 }
+.rejected { color: #f0b429; margin: 8px 0; }
 </style>
 </head>
 <body>
@@ -245,6 +246,7 @@ footer {
     <div id="conflictbody"></div>
   </div>
   <div id="uierror"></div>
+  <div id="rejectedrows" class="rejected" hidden></div>
   <table>
     <thead id="modelhead">
       <tr>
@@ -518,10 +520,28 @@ footer {
       })
       .then(function (data) {
         renderRows(data.entries);
+        renderRejected(data.rejected);
       })
       .catch(function (e) {
         setError("Could not refresh the model list: " + e.message);
       });
+  }
+
+  function renderRejected(list) {
+    var el = document.getElementById("rejectedrows");
+    if (!list || !list.length) {
+      el.hidden = true;
+      el.innerHTML = "";
+      return;
+    }
+    var html = "<strong>Not loaded from catalog.local.json</strong><ul>";
+    for (var i = 0; i < list.length; i++) {
+      var rj = list[i];
+      html += "<li>" + esc(rj.public_id || "whole file") + ": " + esc(rj.reason) + "</li>";
+    }
+    html += "</ul>";
+    el.innerHTML = html;
+    el.hidden = false;
   }
 
   function renderWrappers(wrappers) {

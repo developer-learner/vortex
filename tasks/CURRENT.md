@@ -580,3 +580,29 @@
 ## Results
 
   Full frozen TPM suite green against spec v53 (on-demand regression check, D-112). Feature built and validated. Existing tests: no regressions — 38 passed, 0 skipped, 0 known failing.
+
+## Results
+
+  Delta-mapped frozen tests green against spec v56 — feature done (verdict scope: mapped tests only, D-112). Feature built and validated. Existing tests: no regressions — 38 passed, 0 skipped, 0 known failing.
+
+### T13 close-out (v54–v56, 2026-12-13, TPM seat: Claude Code)
+
+- Catalog resilience shipped: a duplicate or invalid row in
+  `config/catalog.local.json` is set aside with its reason instead of
+  stopping startup; an unreadable file is moved to
+  `catalog.local.json.unreadable`; set-aside rows are written back on save;
+  `/api/catalog` carries `rejected`; the dashboard shows
+  "Not loaded from catalog.local.json".
+- Host checks: ruff and mypy clean, 290 passed, coverage 90.8%. Live check on
+  a throwaway instance (:9123, empty-model catalog) showed both rejection
+  reasons on the dashboard.
+- Freezes: 3 (v54 + two repairs). Coder calls: T1 8 attempts, T2 1, T3 1.
+  Every T1 failure traced to the TPM's brief or mapping, not the coder.
+- Post-`[success]` hand-fix count: 0.
+- Known cosmetic gap (spec): a set-aside row that is not an object (for
+  example a bare string) has no public id, so the dashboard labels it
+  "whole file", the label meant for an unreadable file. Fix in the next
+  milestone touching ui.py.
+- Pipeline observation: the planning-only v56 freeze made subtree re-plan
+  refuse ("file(s) left the inventory") and fall back to full plan emission.
+  It still planned correctly.
