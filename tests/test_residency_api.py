@@ -5,7 +5,6 @@ from __future__ import annotations
 from collections.abc import Iterator
 from pathlib import Path
 
-import psutil
 import pytest
 
 from tests import test_context_api as helpers
@@ -18,10 +17,7 @@ def started() -> Iterator[list]:
     """Whatever a test's launch commands started is ended afterwards."""
     runtimes: list = []
     yield runtimes
-    commands = [r.entry.launch_command for r in runtimes]
-    for proc in psutil.process_iter(["cmdline"]):
-        if proc.info["cmdline"] in commands:
-            proc.kill()
+    helpers._end(runtimes)
 
 
 def _runtime(folder: Path, started: list, name: str, status: dict):
