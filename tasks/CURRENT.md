@@ -18,6 +18,9 @@
   - Host verification: 386/386, ruff + mypy clean, coverage 92%; live oMLX
     answers False for nemochonk; the page checked in a browser with stand-in
     models (dropped, loaded, idle).
+  - v69 (tests-only): the clean-up of the context and residency tests never
+    matched on macOS and left about ten small servers per host run; fixed, and
+    the 50 left over were stopped.
   - Open: CEO go-ahead to restart, live check, then push + PR.
 - **2026-12-22 — v62-v67 "Context limit for every model" LIVE since 2026-12-22 22:32, merged as PR #8 (`c94b147`).**
   - Feature: `/api/catalog` gives `ctx_size` plus new `ctx_source`
