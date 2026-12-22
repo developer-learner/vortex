@@ -1,0 +1,47 @@
+Create `src/vortex/context_probe.py`: module docstring, a logger, two public
+functions. Imports: `logging`, `httpx`, `CatalogEntry` from `.catalog`. JSON
+values are typed `object` and narrowed with `isinstance`.
+
+1. `clean_limit(value: object) -> int | None` — return `value` when it is an
+   `int` (a `bool` is not one), at least 1 and at most 100_000_000; else None.
+2. `reported_limit(entry: CatalogEntry) -> int | None` — the context limit the
+   entry's own server reports, or None. It never raises.
+   - The server root is `entry.chat_endpoint` without its ending
+     "/v1/chat/completions".
+   - GET `<root>/v1/models`. In the JSON object's "data" list, find the dict
+     whose "id" equals `entry.upstream_alias or entry.public_id`. In that row
+     return the first value `clean_limit` accepts, trying in this order:
+     "n_ctx" inside the row's "meta" dict, then "max_model_len", then
+     "context_length".
+   - When that gives nothing, two engines have a server-wide page. For
+     `entry.engine == "llama.cpp"`: GET `<root>/props` and use "n_ctx" inside
+     its "default_generation_settings" dict. For `entry.engine ==
+     "mlx-dspark"`: GET `<root>/health` and use "context_window". Keep these
+     two in a module-level dict keyed by engine, holding the page path and the
+     tuple of keys to follow.
+   - Every other engine ends with None.
+
+Every GET uses a 2-second timeout. A connection error, a timeout, a status
+other than 200, an answer that is not JSON, or a value of another type than
+expected counts as "nothing found": log it with `logger.info` and carry on.
+Catch `httpx.HTTPError` and `ValueError`.
+
+Self-verify: a row {"id": alias, "meta": {"n_ctx": 65536, "n_ctx_train":
+1048576}} gives 65536; the same row without "n_ctx" gives None; a list that
+lacks the alias gives None for engine "omlx"; ruff and mypy are clean.
+
+Write EXACTLY one file: src/vortex/context_probe.py — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+Conventions for this Python file: type hints on every signature, never Any; stdlib logging for diagnostics (never print() as application logging; deliberate stdout/stderr at a CLI boundary is fine); pydantic for data shapes; domain errors get their own exception types, mapped to a transport error (e.g. HTTPException) only at the boundary; never a bare except; configuration from the environment, never a hardcoded secret.
+
+Reply with ONLY this, nothing before or after it:
+=== FILE: src/vortex/context_probe.py ===
+<the complete file content>
+=== END FILE ===
+Your reply's VERY FIRST line must be the === FILE: line — unless the brief
+cannot be done as written: then reply with exactly one line and nothing else,
+=== SPEC PROBLEM: <one sentence naming the problem> ===, which is always
+better than working around the brief and is never counted against you.
+Do not analyze,
+plan, or explain anything — every design decision is already made in the
+brief; transcribe it into working code immediately.
