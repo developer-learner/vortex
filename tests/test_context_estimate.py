@@ -78,6 +78,35 @@ def test_the_text_model_wins_over_the_outer_config(tmp_path: Path) -> None:
     assert estimated_limit(_entry(["serve"], source)) == 262144
 
 
+def test_any_text_model_key_wins_over_the_outer_config(tmp_path: Path) -> None:
+    source = _folder(tmp_path / "vlm", {"max_position_embeddings": 77,
+                                       "text_config": {"model_max_length": 262144}})
+    assert estimated_limit(_entry(["serve"], source)) == 262144
+
+
+def test_a_model_launched_by_its_download_name(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    _folder(tmp_path / ".mtplx/models/Owner--Pack", {"max_position_embeddings": 40960})
+    hub = tmp_path / ".cache/huggingface/hub/models--Owner--Hub"
+    _folder(hub / "snapshots/old", {"max_position_embeddings": 111})
+    _folder(hub / "snapshots/new", {"max_position_embeddings": 65536})
+    (hub / "refs").mkdir()
+    (hub / "refs/main").write_text("new\n")
+    assert estimated_limit(_entry(["mtplx", "--model", "Owner/Pack"])) == 40960
+    assert estimated_limit(_entry(["splash", "--model", "Owner/Hub"])) == 65536
+    assert estimated_limit(_entry(["serve"], alias="Owner/Hub")) == 65536
+    assert estimated_limit(_entry(["serve"], alias="Owner--Hub")) == 65536
+
+
+def test_a_download_name_that_is_not_on_disk_gives_nothing(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    hub = tmp_path / ".cache/huggingface/hub/models--Owner--Hub"
+    _folder(hub / "snapshots/old", {"max_position_embeddings": 111})
+    assert estimated_limit(_entry(["mtplx", "--model", "Owner/Gone"])) is None
+    assert estimated_limit(_entry(["splash", "--model", "Owner/Hub"])) is None, "no current version"
+    assert estimated_limit(_entry(["splash", "--draft-model", "Owner/Hub"])) is None
+
+
 def test_gguf_file_and_gguf_folder(tmp_path: Path) -> None:
     model = _gguf(tmp_path / "q" / "Zed-00001-of-00002.gguf", 262144)
     _gguf(tmp_path / "q" / "mmproj-F16.gguf", 512)

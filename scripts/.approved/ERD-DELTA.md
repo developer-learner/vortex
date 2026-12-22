@@ -1,68 +1,74 @@
-# ERD-DELTA v66 — remembered limits repair (T4), planning-only
+# ERD-DELTA v67 — context limit follow-up
 
 ## Changed acceptance criteria
 
-None. Planning-only repair of T4, which failed four times on its brief. T1-T3
-are built; T5-T7 stand as frozen before.
-
-Repair diagnosis for `src/vortex/context_limits.py`: attempt 2 labelled an empty estimate "estimated" because the brief did not say what an empty estimate means; the revision fixed that but dropped the SCAN_UNKNOWN rule, so attempt 4 fails one of 11 mapped tests | `Lifecycle.occupying_pid` returns SCAN_UNKNOWN when a port scan was incomplete, and `/api/catalog` passes that value straight to `view`, so an incomplete scan would make a limit flicker away; probe, estimate and GGUF reader are not involved and their mapped tests pass | attempt 4 passes the other 10 tests, mypy and ruff; the incomplete-scan test decides the repair
-Repair strategy for `src/vortex/context_limits.py`: keep the present file and make one correction, the stored limit in `view` also applies when `pid is SCAN_UNKNOWN`, with `SCAN_UNKNOWN` imported beside `Lifecycle` and `_ScanState`; give the file a one-line module docstring
+- AC-89: files of a model launched by download name (context_estimate).
+- AC-90: text section of a config first, whichever key it uses (context_estimate).
+- AC-91: whole millions without a decimal (ui).
 
 ## Superseded acceptance criteria
 
-None.
+None. AC-83 and AC-88 stand; these make them exact.
 
 ## Changed files
 
-None. The v62 inventory stands.
+- `src/vortex/context_estimate.py` — EDIT: two more places to look; config order.
+- `src/vortex/ui.py` — EDIT: `contextLabel`.
 
 ## Test-to-file mapping
 
-Unchanged from v62.
+* `tests/test_context_estimate.py::test_any_text_model_key_wins_over_the_outer_config`
+    -> `src/vortex/context_estimate.py`
+* `tests/test_context_estimate.py::test_a_model_launched_by_its_download_name`
+    -> `src/vortex/context_estimate.py`
+* `tests/test_context_estimate.py::test_a_download_name_that_is_not_on_disk_gives_nothing`
+    -> `src/vortex/context_estimate.py`
+* `tests/test_ui_context.py::test_whole_millions_carry_no_decimal`
+    -> `src/vortex/ui.py`
+
+## Task DAG
+
+Task order: T1 (context_estimate.py) -> T2 (ui.py)
+
+`src/vortex/ui.py` depends on `src/vortex/context_estimate.py`
 
 ## Coder briefs (verbatim)
 
-### T4 — src/vortex/context_limits.py (remember and choose)
+### T1 — src/vortex/context_estimate.py (download names, config order)
 
-Create `src/vortex/context_limits.py`.
+Two corrections in `src/vortex/context_estimate.py`.
 
-Imports, in this order, one blank line between groups:
-- `from __future__ import annotations`
-- `import logging`, `import threading`, `from collections.abc import Callable`
-- `from .catalog import Catalog, CatalogEntry`, `from .context_estimate import estimated_limit`, `from .context_probe import reported_limit`, `from .lifecycle import SCAN_UNKNOWN, Lifecycle, _ScanState`
+1. When a config.json has a "text_config" dict, try all the size keys in that
+   dict first, in their present order, and only then all of them in the outer
+   dict. {"max_position_embeddings": 77, "text_config": {"model_max_length":
+   262144}} gives 262144.
+2. In `estimated_limit`, after the paths it tries today, also look for the
+   files of a model known by its download name. The names are the item after
+   "--model" or "-m" when it is not an absolute path, then
+   `entry.upstream_alias or entry.public_id`. For each name, `folder` is the
+   name with every "/" replaced by "--"; skip a name that starts with "/".
+   Try these folders under `Path.home()`, read at call time, in this order:
+   - `.mtplx/models/<folder>`
+   - `.cache/huggingface/hub/models--<folder>/snapshots/<version>`, where
+     `<version>` is the stripped text of
+     `.cache/huggingface/hub/models--<folder>/refs/main`. Without that file
+     there is no current version, and the cache gives nothing for this name.
 
-Module type aliases: `Occupant` is `int | None | _ScanState`
-(the pid on a port); `Reader` is a `Callable` from one `CatalogEntry` to `int |
-None`; `OccupantOf` is a `Callable` from one `CatalogEntry` to `Occupant`.
+Each folder is read by the function that already reads a model path. Put the
+lookup in a helper that takes one name and returns the list of folders. An
+`OSError` or `ValueError` while reading `refs/main` is logged with
+`logger.info` and gives nothing for that folder. Local variables are plain
+assignments whose types mypy infers.
 
-Class `ContextLimits` with `__init__(self, read=reported_limit,
-estimate=estimated_limit, attempts: int = 3, retry_wait: float = 1.0)`; `read`
-and `estimate` have type `Reader`. It keeps two
-dicts: public id -> (pid, limit), and finished estimates.
+Self-verify: ["mtplx", "--model", "Owner/Pack"] finds
+`~/.mtplx/models/Owner--Pack/config.json`; a name with no folder on disk gives
+None; a "--draft-model" value is never used; ruff and mypy are clean.
 
-1. `remember(self, entry: CatalogEntry, occupant: OccupantOf) -> None` — up to `attempts` times: call `occupant(entry)`; None ends the
-   method. When it is a pid, call `read(entry)`; when that gives a limit, call
-   `occupant(entry)` again, store (pid, limit) only when it is still the same
-   pid, and end. Between attempts wait `retry_wait` seconds with
-   `threading.Event().wait`.
-2. `start(self, entry, occupant) -> None` — run `remember` in a daemon thread
-   and return.
-3. `view(self, entry, pid: Occupant) -> tuple[int | None, str]` — the first
-   that applies: the stored limit with "reported", when `pid` equals its pid
-   or `pid is SCAN_UNKNOWN`; `entry.ctx_size` with "catalog" when set; the
-   estimate with "estimated" when it is a number; (None, "unknown").
-   Compute each estimate once, None included, keyed by
-   (public_id, source_path, tuple(launch_command)).
+### T2 — src/vortex/ui.py (whole millions)
 
-An exception from `read` or `estimate` counts as None and is logged with
-`logger.exception`. Annotate each name once.
+In `src/vortex/ui.py`, the page function `contextLabel(n)` shows 1048576 as
+"1.0M". Make its last line pass the one-decimal text through `Number(...)`
+before adding "M", so that 1048576 gives "1M" and 1500000 gives "1.5M". Sizes
+below one million stay as they are.
 
-Function `cover_running(limits: ContextLimits, catalog: Catalog, lifecycle:
-Lifecycle) -> None` — start one daemon thread and return. The thread goes
-over `list(catalog.entries)`: call `limits.view(entry, None)`, which
-prepares the estimate; then, when `lifecycle.occupying_pid(entry)` is an `int`
-`pid` and `lifecycle.sidecars.identifies(entry.public_id, pid)`, call
-`limits.start(entry, lifecycle.occupying_pid)`.
-
-Self-verify: after `remember` with pid 7 and a read giving 1000, `view` with pid 7
-or `SCAN_UNKNOWN` is (1000, "reported"), with pid 8 it is not; ruff and mypy are clean.
+Self-verify: `contextLabel` still returns "131K" for 131072; ruff is clean.

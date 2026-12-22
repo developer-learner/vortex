@@ -35,3 +35,9 @@ def test_sizes_are_shortened_in_thousands_and_millions() -> None:
     assert '"K"' in label
     assert '"M"' in label
     assert "contextLabel(" in _function("contextCell")
+
+
+def test_whole_millions_carry_no_decimal() -> None:
+    """1048576 reads "1M", not "1.0M": the rounded text goes back through Number."""
+    label = _function("contextLabel")
+    assert "toFixed(1)" not in label or "Number(" in label

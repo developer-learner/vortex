@@ -787,3 +787,22 @@ because it reads `ctx_size` only.
   and "unknown" when there is none. manual-only for the rendered text: the
   conductor and the CEO check it live in a browser; the frozen test pins the
   page's structure.
+
+### Context limit follow-up (v67)
+
+The check against the real catalog found three gaps: a model launched by its
+download name ("Owner/Name") showed "unknown" with its files on disk; an outer
+config value could win over the text model's own; 1048576 read "1.0M".
+Expected time band: 10-20 minutes.
+
+- **AC-89:** IF a stopped model has no limit in its launch command and is
+  launched by a download name, THEN THE SYSTEM SHALL look for its files in the
+  MTPLX model folder and in the current version in the Hugging Face cache,
+  such that a downloaded model shows an estimate and one not on disk stays
+  "unknown".
+- **AC-90:** WHEN a model's config has a text section, THE SYSTEM SHALL use any
+  size stated there before a size stated outside it, such that a vision
+  model's estimate is its text limit.
+- **AC-91:** THE Context column SHALL show whole millions without a decimal
+  ("1M"), and other millions with one ("1.5M"). manual-only for the rendered
+  text; the frozen test pins the page's structure.
