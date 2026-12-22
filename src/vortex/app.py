@@ -25,6 +25,7 @@ from starlette.background import BackgroundTask
 
 from .catalog import Catalog, load_catalog, save_local_entries
 from .catalog_routes import register_catalog_routes
+from .context_limits import ContextLimits, cover_running
 from .discovery import DiscoveredModel, Wrapper, discover_wrappers
 from .labels import publisher_for
 from .lifecycle import (
@@ -76,7 +77,11 @@ def build_app(
     sidecars = SidecarStore(sidecar_dir or _REPO_ROOT / "data/sidecars")
     ops = OperationStore()
     lifecycle = Lifecycle(catalog, sidecars)
-    manager = Manager(catalog, lifecycle, ops)
+    limits = ContextLimits()
+    manager = Manager(
+        catalog, lifecycle, ops,
+        on_ready=lambda entry: limits.start(entry, lifecycle.occupying_pid),
+    )
 
     def _default_stop() -> None:
         os.kill(os.getpid(), signal.SIGTERM)
@@ -89,6 +94,7 @@ def build_app(
 
     restart_daemon = on_restart or _default_restart
     log_stale_sidecars(sidecars, catalog)
+    cover_running(limits, catalog, lifecycle)
     wrapper_cache: dict[str, tuple[float, list[Wrapper]]] = {}
     model_cache: dict[str, tuple[float, list[DiscoveredModel]]] = {}
 
@@ -192,19 +198,23 @@ def build_app(
     @app.get("/api/catalog")
     def catalog_view() -> dict:
         active_by_id = {e.public_id: ops.active_for(e.public_id) for e in catalog.entries}
+        rows: list[dict[str, object]] = []
+        for e in catalog.entries:
+            occupant = lifecycle.occupying_pid(e)
+            ctx_size, ctx_source = limits.view(e, occupant)
+            rows.append({
+                **e.model_dump(),
+                "ctx_size": ctx_size,
+                "ctx_source": ctx_source,
+                "state": manager.entry_state(e, active_by_id.get(e.public_id)),
+                "publisher": e.publisher or publisher_for(
+                    [p for p in (e.source_path, *e.launch_command) if p], e.upstream_alias
+                ),
+                "port_pid": as_pid(occupant),
+            })
         return {
             "rejected": [{"public_id": r.public_id, "reason": r.reason} for r in catalog.rejected],
-            "entries": [
-                {
-                    **e.model_dump(),
-                    "state": manager.entry_state(e, active_by_id.get(e.public_id)),
-                    "port_pid": as_pid(lifecycle.occupying_pid(e)),
-                    "publisher": e.publisher or publisher_for(
-                        [p for p in (e.source_path, *e.launch_command) if p], e.upstream_alias
-                    ),
-                }
-                for e in catalog.entries
-            ]
+            "entries": rows,
         }
 
     @app.get("/api/status")
