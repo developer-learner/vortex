@@ -446,7 +446,7 @@ footer {
   function contextLabel(n) {
     if (n < 1000) return String(n);
     if (n < 999500) return Math.round(n / 1000) + "K";
-    return (n / 1e6).toFixed(1) + "M";
+    return Number((n / 1e6).toFixed(1)) + "M";
   }
 
   function contextCell(m) {
