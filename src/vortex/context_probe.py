@@ -43,7 +43,7 @@ def _fetch_json(url: str) -> object | None:
 
     try:
         result: object = response.json()
-    except (ValueError, Exception) as exc:
+    except ValueError as exc:
         logger.info("invalid JSON from %s: %s", url, exc)
         return None
 
@@ -66,9 +66,7 @@ def reported_limit(entry: CatalogEntry) -> int | None:
     Never raises.
     """
     root: str = entry.chat_endpoint
-    suffix = "/v1/chat/completions"
-    if root.endswith(suffix):
-        root = root[: -len(suffix)]
+    root = root.removesuffix("/v1/chat/completions")
 
     alias: str = entry.upstream_alias or entry.public_id
 

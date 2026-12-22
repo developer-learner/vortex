@@ -1,0 +1,15 @@
+<<<<<<< SEARCH
+    except (ValueError, Exception) as exc:
+        logger.info("invalid JSON from %s: %s", url, exc)
+=======
+    except ValueError as exc:
+        logger.info("invalid JSON from %s: %s", url, exc)
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    suffix = "/v1/chat/completions"
+    if root.endswith(suffix):
+        root = root[: -len(suffix)]
+=======
+    root = root.removesuffix("/v1/chat/completions")
+>>>>>>> REPLACE
