@@ -1,0 +1,35 @@
+{
+  "changed_contract_ids": [
+    "src.vortex.residency",
+    "src.vortex.residency:Residency",
+    "src.vortex.residency:model_in_memory"
+  ],
+  "changed_tests": [
+    "tests/test_residency.py::test_a_model_that_is_loading_again_is_not_called_dropped",
+    "tests/test_residency.py::test_a_model_without_a_process_is_not_asked",
+    "tests/test_residency.py::test_an_answer_belongs_to_one_process",
+    "tests/test_residency.py::test_dflash2_runs_on_omlx_and_other_engines_are_never_asked",
+    "tests/test_residency.py::test_nonsense_and_errors_say_nothing",
+    "tests/test_residency.py::test_one_broken_answer_does_not_stop_the_others",
+    "tests/test_residency.py::test_the_latest_answer_counts",
+    "tests/test_residency.py::test_the_public_id_is_the_name_without_an_alias",
+    "tests/test_residency.py::test_the_row_is_matched_by_alias",
+    "tests/test_residency.py::test_watching_repeats_until_stopped_and_survives_a_failure",
+    "tests/test_residency_api.py::test_a_dropped_model_is_marked_and_still_answers",
+    "tests/test_ui_residency.py::test_a_dropped_model_does_not_read_loaded"
+  ],
+  "retired_tests": [],
+  "verdict_only_tests": [],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/vortex/residency.py",
+    "src/vortex/app.py",
+    "src/vortex/ui.py"
+  ],
+  "inventory_files": [
+    "src/vortex/residency.py",
+    "src/vortex/app.py",
+    "src/vortex/ui.py"
+  ]
+}

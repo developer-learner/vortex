@@ -1,74 +1,144 @@
-# ERD-DELTA v67 — context limit follow-up
+# ERD-DELTA v68 — a dropped model does not read "loaded"
 
 ## Changed acceptance criteria
 
-- AC-89: files of a model launched by download name (context_estimate).
-- AC-90: text section of a config first, whichever key it uses (context_estimate).
-- AC-91: whole millions without a decimal (ui).
+- AC-92: background watch and `in_memory` (residency, app).
+- AC-93: state, `/v1/models` and chat unchanged for a dropped model (app).
+- AC-94: null whenever the answer is not certain (residency).
+- AC-95: "dropped" in the model list (ui).
 
 ## Superseded acceptance criteria
 
-None. AC-83 and AC-88 stand; these make them exact.
+None.
 
 ## Changed files
 
-- `src/vortex/context_estimate.py` — EDIT: two more places to look; config order.
-- `src/vortex/ui.py` — EDIT: `contextLabel`.
+- `src/vortex/residency.py` — NEW: `model_in_memory`, `Residency`.
+- `src/vortex/app.py` — EDIT: run the watch with the daemon; `in_memory` in rows.
+- `src/vortex/ui.py` — EDIT: the status cell.
+
+## Standing invariants these files carry (restated, unchanged)
+
+- Reads of `/api/catalog` and `/v1/models` never contact a model server: the
+  watch runs on its own timer, and only while the daemon runs.
+- In the page script, `m.` reads only fields `/api/catalog` or
+  `/api/discovered-models` returns.
 
 ## Test-to-file mapping
 
-* `tests/test_context_estimate.py::test_any_text_model_key_wins_over_the_outer_config`
-    -> `src/vortex/context_estimate.py`
-* `tests/test_context_estimate.py::test_a_model_launched_by_its_download_name`
-    -> `src/vortex/context_estimate.py`
-* `tests/test_context_estimate.py::test_a_download_name_that_is_not_on_disk_gives_nothing`
-    -> `src/vortex/context_estimate.py`
-* `tests/test_ui_context.py::test_whole_millions_carry_no_decimal`
+* `tests/test_residency.py::test_the_row_is_matched_by_alias`
+    -> `src/vortex/residency.py`
+* `tests/test_residency.py::test_the_public_id_is_the_name_without_an_alias`
+    -> `src/vortex/residency.py`
+* `tests/test_residency.py::test_a_model_that_is_loading_again_is_not_called_dropped`
+    -> `src/vortex/residency.py`
+* `tests/test_residency.py::test_dflash2_runs_on_omlx_and_other_engines_are_never_asked`
+    -> `src/vortex/residency.py`
+* `tests/test_residency.py::test_nonsense_and_errors_say_nothing`
+    -> `src/vortex/residency.py`
+* `tests/test_residency.py::test_an_answer_belongs_to_one_process`
+    -> `src/vortex/residency.py`
+* `tests/test_residency.py::test_the_latest_answer_counts`
+    -> `src/vortex/residency.py`
+* `tests/test_residency.py::test_a_model_without_a_process_is_not_asked`
+    -> `src/vortex/residency.py`
+* `tests/test_residency.py::test_one_broken_answer_does_not_stop_the_others`
+    -> `src/vortex/residency.py`
+* `tests/test_residency.py::test_watching_repeats_until_stopped_and_survives_a_failure`
+    -> `src/vortex/residency.py`
+* `tests/test_residency_api.py::test_a_dropped_model_is_marked_and_still_answers`
+    -> `src/vortex/app.py`
+* `tests/test_ui_residency.py::test_a_dropped_model_does_not_read_loaded`
     -> `src/vortex/ui.py`
 
 ## Task DAG
 
-Task order: T1 (context_estimate.py) -> T2 (ui.py)
+Task order: T1 (residency.py) -> T2 (app.py) -> T3 (ui.py)
 
-`src/vortex/ui.py` depends on `src/vortex/context_estimate.py`
+`src/vortex/app.py` depends on `src/vortex/residency.py`
+`src/vortex/ui.py` depends on `src/vortex/app.py`
 
 ## Coder briefs (verbatim)
 
-### T1 — src/vortex/context_estimate.py (download names, config order)
+### T1 — src/vortex/residency.py (is the model still in memory)
 
-Two corrections in `src/vortex/context_estimate.py`.
+Create `src/vortex/residency.py` with a one-line module docstring, a logger,
+one function and one class.
 
-1. When a config.json has a "text_config" dict, try all the size keys in that
-   dict first, in their present order, and only then all of them in the outer
-   dict. {"max_position_embeddings": 77, "text_config": {"model_max_length":
-   262144}} gives 262144.
-2. In `estimated_limit`, after the paths it tries today, also look for the
-   files of a model known by its download name. The names are the item after
-   "--model" or "-m" when it is not an absolute path, then
-   `entry.upstream_alias or entry.public_id`. For each name, `folder` is the
-   name with every "/" replaced by "--"; skip a name that starts with "/".
-   Try these folders under `Path.home()`, read at call time, in this order:
-   - `.mtplx/models/<folder>`
-   - `.cache/huggingface/hub/models--<folder>/snapshots/<version>`, where
-     `<version>` is the stripped text of
-     `.cache/huggingface/hub/models--<folder>/refs/main`. Without that file
-     there is no current version, and the cache gives nothing for this name.
+Imports, in this order, one blank line between groups:
+- `from __future__ import annotations`
+- `import logging`, `import threading`, `from collections.abc import Callable, Iterable`
+- `from .catalog import CatalogEntry`, `from .context_limits import Occupant, OccupantOf`, `from .context_probe import _fetch_json`, `from .lifecycle import SCAN_UNKNOWN`
 
-Each folder is read by the function that already reads a model path. Put the
-lookup in a helper that takes one name and returns the list of folders. An
-`OSError` or `ValueError` while reading `refs/main` is logged with
-`logger.info` and gives nothing for that folder. Local variables are plain
-assignments whose types mypy infers.
+1. `model_in_memory(entry: CatalogEntry) -> bool | None`. Only the engines
+   "omlx" and "mlx-dflash2" report this; every other engine gives None without
+   a request. Call `_fetch_json(url)`, which returns the parsed JSON or None,
+   with the url made of `entry.chat_endpoint` without its ending
+   "/v1/chat/completions" plus "/v1/models/status". In the "models" list of
+   that dict find the dict whose "id" equals `entry.upstream_alias or
+   entry.public_id`. Return its "loaded" value when that is a bool, except that
+   a row with "loaded" false and "is_loading" true gives None. Every other
+   answer gives None. Narrow JSON values with `isinstance`.
+2. Class `Residency` with `__init__(self, read=model_in_memory, interval:
+   float = 5.0)`; `read` is a `Callable` from one `CatalogEntry` to `bool |
+   None`. It keeps a dict public id -> (pid, answer) and a `threading.Event`
+   for stopping.
+   - `check(self, entries: Iterable[CatalogEntry], occupant: OccupantOf) ->
+     None`: for each entry get `pid = occupant(entry)`; when it is an `int`,
+     store (pid, `read(entry)`). An exception from `read` is logged with
+     `logger.exception` and stored as None.
+   - `view(self, entry: CatalogEntry, pid: Occupant) -> bool | None`: the
+     stored answer when one exists for this public id and `pid` equals its pid
+     or `pid is SCAN_UNKNOWN`; otherwise None.
+   - `start(self, entries: Callable, occupant: OccupantOf) -> None`: `entries`
+     takes no argument and returns a list of `CatalogEntry`; annotate it so.
+     Start one daemon thread and return. The thread repeats `check(entries(),
+     occupant)`, then waits `interval` seconds on the stop event, until that
+     event is set. An exception in one round is logged with `logger.exception`
+     and the next round still runs.
+   - `stop(self) -> None`: set the stop event.
 
-Self-verify: ["mtplx", "--model", "Owner/Pack"] finds
-`~/.mtplx/models/Owner--Pack/config.json`; a name with no folder on disk gives
-None; a "--draft-model" value is never used; ruff and mypy are clean.
+Self-verify: `check` with pid 7 and an answer False makes `view(entry, 7)`
+False and `view(entry, 8)` None; ruff and mypy are clean.
 
-### T2 — src/vortex/ui.py (whole millions)
+### T2 — src/vortex/app.py (watch and report)
 
-In `src/vortex/ui.py`, the page function `contextLabel(n)` shows 1048576 as
-"1.0M". Make its last line pass the one-decimal text through `Number(...)`
-before adding "M", so that 1048576 gives "1M" and 1500000 gives "1.5M". Sizes
-below one million stay as they are.
+In `src/vortex/app.py`, watch dropped models while the daemon runs and report
+them in `GET /api/catalog`.
 
-Self-verify: `contextLabel` still returns "131K" for 131072; ruff is clean.
+1. Imports: `from collections.abc import Callable` becomes `from
+   collections.abc import AsyncIterator, Callable`; directly after it add
+   `from contextlib import asynccontextmanager`. Directly before the
+   `from .restart import spawn_relauncher` line add
+   `from .residency import Residency`.
+2. In `build_app`, directly before the line that creates the `FastAPI` object,
+   add `residency = Residency()` and an async context manager named `lifespan`,
+   decorated with `@asynccontextmanager`, taking `_app: FastAPI` and returning
+   `AsyncIterator[None]`. Before its `yield` it calls `residency.start(...)`
+   with a lambda returning the list of catalog entries for which
+   `lifecycle.is_verified(e)` is true, and `lifecycle.occupying_pid`. After the
+   `yield`, in a `finally`, it calls `residency.stop()`.
+3. Pass `lifespan=lifespan` as one more argument to `FastAPI(...)`.
+4. In `catalog_view`, each row gets "in_memory" with the value
+   `residency.view(e, occupant)`, directly after "ctx_source".
+
+Self-verify: a row of a model that is not running has "in_memory" null; "state"
+is as before; ruff and mypy are clean.
+
+### T3 — src/vortex/ui.py (show a dropped model)
+
+In `src/vortex/ui.py`, a served model whose memory was freed reads "dropped".
+
+1. After the `.status-dot.loading` style line add a `.status-dot.dropped` line
+   with the same background, `var(--warn)`.
+2. In `renderRows`, directly after the `var loading = ...` line, add
+   `var dropped = loaded && m.in_memory === false;`. The dot class is
+   "dropped" when `dropped`, and otherwise chosen as today.
+3. The status cell shows, when `dropped`, the text "dropped" in a span whose
+   title is "Its server freed this model's memory. It reloads on the next
+   message if there is room."; write the text as its own string literal
+   `"dropped"`. Otherwise the cell reads as today.
+
+Self-verify: `var loaded = m.state === "ready";` and the unload button are as
+before; a model with `in_memory` null or true still reads "loaded"; ruff is
+clean.

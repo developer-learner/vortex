@@ -806,3 +806,32 @@ Expected time band: 10-20 minutes.
 - **AC-91:** THE Context column SHALL show whole millions without a decimal
   ("1M"), and other millions with one ("1.5M"). manual-only for the rendered
   text; the frozen test pins the page's structure.
+
+## A dropped model does not read "loaded" (v68)
+
+oMLX frees a model's memory on its own when other programs need it, and loads
+it again on the next message if there is room. Vortex checks readiness only at
+load time, so it went on showing NemoChonk as "loaded" while chats were refused
+with 507 (seen 2026-12-21 and 2026-12-22, whenever Qwen4 was loaded as well).
+The operator wants the list to tell the truth.
+
+Why each file: `residency.py` asks the server and remembers the answer;
+`app.py` runs the watch while the daemon runs and reports it; `ui.py` shows it.
+Expected time band: 10-20 minutes.
+
+Out of scope: preventing the drop, reloading a dropped model, changing how much
+memory Vortex allows, and engines that do not report this.
+
+- **AC-92:** WHILE the daemon runs, THE SYSTEM SHALL ask the oMLX server of
+  each ready model about every 5 seconds, in the background, whether the model
+  is in memory, and report the answer in `/api/catalog` as `in_memory` (true or
+  false), such that reads of the catalog still send nothing to a model server.
+- **AC-93:** WHILE a model is dropped, THE SYSTEM SHALL keep its `state`, its
+  row in `/v1/models` and the forwarding of its chats as they are, such that
+  the next message can bring it back.
+- **AC-94:** IF the engine does not report this, the server is slow, down or
+  answers nonsense, the model is loading again, or its process changed, THEN
+  `in_memory` SHALL be null and the model SHALL be shown as before.
+- **AC-95:** WHILE `in_memory` is false, THE model list SHALL show "dropped"
+  with a short explanation instead of "loaded". manual-only for the rendered
+  text; the frozen test pins the page's structure.

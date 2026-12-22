@@ -1,11 +1,13 @@
 {
-  "erd_version": 67,
+  "erd_version": 68,
   "files": [
-    "src/vortex/context_estimate.py",
+    "src/vortex/residency.py",
+    "src/vortex/app.py",
     "src/vortex/ui.py"
   ],
   "changed_files": [
-    "src/vortex/context_estimate.py",
+    "src/vortex/residency.py",
+    "src/vortex/app.py",
     "src/vortex/ui.py"
   ],
   "no_edit_files": [],
@@ -81,8 +83,19 @@
     "src.vortex.context_limits",
     "src.vortex.context_limits:ContextLimits",
     "src.vortex.context_limits:cover_running",
-    "src.vortex.lifecycle:SCAN_UNKNOWN"
+    "src.vortex.lifecycle:SCAN_UNKNOWN",
+    "src.vortex.residency",
+    "src.vortex.residency:Residency",
+    "src.vortex.residency:model_in_memory"
   ],
+  "modules": {
+    "src/vortex/residency.py": {
+      "exports": [
+        "Residency",
+        "model_in_memory"
+      ]
+    }
+  },
   "externals": [
     {
       "id": "external:mtplx-pack-layout",
@@ -113,16 +126,14 @@
       "probe": "grep the limit fields out of the installed mtplx, mlx-serve, llama.cpp, mlx-dspark and vmlx code (section headings name each file)",
       "capture": "captures/engine-limit-sources.txt",
       "notes": "NOT live answers: these engines were not running and the CEO asked not to load big models just to look."
+    },
+    {
+      "id": "external:omlx-models-status",
+      "probe": "curl -s localhost:8212/v1/models/status",
+      "capture": "captures/omlx-models-status.json",
+      "notes": "Live oMLX 0.8.7, 2026-12-22, with NemoChonk dropped; fields trimmed. `loaded` is `engine is not None` in oMLX's engine_pool.py, so a model in memory gives true."
     }
   ],
-  "modules": {
-    "src/vortex/context_estimate.py": {
-      "exports": [
-        "estimated_limit",
-        "launch_limit"
-      ]
-    }
-  },
   "routes": [
     {
       "id": "route:GET /",
