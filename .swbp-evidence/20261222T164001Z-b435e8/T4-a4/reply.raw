@@ -1,0 +1,5 @@
+<<<<<<< SEARCH
+from .lifecycle import SCAN_UNKNOWN, Lifecycle, _ScanState
+=======
+from .lifecycle import Lifecycle, _ScanState
+>>>>>>> REPLACE

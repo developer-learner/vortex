@@ -7,7 +7,7 @@ from collections.abc import Callable
 from .catalog import Catalog, CatalogEntry
 from .context_estimate import estimated_limit
 from .context_probe import reported_limit
-from .lifecycle import SCAN_UNKNOWN, Lifecycle, _ScanState
+from .lifecycle import Lifecycle, _ScanState
 
 logger = logging.getLogger(__name__)
 
