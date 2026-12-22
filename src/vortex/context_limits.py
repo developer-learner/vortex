@@ -32,7 +32,7 @@ class ContextLimits:
         self._retry_wait = retry_wait
         self._lock = threading.Lock()
         self._stored: dict[str, tuple[int, int]] = {}
-        self._estimates: dict[tuple[str, str, tuple[str, ...]], int | None] = {}
+        self._estimates: dict[tuple[str, str | None, tuple[str, ...]], int | None] = {}
 
     def remember(self, entry: CatalogEntry, occupant: OccupantOf) -> None:
         """Probe and store the context limit for *entry* via repeated checks."""

@@ -1,0 +1,5 @@
+<<<<<<< SEARCH
+        self._estimates: dict[tuple[str, str, tuple[str, ...]], int | None] = {}
+=======
+        self._estimates: dict[tuple[str, str | None, tuple[str, ...]], int | None] = {}
+>>>>>>> REPLACE
