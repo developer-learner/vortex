@@ -1,53 +1,5 @@
 {
   "version": 1,
-  "erd_version": 68,
-  "tasks": [
-    {
-      "id": "T1",
-      "file": "src/vortex/residency.py",
-      "depends_on": [],
-      "brief": "Create `src/vortex/residency.py` with a one-line module docstring, a logger,\none function and one class.\n\nImports, in this order, one blank line between groups:\n- `from __future__ import annotations`\n- `import logging`, `import threading`, `from collections.abc import Callable, Iterable`\n- `from .catalog import CatalogEntry`, `from .context_limits import Occupant, OccupantOf`, `from .context_probe import _fetch_json`, `from .lifecycle import SCAN_UNKNOWN`\n\n1. `model_in_memory(entry: CatalogEntry) -> bool | None`. Only the engines\n   \"omlx\" and \"mlx-dflash2\" report this; every other engine gives None without\n   a request. Call `_fetch_json(url)`, which returns the parsed JSON or None,\n   with the url made of `entry.chat_endpoint` without its ending\n   \"/v1/chat/completions\" plus \"/v1/models/status\". In the \"models\" list of\n   that dict find the dict whose \"id\" equals `entry.upstream_alias or\n   entry.public_id`. Return its \"loaded\" value when that is a bool, except that\n   a row with \"loaded\" false and \"is_loading\" true gives None. Every other\n   answer gives None. Narrow JSON values with `isinstance`.\n2. Class `Residency` with `__init__(self, read=model_in_memory, interval:\n   float = 5.0)`; `read` is a `Callable` from one `CatalogEntry` to `bool |\n   None`. It keeps a dict public id -> (pid, answer) and a `threading.Event`\n   for stopping.\n   - `check(self, entries: Iterable[CatalogEntry], occupant: OccupantOf) ->\n     None`: for each entry get `pid = occupant(entry)`; when it is an `int`,\n     store (pid, `read(entry)`). An exception from `read` is logged with\n     `logger.exception` and stored as None.\n   - `view(self, entry: CatalogEntry, pid: Occupant) -> bool | None`: the\n     stored answer when one exists for this public id and `pid` equals its pid\n     or `pid is SCAN_UNKNOWN`; otherwise None.\n   - `start(self, entries: Callable, occupant: OccupantOf) -> None`: `entries`\n     takes no argument and returns a list of `CatalogEntry`; annotate it so.\n     Start one daemon thread and return. The thread repeats `check(entries(),\n     occupant)`, then waits `interval` seconds on the stop event, until that\n     event is set. An exception in one round is logged with `logger.exception`\n     and the next round still runs.\n   - `stop(self) -> None`: set the stop event.\n\nSelf-verify: `check` with pid 7 and an answer False makes `view(entry, 7)`\nFalse and `view(entry, 8)` None; ruff and mypy are clean.",
-      "contracts": [
-        "src.vortex.residency",
-        "src.vortex.residency:Residency",
-        "src.vortex.residency:model_in_memory"
-      ],
-      "tests": [
-        "tests/test_residency.py::test_a_model_that_is_loading_again_is_not_called_dropped",
-        "tests/test_residency.py::test_a_model_without_a_process_is_not_asked",
-        "tests/test_residency.py::test_an_answer_belongs_to_one_process",
-        "tests/test_residency.py::test_dflash2_runs_on_omlx_and_other_engines_are_never_asked",
-        "tests/test_residency.py::test_nonsense_and_errors_say_nothing",
-        "tests/test_residency.py::test_one_broken_answer_does_not_stop_the_others",
-        "tests/test_residency.py::test_the_latest_answer_counts",
-        "tests/test_residency.py::test_the_public_id_is_the_name_without_an_alias",
-        "tests/test_residency.py::test_the_row_is_matched_by_alias",
-        "tests/test_residency.py::test_watching_repeats_until_stopped_and_survives_a_failure"
-      ]
-    },
-    {
-      "id": "T2",
-      "file": "src/vortex/app.py",
-      "depends_on": [
-        "T1"
-      ],
-      "brief": "In `src/vortex/app.py`, watch dropped models while the daemon runs and report\nthem in `GET /api/catalog`.\n\n1. Imports: `from collections.abc import Callable` becomes `from\n   collections.abc import AsyncIterator, Callable`; directly after it add\n   `from contextlib import asynccontextmanager`. Directly before the\n   `from .restart import spawn_relauncher` line add\n   `from .residency import Residency`.\n2. In `build_app`, directly before the line that creates the `FastAPI` object,\n   add `residency = Residency()` and an async context manager named `lifespan`,\n   decorated with `@asynccontextmanager`, taking `_app: FastAPI` and returning\n   `AsyncIterator[None]`. Before its `yield` it calls `residency.start(...)`\n   with a lambda returning the list of catalog entries for which\n   `lifecycle.is_verified(e)` is true, and `lifecycle.occupying_pid`. After the\n   `yield`, in a `finally`, it calls `residency.stop()`.\n3. Pass `lifespan=lifespan` as one more argument to `FastAPI(...)`.\n4. In `catalog_view`, each row gets \"in_memory\" with the value\n   `residency.view(e, occupant)`, directly after \"ctx_source\".\n\nSelf-verify: a row of a model that is not running has \"in_memory\" null; \"state\"\nis as before; ruff and mypy are clean.",
-      "contracts": [],
-      "tests": [
-        "tests/test_residency_api.py::test_a_dropped_model_is_marked_and_still_answers"
-      ]
-    },
-    {
-      "id": "T3",
-      "file": "src/vortex/ui.py",
-      "depends_on": [
-        "T2"
-      ],
-      "brief": "In `src/vortex/ui.py`, a served model whose memory was freed reads \"dropped\".\n\n1. After the `.status-dot.loading` style line add a `.status-dot.dropped` line\n   with the same background, `var(--warn)`.\n2. In `renderRows`, directly after the `var loading = ...` line, add\n   `var dropped = loaded && m.in_memory === false;`. The dot class is\n   \"dropped\" when `dropped`, and otherwise chosen as today.\n3. The status cell shows, when `dropped`, the text \"dropped\" in a span whose\n   title is \"Its server freed this model's memory. It reloads on the next\n   message if there is room.\"; write the text as its own string literal\n   `\"dropped\"`. Otherwise the cell reads as today.\n\nSelf-verify: `var loaded = m.state === \"ready\";` and the unload button are as\nbefore; a model with `in_memory` null or true still reads \"loaded\"; ruff is\nclean.",
-      "contracts": [],
-      "tests": [
-        "tests/test_ui_residency.py::test_a_dropped_model_does_not_read_loaded"
-      ]
-    }
-  ]
+  "erd_version": 69,
+  "tasks": []
 }
