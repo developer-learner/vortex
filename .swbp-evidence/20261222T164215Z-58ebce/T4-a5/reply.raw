@@ -1,0 +1,19 @@
+<<<<<<< SEARCH
+from .lifecycle import Lifecycle, _ScanState
+
+logger = logging.getLogger(__name__)
+=======
+from .lifecycle import SCAN_UNKNOWN, Lifecycle, _ScanState
+
+"""Track context-window limits for catalog entries."""
+
+logger = logging.getLogger(__name__)
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+            if isinstance(pid, int) and pid == stored_pid:
+                return (limit, "reported")
+=======
+            if (isinstance(pid, int) and pid == stored_pid) or pid is SCAN_UNKNOWN:
+                return (limit, "reported")
+>>>>>>> REPLACE

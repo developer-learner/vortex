@@ -7,7 +7,9 @@ from collections.abc import Callable
 from .catalog import Catalog, CatalogEntry
 from .context_estimate import estimated_limit
 from .context_probe import reported_limit
-from .lifecycle import Lifecycle, _ScanState
+from .lifecycle import SCAN_UNKNOWN, Lifecycle, _ScanState
+
+"""Track context-window limits for catalog entries."""
 
 logger = logging.getLogger(__name__)
 
@@ -70,7 +72,7 @@ class ContextLimits:
             stored = self._stored.get(entry.public_id)
         if stored is not None:
             stored_pid, limit = stored
-            if isinstance(pid, int) and pid == stored_pid:
+            if (isinstance(pid, int) and pid == stored_pid) or pid is SCAN_UNKNOWN:
                 return (limit, "reported")
         if entry.ctx_size is not None:
             return (entry.ctx_size, "catalog")
