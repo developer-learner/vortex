@@ -14,7 +14,8 @@ import os
 import signal
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 import httpx
@@ -46,6 +47,7 @@ from .memory import (
 from .model_identity import describe_model
 from .mtplx_packs import discover_all_models
 from .operations import OperationStore
+from .residency import Residency
 from .restart import spawn_relauncher
 from .speed_routes import register_speed_routes
 from .ui import UI_PAGE
@@ -98,7 +100,20 @@ def build_app(
     wrapper_cache: dict[str, tuple[float, list[Wrapper]]] = {}
     model_cache: dict[str, tuple[float, list[DiscoveredModel]]] = {}
 
-    app = FastAPI(title="Vortex", version="0.1.0")
+    residency = Residency()
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        residency.start(
+            lambda: [e for e in catalog.entries if lifecycle.is_verified(e)],
+            lifecycle.occupying_pid,
+        )
+        try:
+            yield
+        finally:
+            residency.stop()
+
+    app = FastAPI(title="Vortex", version="0.1.0", lifespan=lifespan)
 
     @app.get("/")
     def dashboard() -> Response:
@@ -206,6 +221,7 @@ def build_app(
                 **e.model_dump(),
                 "ctx_size": ctx_size,
                 "ctx_source": ctx_source,
+                "in_memory": residency.view(e, occupant),
                 "state": manager.entry_state(e, active_by_id.get(e.public_id)),
                 "publisher": e.publisher or publisher_for(
                     [p for p in (e.source_path, *e.launch_command) if p], e.upstream_alias
