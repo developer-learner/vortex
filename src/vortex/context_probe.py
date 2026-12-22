@@ -12,9 +12,18 @@ logger = logging.getLogger(__name__)
 
 _TIMEOUT_SECONDS: float = 2.0
 
-_ENGINE_PROBE_PAGES: dict[str, tuple[str, tuple[str, ...]]] = {
-    "llama.cpp": ("/props", ("n_ctx",)),
-    "mlx-dspark": ("/health", ("context_window",)),
+_ENGINE_PROBE_PAGES: dict[
+    str, tuple[str, tuple[tuple[str, ...], tuple[str, ...]]]
+] = {
+    "llama.cpp": (
+        "/props",
+        (("default_generation_settings",), ()),
+        ((), ("n_ctx",)),
+    ),
+    "mlx-dspark": (
+        "/health",
+        ((), ("context_window",)),
+    ),
 }
 
 
@@ -60,6 +69,22 @@ def _limit_from_keys(source: dict[object, object], keys: tuple[str, ...]) -> int
     return None
 
 
+def _limit_from_nested(
+    source: dict[object, object],
+    container_keys: tuple[str, ...],
+    leaf_keys: tuple[str, ...],
+) -> int | None:
+    """Try each leaf key inside the nested container named by *container_keys*."""
+    current: object = source
+    for ck in container_keys:
+        if not isinstance(current, dict):
+            return None
+        current = current.get(ck)
+    if not isinstance(current, dict):
+        return None
+    return _limit_from_keys(current, leaf_keys)
+
+
 def reported_limit(entry: CatalogEntry) -> int | None:
     """Return the context limit the entry's own server reports, or ``None``.
 
@@ -87,7 +112,9 @@ def reported_limit(entry: CatalogEntry) -> int | None:
                 # Try meta.n_ctx
                 meta_obj: object = item_obj.get("meta")
                 if isinstance(meta_obj, dict):
-                    result = _limit_from_keys(meta_obj, ("n_ctx",))
+                    result = _limit_from_nested(
+                        item_obj, ("meta",), ("n_ctx",)
+                    )
                     if result is not None:
                         return result
 
@@ -114,12 +141,18 @@ def reported_limit(entry: CatalogEntry) -> int | None:
     if probe_info is None:
         return None
 
-    page_path, probe_keys = probe_info
+    page_path, *probe_specs = probe_info
     fallback_url: str = f"{root}{page_path}"
     fallback_data = _fetch_json(fallback_url)
 
     if isinstance(fallback_data, dict):
-        return _limit_from_keys(fallback_data, probe_keys)
+        for container_keys, leaf_keys in probe_specs:
+            result = _limit_from_nested(
+                fallback_data, container_keys, leaf_keys
+            )
+            if result is not None:
+                return result
+        return None
 
     logger.info(
         "fallback response from %s is not a JSON object", fallback_url
