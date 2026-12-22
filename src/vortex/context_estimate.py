@@ -137,7 +137,7 @@ def _limit_from_path(path: str) -> int | None:
 def _cached_folders(name: str) -> list[str]:
     folder = name.replace("/", "--")
     home = Path.home()
-    result = [home / ".mtplx" / "models" / folder]
+    result: list[str] = [str(home / ".mtplx" / "models" / folder)]
     hub_dir = home / ".cache" / "huggingface" / "hub" / ("models--" + folder)
     refs_main = hub_dir / "refs" / "main"
     try:
@@ -146,7 +146,7 @@ def _cached_folders(name: str) -> list[str]:
         logger.info("failed to read ref %s: %s", refs_main, exc)
         return result
     if version:
-        result.append(hub_dir / "snapshots" / version)
+        result.append(str(hub_dir / "snapshots" / version))
     return result
 
 
