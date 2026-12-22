@@ -20,10 +20,10 @@ def model_in_memory(entry: CatalogEntry) -> bool | None:
         return None
     base_url = entry.chat_endpoint.removesuffix("/v1/chat/completions")
     url = f"{base_url}/v1/models/status"
-    data = _fetch_json(url)
-    if data is None:
+    raw_data = _fetch_json(url)
+    if not isinstance(raw_data, dict):
         return None
-    models = data.get("models")
+    models = raw_data.get("models")
     if not isinstance(models, list):
         return None
     target_id = entry.upstream_alias or entry.public_id
