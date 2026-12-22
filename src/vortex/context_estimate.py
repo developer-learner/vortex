@@ -86,16 +86,16 @@ def _limit_from_config(config_path: Path) -> int | None:
         return None
 
     text_config = data.get("text_config")
-    dicts_to_check: list[dict[str, object]] = []
     if isinstance(text_config, dict):
-        dicts_to_check.append(text_config)
-    dicts_to_check.append(data)
-
-    for key in _CONFIG_KEYS:
-        for d in dicts_to_check:
-            result = clean_limit(d.get(key))
+        for key in _CONFIG_KEYS:
+            result = clean_limit(text_config.get(key))
             if result is not None:
                 return result
+
+    for key in _CONFIG_KEYS:
+        result = clean_limit(data.get(key))
+        if result is not None:
+            return result
 
     return None
 
@@ -134,6 +134,22 @@ def _limit_from_path(path: str) -> int | None:
     return None
 
 
+def _cached_folders(name: str) -> list[str]:
+    folder = name.replace("/", "--")
+    home = Path.home()
+    result = [home / ".mtplx" / "models" / folder]
+    hub_dir = home / ".cache" / "huggingface" / "hub" / ("models--" + folder)
+    refs_main = hub_dir / "refs" / "main"
+    try:
+        version = refs_main.read_text(encoding="utf-8").strip()
+    except (OSError, ValueError) as exc:
+        logger.info("failed to read ref %s: %s", refs_main, exc)
+        return result
+    if version:
+        result.append(hub_dir / "snapshots" / version)
+    return result
+
+
 def estimated_limit(entry: CatalogEntry) -> int | None:
     """Return the estimated context limit for *entry*, or ``None``."""
     result = launch_limit(entry.launch_command)
@@ -168,5 +184,22 @@ def estimated_limit(entry: CatalogEntry) -> int | None:
         result = _limit_from_path(path)
         if result is not None:
             return result
+
+    names: list[str] = []
+    for i, token in enumerate(cmd):
+        if token in ("--model", "-m") and i + 1 < len(cmd):
+            candidate = cmd[i + 1]
+            if not Path(candidate).is_absolute():
+                names.append(candidate)
+    alias = entry.upstream_alias or entry.public_id
+    names.append(alias)
+
+    for name in names:
+        if name.startswith("/"):
+            continue
+        for folder in _cached_folders(name):
+            result = _limit_from_path(str(folder))
+            if result is not None:
+                return result
 
     return None
