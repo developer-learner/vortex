@@ -43,10 +43,10 @@ def _skip_value(fh: BinaryIO, type_num: int, file_size: int) -> None:
     if type_num == 8:
         raw_len: bytes = _read_exact(fh, 8)
         text_len: int = struct.unpack("<Q", raw_len)[0]
-        new_pos: int = fh.tell() + text_len
-        if new_pos > file_size:
+        pos: int = fh.tell() + text_len
+        if pos > file_size:
             raise ValueError("text value extends past end of file")
-        fh.seek(new_pos)
+        fh.seek(pos)
     elif type_num == 9:
         elem_raw: bytes = _read_exact(fh, 4)
         elem_type: int = struct.unpack("<I", elem_raw)[0]
@@ -57,18 +57,18 @@ def _skip_value(fh: BinaryIO, type_num: int, file_size: int) -> None:
                 _skip_value(fh, 8, file_size)
         elif elem_type in _FIXED_SIZES:
             total_bytes: int = _FIXED_SIZES[elem_type] * count
-            new_pos: int = fh.tell() + total_bytes
-            if new_pos > file_size:
+            pos: int = fh.tell() + total_bytes
+            if pos > file_size:
                 raise ValueError("array extends past end of file")
-            fh.seek(new_pos)
+            fh.seek(pos)
         else:
             raise ValueError(f"unsupported array element type {elem_type}")
     elif type_num in _FIXED_SIZES:
         skip_bytes: int = _FIXED_SIZES[type_num]
-        new_pos: int = fh.tell() + skip_bytes
-        if new_pos > file_size:
+        pos: int = fh.tell() + skip_bytes
+        if pos > file_size:
             raise ValueError("fixed-size value extends past end of file")
-        fh.seek(new_pos)
+        fh.seek(pos)
     else:
         raise ValueError(f"unknown GGUF value type {type_num}")
 
