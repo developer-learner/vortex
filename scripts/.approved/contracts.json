@@ -1,10 +1,57 @@
 {
-  "erd_version": 61,
+  "erd_version": 62,
   "files": [
-    "src/vortex/catalog_synth.py"
+    "src/vortex/context_probe.py",
+    "src/vortex/gguf_context.py",
+    "src/vortex/context_estimate.py",
+    "src/vortex/context_limits.py",
+    "src/vortex/manager.py",
+    "src/vortex/app.py",
+    "src/vortex/ui.py"
   ],
   "changed_files": [
-    "src/vortex/catalog_synth.py"
+    "src/vortex/context_probe.py",
+    "src/vortex/gguf_context.py",
+    "src/vortex/context_estimate.py",
+    "src/vortex/context_limits.py",
+    "src/vortex/manager.py",
+    "src/vortex/app.py",
+    "src/vortex/ui.py"
+  ],
+  "no_edit_files": [],
+  "smoke_checks": {},
+  "test_mapping": {},
+  "externals": [
+    {
+      "id": "external:mtplx-pack-layout",
+      "probe": "cd ~/.mtplx/models && for d in Youssofal--Inkling-2-Mini-MTPLX-Optimized-Quality Youssofal--Qwen3.8-27B-MTPLX-Optimized-Quality; do echo \"== $d\"; ls -1p \"$d\"; grep -o '\"model_type\": *\"[^\"]*\"' \"$d/config.json\" | head -1; done",
+      "capture": "captures/mtplx-packs.txt",
+      "notes": "MTPLX cache layout: <Owner>--<Name>/ folders. The spec relies on config.json (model_type), *.safetensors, mtplx_runtime.json and sub-folders such as tiktoken/. A pull in progress leaves <shard>.safetensors.incomplete (observed 2026-12-04, not in this capture)."
+    },
+    {
+      "id": "external:llama-server-help",
+      "probe": "~/src/llama.cpp/build/bin/llama-server --version; ~/src/llama.cpp/build/bin/llama-server --help; /opt/homebrew/bin/llama-server --version",
+      "capture": "captures/llama-server-help.txt",
+      "notes": "Source build 1.1.1-dev 8b42ea7 serves Qwen4; Homebrew 1.1.0 fails with unknown pre-tokenizer type 'qwen4' (operator-reported 2026-12-04). Flags used: -m, --host, --port, --alias, --jinja, -ngl, -c, --mmproj, --spec-type draft-mtp, --spec-draft-n-max."
+    },
+    {
+      "id": "external:omlx-models",
+      "probe": "curl -s localhost:8212/v1/models",
+      "capture": "captures/omlx-v1-models.json",
+      "notes": "Live oMLX, 2026-12-22. One server lists three models; max_model_len is the limit in force."
+    },
+    {
+      "id": "external:splash-models",
+      "probe": "curl -s localhost:8301/v1/models",
+      "capture": "captures/splash-v1-models.json",
+      "notes": "Live Splash 1.7.6 launched with --max-context 128K, 2026-12-22."
+    },
+    {
+      "id": "external:engine-limit-sources",
+      "probe": "grep the limit fields out of the installed mtplx, mlx-serve, llama.cpp, mlx-dspark and vmlx code (section headings name each file)",
+      "capture": "captures/engine-limit-sources.txt",
+      "notes": "NOT live answers: these engines were not running and the CEO asked not to load big models just to look."
+    }
   ],
   "entry_points": [
     "src.vortex.ui",
@@ -64,32 +111,42 @@
     "src.vortex.gguf_launch:DEFAULT_LLAMA_SERVER",
     "src.vortex.gguf_launch:find_mmproj",
     "src.vortex.gguf_launch:gguf_launch_command",
-    "src.vortex.gguf_launch:llama_server_binary"
+    "src.vortex.gguf_launch:llama_server_binary",
+    "src.vortex.context_probe",
+    "src.vortex.context_probe:clean_limit",
+    "src.vortex.context_probe:reported_limit",
+    "src.vortex.gguf_context",
+    "src.vortex.gguf_context:gguf_context_length",
+    "src.vortex.context_estimate",
+    "src.vortex.context_estimate:launch_limit",
+    "src.vortex.context_estimate:estimated_limit",
+    "src.vortex.context_limits",
+    "src.vortex.context_limits:ContextLimits",
+    "src.vortex.context_limits:cover_running",
+    "src.vortex.lifecycle:SCAN_UNKNOWN"
   ],
-  "no_edit_files": [],
-  "smoke_checks": {},
-  "externals": [
-    {
-      "id": "external:mtplx-pack-layout",
-      "probe": "cd ~/.mtplx/models && for d in Youssofal--Inkling-2-Mini-MTPLX-Optimized-Quality Youssofal--Qwen3.8-27B-MTPLX-Optimized-Quality; do echo \"== $d\"; ls -1p \"$d\"; grep -o '\"model_type\": *\"[^\"]*\"' \"$d/config.json\" | head -1; done",
-      "capture": "captures/mtplx-packs.txt",
-      "notes": "MTPLX cache layout: <Owner>--<Name>/ folders. The spec relies on config.json (model_type), *.safetensors, mtplx_runtime.json and sub-folders such as tiktoken/. A pull in progress leaves <shard>.safetensors.incomplete (observed 2026-12-04, not in this capture)."
-    },
-    {
-      "id": "external:llama-server-help",
-      "probe": "~/src/llama.cpp/build/bin/llama-server --version; ~/src/llama.cpp/build/bin/llama-server --help; /opt/homebrew/bin/llama-server --version",
-      "capture": "captures/llama-server-help.txt",
-      "notes": "Source build 1.1.1-dev 8b42ea7 serves Qwen4; Homebrew 1.1.0 fails with unknown pre-tokenizer type 'qwen4' (operator-reported 2026-12-04). Flags used: -m, --host, --port, --alias, --jinja, -ngl, -c, --mmproj, --spec-type draft-mtp, --spec-draft-n-max."
-    }
-  ],
-  "test_mapping": {},
   "modules": {
-    "src/vortex/catalog_synth.py": {
+    "src/vortex/context_probe.py": {
       "exports": [
-        "PORT_RANGE",
-        "RUNTIME_BINARIES",
-        "SynthesisError",
-        "synthesize_entry"
+        "clean_limit",
+        "reported_limit"
+      ]
+    },
+    "src/vortex/gguf_context.py": {
+      "exports": [
+        "gguf_context_length"
+      ]
+    },
+    "src/vortex/context_estimate.py": {
+      "exports": [
+        "estimated_limit",
+        "launch_limit"
+      ]
+    },
+    "src/vortex/context_limits.py": {
+      "exports": [
+        "ContextLimits",
+        "cover_running"
       ]
     }
   },

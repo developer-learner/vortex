@@ -723,3 +723,67 @@ last value, so loads worked, but the entry no longer matched AC-75.
 - **AC-79:** THE launch command of an added GGUF model SHALL be exactly the
   command AC-75..AC-78 describe, with each flag once, such that the saved
   entry reads the same as the launcher it reproduces.
+
+## Context limit for every model (v62)
+
+Vortex knows a model's context limit only when `ctx_size` was typed into the
+catalog (3 of 29 entries on 2026-12-22). testchat reads `ctx_size` from
+`GET /api/catalog` to show "Context 12K/131K (9%)", so for every other model
+it can show no limit. The operator wants the limit known for every model, now
+and later, with nothing typed in.
+
+Outcome: the model list and `/api/catalog` give each model's limit and say
+where it came from. The limit in force is what the running server reports;
+everything else is a fallback and is named as one. The rules go by engine and
+answer shape, never by model name.
+
+Why each file: reading a server (`context_probe.py`), reading a GGUF header
+(`gguf_context.py`) and working out an estimate (`context_estimate.py`) are
+three separate kinds of knowledge; `context_limits.py` owns what is remembered
+and which source wins; `manager.py` announces readiness; `app.py` wires them;
+`ui.py` shows the result. Expected time band: 1-1.5 hours if the first spec
+holds, 3 or more with a second round.
+
+Out of scope: writing limits into catalog files, changing how any model is
+launched, reading launch scripts for hidden flags, dividing a llama.cpp size
+between `--parallel` slots in an estimate (the running server reports the real
+one), vMLX's unpublished memory-based prompt cap, and any testchat change.
+
+Flagged assumptions: only oMLX and Splash were captured live; the other
+engines' answers come from their installed code
+(`captures/engine-limit-sources.txt`). testchat shows an estimate unmarked,
+because it reads `ctx_size` only.
+
+- **AC-80:** WHEN a model Vortex launched or adopted becomes ready, and WHEN
+  Vortex starts while a model it owns is already running, THE SYSTEM SHALL
+  read that model's limit from its own server once, in the background, and
+  report it in `/api/catalog` as `ctx_size` with `ctx_source` `"reported"`,
+  such that the limit in force wins over any written value.
+- **AC-81:** WHEN a server lists several models, THE SYSTEM SHALL use only the
+  row whose id equals the entry's upstream alias (or public id without one),
+  and SHALL NOT treat a trained size (`n_ctx_train`) as a reported limit, such
+  that one model never shows another's limit or a size that is not running.
+- **AC-82:** IF the server reports no usable limit or the model is not
+  running, THEN the catalog's own `ctx_size` SHALL be reported with
+  `ctx_source` `"catalog"`.
+- **AC-83:** IF there is neither, THEN THE SYSTEM SHALL use the size in the
+  launch command, else the size in the model's own files, with `ctx_source`
+  `"estimated"`.
+- **AC-84:** IF nothing is known, THEN `ctx_size` SHALL be null and
+  `ctx_source` `"unknown"`; no default number is ever used. `ctx_size` is
+  always a positive whole number or null.
+- **AC-85:** IF the model's server is slow, down, or answers nonsense, THEN
+  loading, readiness, chat, `/api/catalog` and `/v1/models` SHALL work as
+  before and the fallback value SHALL be shown with its own source, such that
+  the operator sees the limit is not confirmed.
+- **AC-86:** WHEN a model stops, or its process is replaced, THE SYSTEM SHALL
+  no longer show the old process's limit, such that a relaunch with another
+  size shows the new one.
+- **AC-87:** WHILE a model stays ready, reads of `/api/catalog` and
+  `/v1/models` SHALL send nothing to its server and SHALL NOT change any
+  catalog entry or catalog file.
+- **AC-88:** THE model list SHALL have a sortable Context column after Size
+  showing the limit shortened ("131K", "1M"), estimates followed by "est.",
+  and "unknown" when there is none. manual-only for the rendered text: the
+  conductor and the CEO check it live in a browser; the frozen test pins the
+  page's structure.

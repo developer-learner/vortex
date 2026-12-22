@@ -1,0 +1,29 @@
+{
+    "object": "list",
+    "data": [
+        {
+            "id": "NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp",
+            "object": "model",
+            "created": 1797956824,
+            "owned_by": "omlx",
+            "model_type": "vlm",
+            "max_model_len": 1048576
+        },
+        {
+            "id": "Nemotron-3-Super-120B-A12B-UNCENSORED-JANG_2L",
+            "object": "model",
+            "created": 1797956824,
+            "owned_by": "omlx",
+            "model_type": "llm",
+            "max_model_len": 262144
+        },
+        {
+            "id": "mlx-community--Qwen3.8-27B-4bit",
+            "object": "model",
+            "created": 1797956824,
+            "owned_by": "omlx",
+            "model_type": "vlm",
+            "max_model_len": 262144
+        }
+    ]
+}
