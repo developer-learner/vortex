@@ -2,7 +2,24 @@
 
 ## State
 
-- **2026-12-22 — v62-v67 "Context limit for every model" LIVE since 2026-12-22 22:32, NOT pushed (live checkout is on branch `milestone/v62-context-limits`).**
+- **2026-12-22 — v68 "a dropped model does not read loaded" built, NOT live, NOT pushed (branch `milestone/v68-in-memory`).**
+  - Feature: while the daemon runs, a background watch asks oMLX
+    (`/v1/models/status`) about each ready model every 5 s; `/api/catalog` gains
+    `in_memory` (true / false / null) and the list shows "dropped". `state`,
+    `/v1/models` and chat forwarding are unchanged, because oMLX reloads a
+    dropped model on the next message when there is room. New `residency.py`;
+    edits to `app.py`, `ui.py`.
+  - TPM = Claude (claude-opus-5-6); EM and coder = `local/qwen4-35b-a3b`. One
+    freeze, `[success]` on the first run (23:03-23:08); T1 a2 (mypy), T2 and T3
+    a1.
+  - **Post-`[success]` hand-fixes: 1** (`91c007d`): the brief's tooltip had an
+    apostrophe; escaped inside `UI_PAGE` (a normal Python string) it ended the
+    JS string and the whole page script failed to parse, with 386 tests green.
+  - Host verification: 386/386, ruff + mypy clean, coverage 92%; live oMLX
+    answers False for nemochonk; the page checked in a browser with stand-in
+    models (dropped, loaded, idle).
+  - Open: CEO go-ahead to restart, live check, then push + PR.
+- **2026-12-22 — v62-v67 "Context limit for every model" LIVE since 2026-12-22 22:32, merged as PR #8 (`c94b147`).**
   - Feature: `/api/catalog` gives `ctx_size` plus new `ctx_source`
     (`reported` / `catalog` / `estimated` / `unknown`); Context column in the
     model list. The running server is asked once, in the background, when a
@@ -38,7 +55,6 @@
     oMLX's memory guard evicts nemochonk (57.14 GB against a 53.75 GB ceiling)
     and answers chat with 507, while Vortex still shows it as loaded. The oMLX
     log has the same on 2026-12-21 and at 14:56 on 2026-12-22.
-  - Open: CEO live check, then push + PR.
 - **2026-12-04 — v49/v50 "MTPLX packs in Discovered models and Add" shipped (`5681b31` + hand-fix `4517c6a`).**
   - Feature: complete packs under `~/.mtplx/models/<Owner>--<Name>/` appear
     under Discovered models (fmt/source `mtplx`, after LM Studio rows); Add
