@@ -652,3 +652,7 @@
   in the brief, then passed after the EM consult.
 - Host checks: ruff and mypy clean, 306 passed, coverage 91.1%.
 - Post-`[success]` hand-fix count: 0 (the duplicate rode v61, not a hand-fix).
+
+## Results
+
+  Delta-mapped frozen tests green against spec v66 — feature done (verdict scope: mapped tests only, D-112). Feature built and validated. Existing tests: no regressions — 38 passed, 0 skipped, 0 known failing.
