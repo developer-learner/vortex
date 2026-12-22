@@ -1,0 +1,67 @@
+
+### interface (src/vortex/context_estimate.py) — its interface; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+_SIZE_FLAGS = ('--ctx-size', '-c', '--max-context', '--context-window', '--max-prompt-tokens')
+_CONFIG_KEYS = ('max_position_embeddings', 'model_max_length', 'max_sequence_length', 'seq_leng
+def launch_limit(command: list[str]) -> int | None
+def estimated_limit(entry: CatalogEntry) -> int | None
+```
+Create `src/vortex/context_limits.py`.
+
+Imports, in this order, one blank line between groups:
+- `from __future__ import annotations`
+- `import logging`, `import threading`, `from collections.abc import Callable`
+- `from .catalog import Catalog, CatalogEntry`, `from .context_estimate import estimated_limit`, `from .context_probe import reported_limit`, `from .lifecycle import SCAN_UNKNOWN, Lifecycle, _ScanState`
+
+Module type aliases: `Occupant` is `int | None | _ScanState`
+(the pid on a port); `Reader` is a `Callable` from one `CatalogEntry` to `int |
+None`; `OccupantOf` is a `Callable` from one `CatalogEntry` to `Occupant`.
+
+Class `ContextLimits` with `__init__(self, read=reported_limit,
+estimate=estimated_limit, attempts: int = 3, retry_wait: float = 1.0)`; `read`
+and `estimate` have type `Reader`. It keeps two
+dicts: public id -> (pid, limit), and finished estimates.
+
+1. `remember(self, entry: CatalogEntry, occupant: OccupantOf) -> None` — up to `attempts` times: call `occupant(entry)`; None ends the
+   method. When it is a pid, call `read(entry)`; when that gives a limit, call
+   `occupant(entry)` again, store (pid, limit) only when it is still the same
+   pid, and end. Between attempts wait `retry_wait` seconds with
+   `threading.Event().wait`.
+2. `start(self, entry, occupant) -> None` — run `remember` in a daemon thread
+   and return.
+3. `view(self, entry, pid: Occupant) -> tuple[int | None, str]` — the first
+   that applies: the limit stored for this public id with "reported", when
+   `pid` equals its pid or is `SCAN_UNKNOWN`; `entry.ctx_size`
+   with "catalog" when set; the estimate with "estimated"; (None, "unknown").
+   Compute each estimate once, None included, keyed by
+   (public_id, source_path, tuple(launch_command)). This method
+   keeps every stored limit.
+
+An exception from `read` or `estimate` counts as None and is logged with
+`logger.exception`. Annotate each name once.
+
+Function `cover_running(limits: ContextLimits, catalog: Catalog, lifecycle:
+Lifecycle) -> None` — start one daemon thread and return. The thread goes
+over `list(catalog.entries)`: call `limits.view(entry, None)`, which
+prepares the estimate; then, when `lifecycle.occupying_pid(entry)` is an `int`
+`pid` and `lifecycle.sidecars.identifies(entry.public_id, pid)`, call
+`limits.start(entry, lifecycle.occupying_pid)`.
+
+Self-verify: after `remember` with pid 7 and a read giving 1000, `view(entry,
+7)` is (1000, "reported") and `view(entry, 8)` is not; ruff and mypy are clean.
+
+Write EXACTLY one file: src/vortex/context_limits.py — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+Conventions for this Python file: type hints on every signature, never Any; stdlib logging for diagnostics (never print() as application logging; deliberate stdout/stderr at a CLI boundary is fine); pydantic for data shapes; domain errors get their own exception types, mapped to a transport error (e.g. HTTPException) only at the boundary; never a bare except; configuration from the environment, never a hardcoded secret.
+
+Reply with ONLY this, nothing before or after it:
+=== FILE: src/vortex/context_limits.py ===
+<the complete file content>
+=== END FILE ===
+Your reply's VERY FIRST line must be the === FILE: line — unless the brief
+cannot be done as written: then reply with exactly one line and nothing else,
+=== SPEC PROBLEM: <one sentence naming the problem> ===, which is always
+better than working around the brief and is never counted against you.
+Do not analyze,
+plan, or explain anything — every design decision is already made in the
+brief; transcribe it into working code immediately.
