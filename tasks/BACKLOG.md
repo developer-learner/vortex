@@ -2,6 +2,10 @@
 
 ## Canonical pending-work register
 
+- [ ] **Context limits, known gaps (v67).** vMLX enforces a memory-based prompt
+  cap it does not publish, so its estimate can be too high; an estimate for
+  llama.cpp ignores `--parallel`; testchat reads `ctx_size` only and shows an
+  estimate unmarked (`ctx_source` is there for it to use).
 - [x] **Client model identity, Vortex portion (v53).** Discovery metadata
   and optional identity precondition on chat, including streaming. Client
   adoption remains separate work in Testchat and SW Dev Blueprint. Keep

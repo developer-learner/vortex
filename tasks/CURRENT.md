@@ -2,6 +2,37 @@
 
 ## State
 
+- **2026-12-22 — v62-v67 "Context limit for every model" built, NOT pushed, NOT live (branch `milestone/v62-context-limits`).**
+  - Feature: `/api/catalog` gives `ctx_size` plus new `ctx_source`
+    (`reported` / `catalog` / `estimated` / `unknown`); Context column in the
+    model list. The running server is asked once, in the background, when a
+    model becomes ready and at Vortex start; the answer belongs to one pid.
+    New: `context_probe.py`, `gguf_context.py`, `context_estimate.py`,
+    `context_limits.py`; edits to `manager.py`, `app.py`, `ui.py`.
+  - Base: T15 branch (v51-v61, never merged to `main`: PRs #4-#7 went into each
+    other's branches) merged with local `main`. Going live brings v51-v61 too.
+  - Per engine: omlx, mlx-dflash2 (runs on oMLX), splash report it (seen live);
+    mtplx, mlx-serve, llama.cpp, mlx-dspark report it according to their
+    installed code (`captures/engine-limit-sources.txt`), not seen live; vmlx
+    does not report one. A stopped model shows an estimate, or unknown when
+    neither launch command nor files say (Splash packs, script launchers).
+  - TPM seat = Claude (claude-opus-5-6), CEO-assigned; EM and coder =
+    `local/qwen4-35b-a3b` (Splash :8301).
+  - Path (22:04 -> 22:25, after authoring): v62 -> T1 halted; v63, v64
+    planning-only -> T1, then T2 halted; v65 -> T2, T3, then T4 halted; v66 ->
+    `[success]`. v67 (behavioral: download-name lookup, config order, "1M") ->
+    `[success]`. Every halt was a brief defect, see the CLAUDE.md log row.
+    v63's note says T1's tests were green; v64 corrects it (3 of 18 failed).
+  - Builder defect met in the VM: the "needs a diagnosis" halt leaves
+    `.pipeline-state/phase=task`, so the next refreeze is refused as coder
+    work. Blanked by hand as `orchestrate.sh` does on every other path.
+  - **Post-`[success]` hand-fixes: 2**: unused helpers in `gguf_context.py`
+    (`66e79f3`); page width 1200 -> 1400 px so the table fits.
+  - Host verification: ruff + mypy clean, 374/374, coverage 92%. Read-only
+    check with `ctx_size` removed from a copy of the catalog: nemochonk 1048576
+    and Qwen4 131072, both `reported`; 25 estimated, 2 unknown;
+    `/api/catalog` 0.43-0.44 s and `/v1/models` 0.21 s, as before.
+  - Open: CEO live check (restart unloads the running models), then push + PR.
 - **2026-12-04 — v49/v50 "MTPLX packs in Discovered models and Add" shipped (`5681b31` + hand-fix `4517c6a`).**
   - Feature: complete packs under `~/.mtplx/models/<Owner>--<Name>/` appear
     under Discovered models (fmt/source `mtplx`, after LM Studio rows); Add
