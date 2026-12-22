@@ -12,17 +12,9 @@ logger = logging.getLogger(__name__)
 
 _TIMEOUT_SECONDS: float = 2.0
 
-_ENGINE_PROBE_PAGES: dict[
-    str, tuple[str, tuple[tuple[tuple[str, ...], tuple[str, ...]], ...]]
-] = {
-    "llama.cpp": (
-        "/props",
-        ((("default_generation_settings",), ("n_ctx",)),),
-    ),
-    "mlx-dspark": (
-        "/health",
-        (((), ("context_window",)),),
-    ),
+_SERVER_PAGES: dict[str, tuple[str, tuple[str, ...]]] = {
+    "llama.cpp": ("/props", ("default_generation_settings", "n_ctx")),
+    "mlx-dspark": ("/health", ("context_window",)),
 }
 
 
@@ -58,30 +50,19 @@ def _fetch_json(url: str) -> object | None:
     return result
 
 
-def _limit_from_keys(source: dict[object, object], keys: tuple[str, ...]) -> int | None:
-    """Try each key in *keys* against *source*, returning the first accepted limit."""
-    for key in keys:
-        raw: object = source.get(key)
-        cleaned = clean_limit(raw)
-        if cleaned is not None:
-            return cleaned
-    return None
-
-
-def _limit_from_nested(
-    source: dict[object, object],
-    container_keys: tuple[str, ...],
-    leaf_keys: tuple[str, ...],
-) -> int | None:
-    """Try each leaf key inside the nested container named by *container_keys*."""
-    current: object = source
-    for ck in container_keys:
+def _value_at_key_path(data: object, key_path: tuple[str, ...]) -> object:
+    """Walk *key_path* through nested dicts and return the final value or ``None``."""
+    current: object = data
+    for key in key_path:
         if not isinstance(current, dict):
             return None
-        current = current.get(ck)
-    if not isinstance(current, dict):
-        return None
-    return _limit_from_keys(current, leaf_keys)
+        current = current.get(key)
+    return current
+
+
+def _limit_at_key_path(data: object, key_path: tuple[str, ...]) -> int | None:
+    """Walk *key_path* through nested dicts and return the first accepted limit."""
+    return clean_limit(_value_at_key_path(data, key_path))
 
 
 def reported_limit(entry: CatalogEntry) -> int | None:
@@ -108,22 +89,15 @@ def reported_limit(entry: CatalogEntry) -> int | None:
                 if id_obj != alias:
                     continue
 
-                # Try meta.n_ctx
-                meta_obj: object = item_obj.get("meta")
-                if isinstance(meta_obj, dict):
-                    result = _limit_from_nested(
-                        item_obj, ("meta",), ("n_ctx",)
-                    )
-                    if result is not None:
-                        return result
-
-                # Try max_model_len
-                result = _limit_from_keys(item_obj, ("max_model_len",))
+                result = _limit_at_key_path(item_obj, ("meta", "n_ctx"))
                 if result is not None:
                     return result
 
-                # Try context_length
-                result = _limit_from_keys(item_obj, ("context_length",))
+                result = _limit_at_key_path(item_obj, ("max_model_len",))
+                if result is not None:
+                    return result
+
+                result = _limit_at_key_path(item_obj, ("context_length",))
                 if result is not None:
                     return result
 
@@ -135,25 +109,22 @@ def reported_limit(entry: CatalogEntry) -> int | None:
     else:
         logger.info("'data' response from %s is not a JSON object", models_url)
 
-    # --- Step 2: engine-specific fallback page -------------------------------
-    probe_info = _ENGINE_PROBE_PAGES.get(entry.engine)
-    if probe_info is None:
+    # --- Step 2: engine-specific server-wide page ----------------------------
+    page_entry = _SERVER_PAGES.get(entry.engine)
+    if page_entry is None:
         return None
 
-    page_path, *probe_specs = probe_info
-    fallback_url: str = f"{root}{page_path}"
-    fallback_data = _fetch_json(fallback_url)
+    page_path, key_path = page_entry
+    page_url: str = f"{root}{page_path}"
+    page_data = _fetch_json(page_url)
 
-    if isinstance(fallback_data, dict):
-        for container_keys, leaf_keys in probe_specs:
-            result = _limit_from_nested(
-                fallback_data, container_keys, leaf_keys
-            )
-            if result is not None:
-                return result
-        return None
+    if page_data is not None:
+        result = _limit_at_key_path(page_data, key_path)
+        if result is not None:
+            return result
+    else:
+        logger.info(
+            "server page response from %s is not usable", page_url
+        )
 
-    logger.info(
-        "fallback response from %s is not a JSON object", fallback_url
-    )
     return None
