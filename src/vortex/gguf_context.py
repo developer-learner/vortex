@@ -78,51 +78,6 @@ class _Header:
             raise ValueError(f"unknown GGUF value type {kind}")
 
 
-def _read_exact(stream: BinaryIO, count: int) -> bytes:
-    """Read exactly *count* bytes from *stream*."""
-    if count > _MAX_READ_BYTES:
-        raise ValueError(f"requested read of {count} bytes exceeds limit")
-    data = stream.read(count)
-    if len(data) != count:
-        raise ValueError("unexpected end of file")
-    return data
-
-
-def _skip_value(stream: BinaryIO, type_num: int, file_size: int) -> None:
-    """Advance past one value of *type_num*, raising on invalid types or OOB."""
-    if type_num == 8:
-        raw_len = _read_exact(stream, 8)
-        text_len = struct.unpack("<Q", raw_len)[0]
-        new_offset = stream.tell() + text_len
-        if new_offset > file_size:
-            raise ValueError("text value extends past end of file")
-        stream.seek(new_offset)
-    elif type_num == 9:
-        elem_raw = _read_exact(stream, 4)
-        elem_type = struct.unpack("<I", elem_raw)[0]
-        count_raw = _read_exact(stream, 8)
-        count = struct.unpack("<Q", count_raw)[0]
-        if elem_type == 8:
-            for _ in range(count):
-                _skip_value(stream, 8, file_size)
-        elif elem_type in _FIXED_SIZES:
-            total_bytes = _FIXED_SIZES[elem_type] * count
-            new_offset = stream.tell() + total_bytes
-            if new_offset > file_size:
-                raise ValueError("array extends past end of file")
-            stream.seek(new_offset)
-        else:
-            raise ValueError(f"unsupported array element type {elem_type}")
-    elif type_num in _FIXED_SIZES:
-        skip_bytes = _FIXED_SIZES[type_num]
-        new_offset = stream.tell() + skip_bytes
-        if new_offset > file_size:
-            raise ValueError("fixed-size value extends past end of file")
-        stream.seek(new_offset)
-    else:
-        raise ValueError(f"unknown GGUF value type {type_num}")
-
-
 def gguf_context_length(path: str) -> int | None:
     """Return the context length from the GGUF header at *path*, or ``None``."""
     try:
