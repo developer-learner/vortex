@@ -1,161 +1,29 @@
 {
   "version": 1,
-  "erd_version": 66,
+  "erd_version": 67,
   "tasks": [
     {
       "id": "T1",
-      "file": "src/vortex/context_probe.py",
+      "file": "src/vortex/context_estimate.py",
       "depends_on": [],
-      "brief": "Create `src/vortex/context_probe.py`: module docstring, a logger, two public\nfunctions. JSON values are typed `object` and narrowed with `isinstance`.\n\nImports, in this order, one blank line between groups:\n- `from __future__ import annotations`\n- `import logging`\n- `import httpx`\n- `from .catalog import CatalogEntry`\n\n1. `clean_limit(value: object) -> int | None` \u2014 return `value` when it is an\n   `int` (a `bool` is not one), at least 1 and at most 100_000_000; else None.\n2. `reported_limit(entry: CatalogEntry) -> int | None` \u2014 the context limit the\n   entry's own server reports, or None. It never raises.\n   - The server root is `entry.chat_endpoint` with `removesuffix` applied for\n     \"/v1/chat/completions\".\n   - GET `<root>/v1/models`. In the JSON object's \"data\" list, find the dict\n     whose \"id\" equals `entry.upstream_alias or entry.public_id`. In that row\n     return the first value `clean_limit` accepts, trying in this order:\n     \"n_ctx\" inside the row's \"meta\" dict, then \"max_model_len\", then\n     \"context_length\".\n   - When that gives nothing, including when no row matches, two engines have\n     a server-wide page. Engine \"llama.cpp\": GET `<root>/props`,\n     \"n_ctx\" inside \"default_generation_settings\". Engine \"mlx-dspark\": GET\n     `<root>/health`, \"context_window\".\n   - Keep these two pages in a module-level dict named `_SERVER_PAGES` of type\n     `dict[str, tuple[str, tuple[str, ...]]]`: the engine maps to a pair of\n     page path and key path. A key path is one flat tuple of strings, walked\n     from the outer object inwards: (\"default_generation_settings\", \"n_ctx\")\n     for llama.cpp and (\"context_window\",) for mlx-dspark. One helper walks a\n     key path through nested dicts and passes the last value to `clean_limit`;\n     use the same helper for a row, with (\"meta\", \"n_ctx\"),\n     (\"max_model_len\",) and (\"context_length\",).\n   - Every other engine ends with None.\n\nEvery GET uses a 2-second timeout. A connection error, a timeout, a status\nother than 200, an answer that is not JSON, or a value of another type than\nexpected counts as \"nothing found\": log it with `logger.info` and carry on.\nCatch `httpx.HTTPError` and `ValueError`.\n\nSelf-verify: a row {\"id\": alias, \"meta\": {\"n_ctx\": 65536, \"n_ctx_train\":\n1048576}} gives 65536; the same row without \"n_ctx\" gives None; a list that\nlacks the alias gives None for engine \"omlx\"; ruff and mypy are clean.",
-      "contracts": [
-        "src.vortex.context_probe",
-        "src.vortex.context_probe:clean_limit",
-        "src.vortex.context_probe:reported_limit"
-      ],
+      "brief": "Two corrections in `src/vortex/context_estimate.py`.\n\n1. When a config.json has a \"text_config\" dict, try all the size keys in that\n   dict first, in their present order, and only then all of them in the outer\n   dict. {\"max_position_embeddings\": 77, \"text_config\": {\"model_max_length\":\n   262144}} gives 262144.\n2. In `estimated_limit`, after the paths it tries today, also look for the\n   files of a model known by its download name. The names are the item after\n   \"--model\" or \"-m\" when it is not an absolute path, then\n   `entry.upstream_alias or entry.public_id`. For each name, `folder` is the\n   name with every \"/\" replaced by \"--\"; skip a name that starts with \"/\".\n   Try these folders under `Path.home()`, read at call time, in this order:\n   - `.mtplx/models/<folder>`\n   - `.cache/huggingface/hub/models--<folder>/snapshots/<version>`, where\n     `<version>` is the stripped text of\n     `.cache/huggingface/hub/models--<folder>/refs/main`. Without that file\n     there is no current version, and the cache gives nothing for this name.\n\nEach folder is read by the function that already reads a model path. Put the\nlookup in a helper that takes one name and returns the list of folders. An\n`OSError` or `ValueError` while reading `refs/main` is logged with\n`logger.info` and gives nothing for that folder. Local variables are plain\nassignments whose types mypy infers.\n\nSelf-verify: [\"mtplx\", \"--model\", \"Owner/Pack\"] finds\n`~/.mtplx/models/Owner--Pack/config.json`; a name with no folder on disk gives\nNone; a \"--draft-model\" value is never used; ruff and mypy are clean.",
+      "contracts": [],
       "tests": [
-        "tests/test_context_probe.py::test_a_server_that_does_not_list_the_model_reports_nothing",
-        "tests/test_context_probe.py::test_a_server_that_is_down_reports_nothing",
-        "tests/test_context_probe.py::test_a_slow_server_is_given_up_on",
-        "tests/test_context_probe.py::test_an_answer_that_is_not_json_reports_nothing",
-        "tests/test_context_probe.py::test_an_error_status_reports_nothing",
-        "tests/test_context_probe.py::test_an_unusable_field_does_not_hide_a_usable_one",
-        "tests/test_context_probe.py::test_context_length_alone_is_enough",
-        "tests/test_context_probe.py::test_dspark_reports_on_its_health_page",
-        "tests/test_context_probe.py::test_llama_cpp_props_answer_when_the_listed_name_differs",
-        "tests/test_context_probe.py::test_llama_cpp_uses_the_running_size_not_the_trained_size",
-        "tests/test_context_probe.py::test_nonsense_answers_report_nothing",
-        "tests/test_context_probe.py::test_omlx_row_is_matched_by_alias_not_by_position",
-        "tests/test_context_probe.py::test_only_plausible_whole_numbers_are_limits",
-        "tests/test_context_probe.py::test_public_id_is_the_name_when_there_is_no_alias",
-        "tests/test_context_probe.py::test_server_wide_pages_are_not_believed_for_other_engines",
-        "tests/test_context_probe.py::test_splash_and_mtplx_shape",
-        "tests/test_context_probe.py::test_the_trained_size_alone_is_not_a_reported_limit",
-        "tests/test_context_probe.py::test_vmlx_reports_no_limit"
+        "tests/test_context_estimate.py::test_a_download_name_that_is_not_on_disk_gives_nothing",
+        "tests/test_context_estimate.py::test_a_model_launched_by_its_download_name",
+        "tests/test_context_estimate.py::test_any_text_model_key_wins_over_the_outer_config"
       ]
     },
     {
       "id": "T2",
-      "file": "src/vortex/gguf_context.py",
+      "file": "src/vortex/ui.py",
       "depends_on": [
         "T1"
       ],
-      "brief": "Create `src/vortex/gguf_context.py` with one public function\n`gguf_context_length(path: str) -> int | None`: the model's context length\nfrom the file's header, or None. Standard library only. It never raises.\n\nImports, in this order, one blank line between groups:\n- `from __future__ import annotations`\n- `import logging`, `import os`, `import struct`, `from typing import BinaryIO`\n\nThe header, all little-endian: 4 bytes b\"GGUF\"; uint32 version; uint64 tensor\ncount; uint64 pair count; then that many key/value pairs. A pair is a text\nkey, a uint32 type number, and the value. A text is a uint64 byte length\nfollowed by UTF-8 bytes. Value types and byte sizes: 0 uint8 1, 1 int8 1,\n2 uint16 2, 3 int16 2, 4 uint32 4, 5 int32 4, 6 float32 4, 7 bool 1, 8 text,\n9 array, 10 uint64 8, 11 int64 8, 12 float64 8. An array is a uint32 element\ntype, a uint64 element count, then the elements.\n\nWalk the pairs in order. The wanted key ends with \".context_length\" and\ncontains exactly one \".\"; its value has type 4, 5, 10 or 11. Return that value\nwhen it is above 0. Skip every other value by moving forward in the file:\nfixed-size values and arrays of them in one `seek`, texts by their length,\narrays of texts one element at a time.\n\nPut the reading in one small class `_Header`, made from the open stream and the\nfile size. The stream's own position is the only position kept.\n- `take(self, count: int) -> bytes`: exactly `count` bytes from the current\n  position; `ValueError` when `count` is above 1_000_000 or the file ends early.\n- `number(self, layout: str) -> int`: one integer in that `struct` layout, for\n  example \"<Q\".\n- `skip(self, count: int) -> None`: move forward by `count` bytes; `ValueError`\n  when that passes the file size. This is the only place that calls `seek`.\n- `skip_value(self, kind: int) -> None`: skip one value of that type.\n\nGet the size with `os.path.getsize(path)` before opening the file, so reading\nstarts at byte 0. A type number not in the list, and an array inside an array,\nraise `ValueError`. Function signatures carry annotations; local variables are\nplain assignments whose types mypy infers.\n\nIn `gguf_context_length`, catch `OSError`, `ValueError` and `struct.error`,\nlog with `logger.info`, and return None. A wrong magic gives None.\n\nSelf-verify: a header whose only pair is \"llama.context_length\", uint32, 8192\ngives 8192; an empty file, a missing file and a text length of 2**63 each give\nNone; ruff and mypy are clean.",
-      "contracts": [
-        "src.vortex.gguf_context",
-        "src.vortex.gguf_context:gguf_context_length"
-      ],
-      "tests": [
-        "tests/test_gguf_context.py::test_a_file_that_is_not_gguf_gives_nothing",
-        "tests/test_gguf_context.py::test_a_missing_file_gives_nothing",
-        "tests/test_gguf_context.py::test_damaged_files_give_nothing",
-        "tests/test_gguf_context.py::test_reads_a_64_bit_value",
-        "tests/test_gguf_context.py::test_reads_the_context_length_past_every_other_kind_of_value",
-        "tests/test_gguf_context.py::test_the_rope_scaling_original_length_is_not_the_context_length"
-      ]
-    },
-    {
-      "id": "T3",
-      "file": "src/vortex/context_estimate.py",
-      "depends_on": [
-        "T1",
-        "T2"
-      ],
-      "brief": "Create `src/vortex/context_estimate.py`: module docstring, logger, two public\nfunctions.\n\nImports, in this order, one blank line between groups:\n- `from __future__ import annotations`\n- `import json`, `import logging`, `import re`, `from pathlib import Path`\n- `from .catalog import CatalogEntry`, `from .context_probe import clean_limit`, `from .gguf_context import gguf_context_length`\n\n1. `launch_limit(command: list[str]) -> int | None` \u2014 the size written in a\n   launch command. Flags: \"--ctx-size\", \"-c\", \"--max-context\",\n   \"--context-window\", \"--max-prompt-tokens\". The size is the next item, or\n   the text after \"=\" for \"--flag=size\". A size is digits with an optional K\n   or M in either case: K multiplies by 1024, M by 1_000_000. Return the first\n   flag's size that `clean_limit` accepts; a flag with any other text, with 0,\n   or at the end of the command is passed over. None when no flag fits.\n2. `estimated_limit(entry: CatalogEntry) -> int | None` \u2014 return\n   `launch_limit(entry.launch_command)` when it is not None. Otherwise try\n   these model paths in order and return the first size found, else None:\n   - `entry.source_path`;\n   - the item after \"--model\" or \"-m\" when it is an absolute path;\n   - the item after \"--model-dir\";\n   - that \"--model-dir\" folder joined with `entry.upstream_alias or\n     entry.public_id`.\n\nThe size of one path:\n- a file ending \".gguf\": `clean_limit(gguf_context_length(path))`;\n- a folder holding \"config.json\": parse it. Look first in its \"text_config\"\n  dict, then in the outer dict, for the first value `clean_limit` accepts\n  under \"max_position_embeddings\", \"model_max_length\", \"max_sequence_length\",\n  \"seq_length\", \"context_length\", in that order;\n- a folder without \"config.json\": the first \".gguf\" file by name whose name\n  does not start with \"mmproj\", read as above;\n- anything else: None.\n\n`OSError` and `ValueError` while reading a path are logged with `logger.info`\nand count as nothing found for that path. Neither function raises.\nLocal variables are plain assignments whose types mypy infers.\n\nSelf-verify: [\"splash\", \"--max-context\", \"128K\"] gives 131072; [\"bash\", \"-c\",\n\"exec serve\"] gives None; a folder whose config.json is {\"text_config\":\n{\"max_position_embeddings\": 262144}} gives 262144; ruff and mypy are clean.",
-      "contracts": [
-        "src.vortex.context_estimate",
-        "src.vortex.context_estimate:estimated_limit",
-        "src.vortex.context_estimate:launch_limit"
-      ],
-      "tests": [
-        "tests/test_context_estimate.py::test_a_draft_model_is_never_the_model",
-        "tests/test_context_estimate.py::test_a_flag_without_a_usable_size_is_ignored",
-        "tests/test_context_estimate.py::test_every_engines_launch_flag_is_understood",
-        "tests/test_context_estimate.py::test_gguf_file_and_gguf_folder",
-        "tests/test_context_estimate.py::test_launch_settings_beat_the_model_files",
-        "tests/test_context_estimate.py::test_model_dir_is_used_directly_or_through_the_alias",
-        "tests/test_context_estimate.py::test_model_folder_config",
-        "tests/test_context_estimate.py::test_model_path_comes_from_the_command_when_there_is_no_source_path",
-        "tests/test_context_estimate.py::test_nothing_to_go_on_gives_nothing",
-        "tests/test_context_estimate.py::test_splash_size_suffixes",
-        "tests/test_context_estimate.py::test_the_text_model_wins_over_the_outer_config",
-        "tests/test_context_estimate.py::test_unusable_files_give_nothing"
-      ]
-    },
-    {
-      "id": "T4",
-      "file": "src/vortex/context_limits.py",
-      "depends_on": [
-        "T3"
-      ],
-      "brief": "Create `src/vortex/context_limits.py`.\n\nImports, in this order, one blank line between groups:\n- `from __future__ import annotations`\n- `import logging`, `import threading`, `from collections.abc import Callable`\n- `from .catalog import Catalog, CatalogEntry`, `from .context_estimate import estimated_limit`, `from .context_probe import reported_limit`, `from .lifecycle import SCAN_UNKNOWN, Lifecycle, _ScanState`\n\nModule type aliases: `Occupant` is `int | None | _ScanState`\n(the pid on a port); `Reader` is a `Callable` from one `CatalogEntry` to `int |\nNone`; `OccupantOf` is a `Callable` from one `CatalogEntry` to `Occupant`.\n\nClass `ContextLimits` with `__init__(self, read=reported_limit,\nestimate=estimated_limit, attempts: int = 3, retry_wait: float = 1.0)`; `read`\nand `estimate` have type `Reader`. It keeps two\ndicts: public id -> (pid, limit), and finished estimates.\n\n1. `remember(self, entry: CatalogEntry, occupant: OccupantOf) -> None` \u2014 up to `attempts` times: call `occupant(entry)`; None ends the\n   method. When it is a pid, call `read(entry)`; when that gives a limit, call\n   `occupant(entry)` again, store (pid, limit) only when it is still the same\n   pid, and end. Between attempts wait `retry_wait` seconds with\n   `threading.Event().wait`.\n2. `start(self, entry, occupant) -> None` \u2014 run `remember` in a daemon thread\n   and return.\n3. `view(self, entry, pid: Occupant) -> tuple[int | None, str]` \u2014 the first\n   that applies: the stored limit with \"reported\", when `pid` equals its pid\n   or `pid is SCAN_UNKNOWN`; `entry.ctx_size` with \"catalog\" when set; the\n   estimate with \"estimated\" when it is a number; (None, \"unknown\").\n   Compute each estimate once, None included, keyed by\n   (public_id, source_path, tuple(launch_command)).\n\nAn exception from `read` or `estimate` counts as None and is logged with\n`logger.exception`. Annotate each name once.\n\nFunction `cover_running(limits: ContextLimits, catalog: Catalog, lifecycle:\nLifecycle) -> None` \u2014 start one daemon thread and return. The thread goes\nover `list(catalog.entries)`: call `limits.view(entry, None)`, which\nprepares the estimate; then, when `lifecycle.occupying_pid(entry)` is an `int`\n`pid` and `lifecycle.sidecars.identifies(entry.public_id, pid)`, call\n`limits.start(entry, lifecycle.occupying_pid)`.\n\nSelf-verify: after `remember` with pid 7 and a read giving 1000, `view` with pid 7\nor `SCAN_UNKNOWN` is (1000, \"reported\"), with pid 8 it is not; ruff and mypy are clean.",
-      "contracts": [
-        "src.vortex.context_limits",
-        "src.vortex.context_limits:ContextLimits",
-        "src.vortex.context_limits:cover_running"
-      ],
-      "tests": [
-        "tests/test_context_limits.py::test_a_failed_read_is_tried_again_a_few_times_only",
-        "tests/test_context_limits.py::test_a_readded_model_with_another_command_gets_its_own_estimate",
-        "tests/test_context_limits.py::test_a_reader_or_estimator_that_breaks_is_contained",
-        "tests/test_context_limits.py::test_a_relaunch_replaces_the_limit",
-        "tests/test_context_limits.py::test_a_reported_limit_belongs_to_one_process",
-        "tests/test_context_limits.py::test_an_answer_is_dropped_when_the_process_changed_meanwhile",
-        "tests/test_context_limits.py::test_an_estimate_is_worked_out_once",
-        "tests/test_context_limits.py::test_an_incomplete_scan_keeps_the_last_known_limit",
-        "tests/test_context_limits.py::test_nothing_is_read_when_nothing_is_running",
-        "tests/test_context_limits.py::test_start_does_not_wait_for_the_server",
-        "tests/test_context_limits.py::test_the_order_is_reported_then_catalog_then_estimate_then_unknown"
-      ]
-    },
-    {
-      "id": "T5",
-      "file": "src/vortex/manager.py",
-      "depends_on": [
-        "T4"
-      ],
-      "brief": "Let `Manager` in `src/vortex/manager.py` announce a model that became ready.\n\n1. The standard-library import group becomes `import logging`, `import\n   threading`, `from collections.abc import Callable`, in that order. Add a\n   module-level `logger = logging.getLogger(__name__)` after the imports.\n2. `Manager.__init__` gains a last parameter `on_ready`, default None, kept as\n   `self._on_ready`. Its type is None or a `Callable` that takes one\n   `CatalogEntry` and returns None.\n3. Add a method `_announce_ready(self, entry: CatalogEntry) -> None`: when\n   `self._on_ready` is set, call it with `entry`. Catch `Exception` around\n   that call and log it with `logger.exception`; the linter accepts a broad\n   catch that logs this way, so the line carries no `noqa` comment.\n4. In the `_work` function inside `load`, call `self._announce_ready(entry)`\n   after the `if not ready:` check and directly before the `self.ops.update`\n   call that sets `state=\"ready\"`.\n\nSelf-verify: a Manager built with three arguments loads as before; an\n`on_ready` that raises still ends in state \"ready\"; a spawn that is not ready\nnever calls it; ruff and mypy are clean.",
+      "brief": "In `src/vortex/ui.py`, the page function `contextLabel(n)` shows 1048576 as\n\"1.0M\". Make its last line pass the one-decimal text through `Number(...)`\nbefore adding \"M\", so that 1048576 gives \"1M\" and 1500000 gives \"1.5M\". Sizes\nbelow one million stay as they are.\n\nSelf-verify: `contextLabel` still returns \"131K\" for 131072; ruff is clean.",
       "contracts": [],
       "tests": [
-        "tests/test_manager_on_ready.py::test_a_failed_load_is_not_announced",
-        "tests/test_manager_on_ready.py::test_an_on_ready_that_breaks_never_fails_the_load",
-        "tests/test_manager_on_ready.py::test_on_ready_is_optional",
-        "tests/test_manager_on_ready.py::test_on_ready_receives_the_entry_that_became_ready"
-      ]
-    },
-    {
-      "id": "T6",
-      "file": "src/vortex/app.py",
-      "depends_on": [
-        "T4",
-        "T5"
-      ],
-      "brief": "Report each model's context limit in `GET /api/catalog`, in\n`src/vortex/app.py`.\n\n1. Add `from .context_limits import ContextLimits, cover_running` directly\n   after the `from .catalog_routes import register_catalog_routes` line.\n2. In `build_app`, directly before the line that creates `manager`, add\n   `limits = ContextLimits()`. Pass one more keyword argument to `Manager`:\n   `on_ready`, a lambda taking `entry` that calls\n   `limits.start(entry, lifecycle.occupying_pid)`.\n3. Directly after the `log_stale_sidecars(sidecars, catalog)` line, add\n   `cover_running(limits, catalog, lifecycle)`.\n4. In `catalog_view`, build the rows in a `for e in catalog.entries` loop that\n   appends to a list named `rows`, and return it under \"entries\" beside the\n   unchanged \"rejected\" value. For each entry call\n   `occupant = lifecycle.occupying_pid(e)` once and\n   `ctx_size, ctx_source = limits.view(e, occupant)`. Each row holds\n   `**e.model_dump()` first, then \"ctx_size\" and \"ctx_source\" with these two\n   values, then \"state\" and \"publisher\" as today, and \"port_pid\" as\n   `as_pid(occupant)`.\n\nSelf-verify: every row of `/api/catalog` has \"ctx_source\"; an entry with no\nsize, no usable files and no running server gives null and \"unknown\"; \"state\",\n\"port_pid\", \"publisher\" and \"rejected\" are as before; ruff and mypy are clean.",
-      "contracts": [],
-      "tests": [
-        "tests/test_context_api.py::test_a_hanging_limit_page_blocks_nothing",
-        "tests/test_context_api.py::test_a_model_already_running_when_vortex_starts",
-        "tests/test_context_api.py::test_a_new_model_on_a_known_engine_gets_its_limit",
-        "tests/test_context_api.py::test_a_nonsense_answer_falls_back",
-        "tests/test_context_api.py::test_a_process_vortex_does_not_own_is_not_asked",
-        "tests/test_context_api.py::test_a_relaunch_with_a_different_limit_shows_the_new_one",
-        "tests/test_context_api.py::test_reading_the_catalog_never_asks_the_model_server",
-        "tests/test_context_api.py::test_the_running_server_beats_the_catalog_until_it_stops",
-        "tests/test_context_api.py::test_two_models_each_get_their_own_limit_from_shared_lists"
-      ]
-    },
-    {
-      "id": "T7",
-      "file": "src/vortex/ui.py",
-      "depends_on": [
-        "T6"
-      ],
-      "brief": "Add a Context column to the model list in `src/vortex/ui.py` (the table whose\nheader has id \"modelhead\" and whose rows `renderRows` builds).\n\n1. In that header, directly after the `data-col=\"size\"` line, add\n   `<th class=\"sortable\" data-col=\"context\">Context</th>`.\n2. The table is now ten columns wide: change `colspan=\"9\"` to `colspan=\"10\"`\n   in its \"loading\u2026\" row and in the \"no models in catalog\" row.\n3. In `sortValue`, after the \"size\" line, add a line for `col === \"context\"`\n   that returns `Number(m.ctx_size)` when `m.ctx_size != null`, else null.\n4. Directly before `function renderRows(models)`, add two functions, each\n   starting with two spaces of indent like its neighbours:\n   - `function contextLabel(n)`: below 1000 the number as text; below 999500\n     the number divided by 1000, rounded, followed by \"K\"; otherwise the\n     number of millions rounded to one decimal, followed by \"M\". 131072 gives\n     \"131K\", 1048576 gives \"1M\", 1500000 gives \"1.5M\".\n   - `function contextCell(m)`: when `m.ctx_size == null`, return\n     `<span class=\"dim\">unknown</span>`. When `m.ctx_source === \"estimated\"`,\n     return the label followed by a space and `<span class=\"dim\">est.</span>`,\n     the whole wrapped in a span with title \"Estimated, not confirmed by a\n     running server\". Otherwise return the label in a span whose title is\n     \"Reported by the running server\" for \"reported\" and \"From the catalog\"\n     for any other source.\n5. In `renderRows`, directly after the line that adds the\n   `m.ram_estimate_gb` cell, add `html += \"<td>\" + contextCell(m) + \"</td>\";`.\n\nSelf-verify: header and row both have ten cells, with Context between Size and\nEndpoint in both; `colspan=\"9\"` no longer appears in the file; ruff is clean.",
-      "contracts": [],
-      "tests": [
-        "tests/test_ui_context.py::test_placeholder_rows_span_the_wider_table",
-        "tests/test_ui_context.py::test_sizes_are_shortened_in_thousands_and_millions",
-        "tests/test_ui_context.py::test_the_cell_marks_estimates_and_unknowns",
-        "tests/test_ui_context.py::test_the_model_list_has_a_sortable_context_column"
+        "tests/test_ui_context.py::test_whole_millions_carry_no_decimal"
       ]
     }
   ]
