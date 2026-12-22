@@ -487,7 +487,12 @@ footer {
         actBtn = '<button data-act="load" data-id="' + esc(m.public_id) + '">load</button>';
       }
       html += "<tr>";
-      html += "<td>" + dot + (dropped ? '<span title="Its server freed this model\'s memory. It reloads on the next message if there is room;">' + "dropped" + "</span>" : loading ? "loading\u2026" : loaded ? "loaded" : "idle") + "</td>";
+      var stateCell = loading ? "loading…" : loaded ? "loaded" : "idle";
+      if (dropped) {
+        stateCell = '<span title="The model server freed this memory. It reloads on the next message if there is room.">'
+          + "dropped" + "</span>";
+      }
+      html += "<td>" + dot + stateCell + "</td>";
       // The id line is what clients send as "model"; the name above it is display-only.
       html += '<td class="model">' + esc(m.display_name || m.public_id)
         + '<span class="model-id">' + esc(m.public_id) + "</span></td>";
