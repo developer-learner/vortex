@@ -2,7 +2,7 @@
 
 ## State
 
-- **2026-12-22 — v62-v67 "Context limit for every model" built, NOT pushed, NOT live (branch `milestone/v62-context-limits`).**
+- **2026-12-22 — v62-v67 "Context limit for every model" LIVE since 2026-12-22 22:32, NOT pushed (live checkout is on branch `milestone/v62-context-limits`).**
   - Feature: `/api/catalog` gives `ctx_size` plus new `ctx_source`
     (`reported` / `catalog` / `estimated` / `unknown`); Context column in the
     model list. The running server is asked once, in the background, when a
@@ -32,7 +32,13 @@
     check with `ctx_size` removed from a copy of the catalog: nemochonk 1048576
     and Qwen4 131072, both `reported`; 25 estimated, 2 unknown;
     `/api/catalog` 0.43-0.44 s and `/v1/models` 0.21 s, as before.
-  - Open: CEO live check (restart unloads the running models), then push + PR.
+  - Live (CEO-approved restart): both models reloaded; nemochonk 1048576 and
+    Qwen4 131072 `reported` 0.9 s after ready; Qwen4 chat through :9000 answered.
+  - Found live, older than this work: nemochonk and Qwen4 do not fit together.
+    oMLX's memory guard evicts nemochonk (57.14 GB against a 53.75 GB ceiling)
+    and answers chat with 507, while Vortex still shows it as loaded. The oMLX
+    log has the same on 2026-12-21 and at 14:56 on 2026-12-22.
+  - Open: CEO live check, then push + PR.
 - **2026-12-04 — v49/v50 "MTPLX packs in Discovered models and Add" shipped (`5681b31` + hand-fix `4517c6a`).**
   - Feature: complete packs under `~/.mtplx/models/<Owner>--<Name>/` appear
     under Discovered models (fmt/source `mtplx`, after LM Studio rows); Add
