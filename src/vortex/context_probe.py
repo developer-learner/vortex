@@ -13,16 +13,15 @@ logger = logging.getLogger(__name__)
 _TIMEOUT_SECONDS: float = 2.0
 
 _ENGINE_PROBE_PAGES: dict[
-    str, tuple[str, tuple[tuple[str, ...], tuple[str, ...]]]
+    str, tuple[str, tuple[tuple[tuple[str, ...], tuple[str, ...]], ...]]
 ] = {
     "llama.cpp": (
         "/props",
-        (("default_generation_settings",), ()),
-        ((), ("n_ctx",)),
+        ((("default_generation_settings",), ("n_ctx",)),),
     ),
     "mlx-dspark": (
         "/health",
-        ((), ("context_window",)),
+        (((), ("context_window",)),),
     ),
 }
 
