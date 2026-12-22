@@ -1,0 +1,60 @@
+<<<<<<< SEARCH
+        identity_digest = _compute_identity(
+            public_id=entry.public_id,
+            engine=entry.engine,
+            runtime=entry.runtime,
+            quant=entry.quant,
+            source_path=entry.source_path,
+            upstream_alias=entry.upstream_alias,
+            launch_command=entry.launch_command,
+        )
+=======
+        identity_digest = _compute_identity(
+            public_id=entry.public_id,
+            engine=entry.engine,
+            runtime=entry.runtime,
+            quant=entry.quant,
+            source_path=entry.source_path or "",
+            upstream_alias=entry.upstream_alias or "",
+            launch_command=list(entry.launch_command),
+        )
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    def _digest(**overrides: object) -> str:
+        fields: dict[str, object] = {**_BASE_FIELDS}
+        args = list(_BASE_ARGS)
+        for key, val in overrides.items():
+            if key == "launch_command":
+                args = list(val)  # type: ignore[arg-type]
+            else:
+                fields[key] = val
+        return _compute_identity(
+            public_id=str(fields["public_id"]),
+            engine=str(fields["engine"]),
+            runtime=str(fields["runtime"]),
+            quant=str(fields["quant"]) if fields["quant"] is not None else None,  # type: ignore[arg-type]
+            source_path=str(fields["source_path"]),
+            upstream_alias=str(fields["upstream_alias"]),
+            launch_command=args,  # type: ignore[arg-type]
+        )
+=======
+    def _digest(**overrides: object) -> str:
+        fields: dict[str, object] = {**_BASE_FIELDS}
+        args = list(_BASE_ARGS)
+        for key, val in overrides.items():
+            if key == "launch_command":
+                assert isinstance(val, list)
+                args = [str(item) for item in val]
+            else:
+                fields[key] = val
+        return _compute_identity(
+            public_id=str(fields["public_id"]),
+            engine=str(fields["engine"]),
+            runtime=str(fields["runtime"]),
+            quant=str(fields["quant"]) if fields["quant"] is not None else None,
+            source_path=str(fields["source_path"]),
+            upstream_alias=str(fields["upstream_alias"]),
+            launch_command=args,
+        )
+>>>>>>> REPLACE

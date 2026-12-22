@@ -1,0 +1,78 @@
+<<<<<<< SEARCH
+# ---------------------------------------------------------------------------
+# Self-checks (run on import; lightweight assertions)
+# ---------------------------------------------------------------------------
+
+_BASE_ARGS: list[str] = [
+    "python", "-m", "vortex.serve",
+    "--model", "/weights/model-v1.gguf",
+    "--port", "8080",
+]
+
+_BASE_FIELDS: dict[str, object] = {
+    "public_id": "llama-7b-q4",
+    "engine": "llama.cpp",
+    "runtime": "cuda-12",
+    "quant": "q4_k_m",
+    "source_path": "/models/llama-7b-q4/",
+    "upstream_alias": "hf:meta/llama-7b",
+}
+
+
+def _self_check() -> None:
+    """Verify identity invariants at import time."""
+
+    def _digest(**overrides: object) -> str:
+        fields: dict[str, object] = {**_BASE_FIELDS}
+        args = list(_BASE_ARGS)
+        for key, val in overrides.items():
+            if key == "launch_command":
+                assert isinstance(val, list)
+                args = [str(item) for item in val]
+            else:
+                fields[key] = val
+        return _compute_identity(
+            public_id=str(fields["public_id"]),
+            engine=str(fields["engine"]),
+            runtime=str(fields["runtime"]),
+            quant=str(fields["quant"]) if fields["quant"] is not None else None,
+            source_path=str(fields["source_path"]),
+            upstream_alias=str(fields["upstream_alias"]),
+            launch_command=args,
+        )
+
+    baseline = _digest()
+
+    # Changing a weight path must change the digest
+    changed_weight = _digest(source_path="/models/different-model/")
+    assert changed_weight != baseline, "Weight-path change must alter identity"
+
+    # Changing quant must change the digest
+    changed_quant = _digest(quant="q8_0")
+    assert changed_quant != baseline, "Quant change must alter identity"
+
+    # Changing only the port (--port <n>) must preserve the digest
+    port_changed = _digest(launch_command=[
+        "python", "-m", "vortex.serve",
+        "--model", "/weights/model-v1.gguf",
+        "--port", "9090",
+    ])
+    assert port_changed == baseline, "Port change must preserve identity"
+
+    # Changing only the port (--port=<n>) must preserve the digest
+    port_eq_changed = _digest(launch_command=[
+        "python", "-m", "vortex.serve",
+        "--model", "/weights/model-v1.gguf",
+        "--port=9090",
+    ])
+    assert port_eq_changed == baseline, "Port=value change must preserve identity"
+
+    # A renamed display label does not enter the digest at all — verified by
+    # construction (display_name is never passed to _compute_identity).
+
+    logger.info("Model identity self-checks passed")
+
+
+_self_check()
+=======
+>>>>>>> REPLACE

@@ -1,99 +1,29 @@
 {
   "version": 1,
-  "erd_version": 50,
+  "erd_version": 67,
   "tasks": [
     {
       "id": "T1",
-      "file": "src/vortex/discovery.py",
+      "file": "src/vortex/context_estimate.py",
       "depends_on": [],
-      "brief": "Add MTPLX pack rows to `discover_models` in `src/vortex/discovery.py`.\n\n1. Add one new keyword parameter as the LAST parameter of `discover_models`:\n   `mtplx: Callable[[], list[dict]] | None = None`. Every existing parameter\n   keeps its name, default and position.\n2. When `mtplx` is given, call it once. Each row it returns is a dict with\n   exactly these keys: `key`, `display_name`, `publisher`, `architecture`,\n   `size_bytes`, `path`, `repo_id`. For each row, in row order, append one\n   `DiscoveredModel` to the result AFTER all LM Studio models, built with\n   `key`, `display_name`, `publisher`, `architecture`, `size_bytes` and `path`\n   copied from the row, `fmt=\"mtplx\"`, `source=\"mtplx\"`, and `in_catalog` as\n   in step 3. Every other `DiscoveredModel` field keeps its default\n   (`loaded` stays False).\n3. A pack row's `in_catalog` is True when any catalog entry in\n   `catalog_entries` matches it: the entry's `public_id` or `upstream_alias`\n   equals the row's `key`; or the entry's `source_path` equals the row's\n   `path`; or the entry's `launch_command` list contains the row's `path` or\n   the row's `repo_id` as one of its items. Otherwise it is False.\n4. When `mtplx` is None, `discover_models` returns exactly what it returns\n   today.\n\nThe repo id arrives in the row, so this file keeps its current imports apart\nfrom what `Callable` and the new code need from the standard library.\n\nSelf-verify: `discover_models(catalog_entries=[], fetch=lambda _u: [],\npaths=dict)` returns `[]`; with `mtplx=lambda: [row]` it returns one model\nwhose `fmt` and `source` are both \"mtplx\"; ruff and mypy are clean.",
+      "brief": "Two corrections in `src/vortex/context_estimate.py`.\n\n1. When a config.json has a \"text_config\" dict, try all the size keys in that\n   dict first, in their present order, and only then all of them in the outer\n   dict. {\"max_position_embeddings\": 77, \"text_config\": {\"model_max_length\":\n   262144}} gives 262144.\n2. In `estimated_limit`, after the paths it tries today, also look for the\n   files of a model known by its download name. The names are the item after\n   \"--model\" or \"-m\" when it is not an absolute path, then\n   `entry.upstream_alias or entry.public_id`. For each name, `folder` is the\n   name with every \"/\" replaced by \"--\"; skip a name that starts with \"/\".\n   Try these folders under `Path.home()`, read at call time, in this order:\n   - `.mtplx/models/<folder>`\n   - `.cache/huggingface/hub/models--<folder>/snapshots/<version>`, where\n     `<version>` is the stripped text of\n     `.cache/huggingface/hub/models--<folder>/refs/main`. Without that file\n     there is no current version, and the cache gives nothing for this name.\n\nEach folder is read by the function that already reads a model path. Put the\nlookup in a helper that takes one name and returns the list of folders. An\n`OSError` or `ValueError` while reading `refs/main` is logged with\n`logger.info` and gives nothing for that folder. Local variables are plain\nassignments whose types mypy infers.\n\nSelf-verify: [\"mtplx\", \"--model\", \"Owner/Pack\"] finds\n`~/.mtplx/models/Owner--Pack/config.json`; a name with no folder on disk gives\nNone; a \"--draft-model\" value is never used; ruff and mypy are clean.",
       "contracts": [],
       "tests": [
-        "tests/test_discovery_mtplx.py::test_a_pack_row_becomes_an_mtplx_discovered_model",
-        "tests/test_discovery_mtplx.py::test_lm_studio_rows_come_first_then_packs",
-        "tests/test_discovery_mtplx.py::test_pack_is_in_catalog_when_an_entry_is_named_by_its_key",
-        "tests/test_discovery_mtplx.py::test_pack_is_in_catalog_when_an_entry_launches_its_repo_id",
-        "tests/test_discovery_mtplx.py::test_pack_is_in_catalog_when_an_entry_serves_its_folder",
-        "tests/test_discovery_mtplx.py::test_unrelated_entry_leaves_the_pack_new",
-        "tests/test_discovery_mtplx.py::test_without_the_pack_scan_discovery_is_unchanged"
+        "tests/test_context_estimate.py::test_a_download_name_that_is_not_on_disk_gives_nothing",
+        "tests/test_context_estimate.py::test_a_model_launched_by_its_download_name",
+        "tests/test_context_estimate.py::test_any_text_model_key_wins_over_the_outer_config"
       ]
     },
     {
       "id": "T2",
-      "file": "src/vortex/mtplx_entry.py",
+      "file": "src/vortex/ui.py",
       "depends_on": [
         "T1"
       ],
-      "brief": "Create `src/vortex/mtplx_entry.py`, a small module with a module docstring and\ntwo public functions. Imports: `Path` from `pathlib`, `CatalogEntry` from\n`.catalog`, `DiscoveredModel` from `.discovery`.\n\n1. `repo_id_for(path: str) -> str` \u2014 take the last folder name of `path`\n   (ignore one trailing \"/\") and replace only its FIRST \"--\" with \"/\".\n   Examples: \".../Youssofal--Inkling-2-Mini\" -> \"Youssofal/Inkling-2-Mini\";\n   \"/m/Org--name--v2\" -> \"Org/name--v2\".\n2. `mtplx_entry(model: DiscoveredModel, public_id: str, port: int,\n   binary: str, quant: str | None) -> CatalogEntry` \u2014 return\n   `CatalogEntry.model_validate(...)` of a dict with:\n   - `public_id`: public_id; `runtime`: \"mtplx\"; `engine`: \"mtplx\";\n   - `launch_command`: the list [binary, \"quickstart\", \"--model\",\n     repo_id_for(model.path), \"--host\", \"127.0.0.1\", \"--port\", str(port),\n     \"--model-id\", public_id] (use \"\" for a missing model.path);\n   - `port`: port; `ready_url`: \"http://127.0.0.1:<port>/v1/models\";\n     `chat_endpoint`: \"http://127.0.0.1:<port>/v1/chat/completions\";\n   - `upstream_alias`: public_id; `source_path`: model.path;\n     `origin`: \"local\"; `display_name`: model.display_name; `quant`: quant;\n     `extras`: [\"MTP\"];\n   - `ram_estimate_gb`: model.size_bytes / 1024**3 rounded to 0.1, or None\n     when size_bytes is 0 or None; `exclusive`: True exactly when that\n     estimate exceeds 40.\n\nSelf-verify: `repo_id_for` gives the two examples above; for a 20 GiB model on\nport 8250 the entry has `ram_estimate_gb` 20.0, `exclusive` False, and\n\"8250\" right after \"--port\"; ruff and mypy are clean.",
-      "contracts": [
-        "src.vortex.mtplx_entry",
-        "src.vortex.mtplx_entry:mtplx_entry",
-        "src.vortex.mtplx_entry:repo_id_for"
-      ],
-      "tests": [
-        "tests/test_catalog_synth_mtplx.py::test_mtplx_entry_builder_uses_the_given_binary_and_quant",
-        "tests/test_catalog_synth_mtplx.py::test_repo_id_is_the_folder_name_with_the_first_separator_as_a_slash"
-      ]
-    },
-    {
-      "id": "T3",
-      "file": "src/vortex/mtplx_packs.py",
-      "depends_on": [
-        "T1",
-        "T2"
-      ],
-      "brief": "Create `src/vortex/mtplx_packs.py`: a module docstring, one constant and two\npublic functions. Imports: `json`, `Path` from `pathlib`, `CatalogEntry` from\n`.catalog`, `DiscoveredModel` and `discover_models` from `.discovery`,\n`repo_id_for` from `.mtplx_entry`.\n\n1. `MTPLX_MODELS_ROOT = Path.home() / \".mtplx/models\"`.\n2. `mtplx_rows(models_root: Path | None = None) -> list[dict]` \u2014 scan\n   `models_root`, or the module's `MTPLX_MODELS_ROOT` read at call time when\n   None. Return one row per direct sub-folder that is a complete pack, sorted\n   by folder name. A folder is a complete pack when its name contains \"--\"\n   and its own files include `config.json`, `mtplx_runtime.json` and at least\n   one name ending \".safetensors\", and none of its own files ends\n   \".incomplete\". Plain files in the root are ignored. The row is a dict:\n   `key` folder name lowercased; `publisher` the part before the first \"--\";\n   `display_name` the part after it; `repo_id` `repo_id_for(str(folder))`;\n   `path` `str(folder)`; `size_bytes` the summed size of every file in the\n   folder and all its sub-folders; `architecture` the `model_type` value of\n   `config.json`, or None when that file is not valid JSON or not a JSON\n   object. A missing or unreadable root returns []; a folder that cannot be\n   read is skipped.\n3. `discover_all_models(catalog_entries: list[CatalogEntry] | None = None)\n   -> list[DiscoveredModel]` \u2014 return the result of calling the module-level\n   name `discover_models` with exactly two keyword arguments:\n   `catalog_entries=catalog_entries` and `mtplx=mtplx_rows` (the function\n   itself, uncalled).\n\nSelf-verify: a tmp folder \"Youssofal--Inkling-2-Mini\" holding config.json,\na .safetensors file and mtplx_runtime.json gives one row with key\n\"youssofal--inkling-2-mini\"; a missing root gives []; ruff and mypy are clean.",
-      "contracts": [
-        "src.vortex.mtplx_packs",
-        "src.vortex.mtplx_packs:MTPLX_MODELS_ROOT",
-        "src.vortex.mtplx_packs:discover_all_models",
-        "src.vortex.mtplx_packs:mtplx_rows"
-      ],
-      "tests": [
-        "tests/test_mtplx_packs.py::test_a_pack_folder_becomes_a_row",
-        "tests/test_mtplx_packs.py::test_default_root_is_read_when_the_scan_runs",
-        "tests/test_mtplx_packs.py::test_discover_all_models_adds_the_pack_scan_to_discovery",
-        "tests/test_mtplx_packs.py::test_folders_that_are_not_complete_packs_are_skipped",
-        "tests/test_mtplx_packs.py::test_missing_models_root_yields_no_rows",
-        "tests/test_mtplx_packs.py::test_models_root_is_the_mtplx_cache",
-        "tests/test_mtplx_packs.py::test_pack_size_counts_every_file_including_sub_folders",
-        "tests/test_mtplx_packs.py::test_rows_are_sorted_by_folder_name",
-        "tests/test_mtplx_packs.py::test_unreadable_config_lists_the_pack_without_an_architecture"
-      ]
-    },
-    {
-      "id": "T4",
-      "file": "src/vortex/catalog_synth.py",
-      "depends_on": [
-        "T2",
-        "T3"
-      ],
-      "brief": "Teach `synthesize_entry` in `src/vortex/catalog_synth.py` the \"mtplx\" format.\n\n1. `RUNTIME_BINARIES` gains a third key: `\"mtplx\": \"/opt/homebrew/bin/mtplx\"`.\n   The \"mlx\" and \"gguf\" keys and `PORT_RANGE` keep their values.\n2. Add the import `from .mtplx_entry import mtplx_entry, repo_id_for`.\n3. A model with `fmt == \"mtplx\"` is a supported format. For it,\n   `synthesize_entry` keeps its existing refusals (no path, no architecture,\n   already in the catalog) and its existing choice of public id and lowest\n   free port, then returns `mtplx_entry(model, <that public id>, <that port>,\n   <the binary its existing binary lookup gives for \"mtplx\">,\n   model.quantization)`.\n4. For an \"mtplx\" model, `synthesize_entry` raises its \"already in the\n   catalog as <id>\" SynthesisError when any catalog entry has `source_path`\n   equal to `model.path`, or a `launch_command` list containing\n   `model.path` or `repo_id_for(model.path)` as one of its items.\n\nSelf-verify: an \"mtplx\" model of 20 GiB, against a catalog whose only entry\nuses port 8200, gives an entry with `runtime` \"mtplx\" on port 8201; the same\nmodel against an entry launching \"Youssofal/Inkling-2-Mini-MTPLX-Optimized-\nQuality\" for a pack at \".../Youssofal--Inkling-2-Mini-MTPLX-Optimized-Quality\"\nraises SynthesisError mentioning \"already\"; ruff and mypy are clean.",
+      "brief": "In `src/vortex/ui.py`, the page function `contextLabel(n)` shows 1048576 as\n\"1.0M\". Make its last line pass the one-decimal text through `Number(...)`\nbefore adding \"M\", so that 1048576 gives \"1M\" and 1500000 gives \"1.5M\". Sizes\nbelow one million stay as they are.\n\nSelf-verify: `contextLabel` still returns \"131K\" for 131072; ruff is clean.",
       "contracts": [],
       "tests": [
-        "tests/test_catalog_synth.py::test_port_range_and_binaries_are_the_ceo_policy",
-        "tests/test_catalog_synth_mtplx.py::test_mtplx_entry_is_exclusive_above_40_gib",
-        "tests/test_catalog_synth_mtplx.py::test_mtplx_pack_becomes_an_mtplx_quickstart_entry",
-        "tests/test_catalog_synth_mtplx.py::test_pack_already_launched_by_repo_id_is_refused",
-        "tests/test_catalog_synth_mtplx.py::test_pack_already_served_from_its_folder_is_refused",
-        "tests/test_catalog_synth_mtplx.py::test_pack_without_an_architecture_is_refused",
-        "tests/test_mtplx_app.py::test_adding_a_discovered_pack_creates_a_persisted_mtplx_entry"
-      ]
-    },
-    {
-      "id": "T5",
-      "file": "src/vortex/app.py",
-      "depends_on": [
-        "T3",
-        "T4"
-      ],
-      "brief": "Make the dashboard's default model discovery include the MTPLX packs, in\n`src/vortex/app.py`.\n\n1. Add the import `from .mtplx_packs import discover_all_models`, placed\n   directly above the existing `from .operations import OperationStore` line.\n2. In the signature of `build_app`, the existing parameter `model_discovery`\n   keeps its name and position; only its default value changes, to\n   `discover_all_models`. Edit that one existing line in place.\n3. After step 2, if `discover_models` is no longer used anywhere in app.py,\n   remove that one name from its `from .discovery import ...` line, keeping\n   the other names on that line.\n\nSelf-verify, all must hold in the finished file:\n- `from .mtplx_packs import discover_all_models` is present;\n- `build_app`'s signature has exactly ONE `model_discovery` parameter, and its\n  default is `discover_all_models`;\n- ruff and mypy are clean.",
-      "contracts": [],
-      "tests": [
-        "tests/test_discovered_models_api.py::test_build_app_defaults_to_real_model_discovery",
-        "tests/test_discovered_models_api.py::test_discover_post_flags_models_not_in_catalog",
-        "tests/test_discovered_models_api.py::test_get_lists_discovered_models",
-        "tests/test_discovered_models_api.py::test_wire_schema_carries_all_discovered_model_fields"
+        "tests/test_ui_context.py::test_whole_millions_carry_no_decimal"
       ]
     }
   ]

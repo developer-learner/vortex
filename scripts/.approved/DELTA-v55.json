@@ -1,0 +1,20 @@
+{
+  "changed_contract_ids": [],
+  "changed_tests": [
+    "tests/test_catalog_rejected_api.py::test_add_keeps_set_aside_rows_in_the_local_file"
+  ],
+  "retired_tests": [],
+  "verdict_only_tests": [],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/vortex/catalog.py",
+    "src/vortex/app.py",
+    "src/vortex/ui.py"
+  ],
+  "inventory_files": [
+    "src/vortex/catalog.py",
+    "src/vortex/app.py",
+    "src/vortex/ui.py"
+  ]
+}

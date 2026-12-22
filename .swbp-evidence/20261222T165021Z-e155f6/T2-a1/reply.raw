@@ -1,0 +1,5 @@
+<<<<<<< SEARCH
+    return (n / 1e6).toFixed(1) + "M";
+=======
+    return Number((n / 1e6).toFixed(1)) + "M";
+>>>>>>> REPLACE

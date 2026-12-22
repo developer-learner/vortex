@@ -25,6 +25,7 @@ from starlette.background import BackgroundTask
 
 from .catalog import Catalog, load_catalog, save_local_entries
 from .catalog_routes import register_catalog_routes
+from .context_limits import ContextLimits, cover_running
 from .discovery import DiscoveredModel, Wrapper, discover_wrappers
 from .labels import publisher_for
 from .lifecycle import (
@@ -42,6 +43,7 @@ from .memory import (
     model_rss_gb,
     ram_used_source,
 )
+from .model_identity import describe_model
 from .mtplx_packs import discover_all_models
 from .operations import OperationStore
 from .restart import spawn_relauncher
@@ -75,7 +77,11 @@ def build_app(
     sidecars = SidecarStore(sidecar_dir or _REPO_ROOT / "data/sidecars")
     ops = OperationStore()
     lifecycle = Lifecycle(catalog, sidecars)
-    manager = Manager(catalog, lifecycle, ops)
+    limits = ContextLimits()
+    manager = Manager(
+        catalog, lifecycle, ops,
+        on_ready=lambda entry: limits.start(entry, lifecycle.occupying_pid),
+    )
 
     def _default_stop() -> None:
         os.kill(os.getpid(), signal.SIGTERM)
@@ -88,6 +94,7 @@ def build_app(
 
     restart_daemon = on_restart or _default_restart
     log_stale_sidecars(sidecars, catalog)
+    cover_running(limits, catalog, lifecycle)
     wrapper_cache: dict[str, tuple[float, list[Wrapper]]] = {}
     model_cache: dict[str, tuple[float, list[DiscoveredModel]]] = {}
 
@@ -101,17 +108,16 @@ def build_app(
     @app.get("/v1/models")
     def list_v1_models() -> dict:
         ready = manager.client_ready()
-        return {
-            "object": "list",
-            "data": [
-                {
-                    "id": e.public_id,
-                    "object": "model",
-                    "owned_by": e.runtime,
-                }
-                for e in ready
-            ],
-        }
+        data = []
+        for e in ready:
+            item: dict[str, object] = {
+                "id": e.public_id,
+                "object": "model",
+                "owned_by": e.runtime,
+            }
+            item.update(describe_model(e))
+            data.append(item)
+        return {"object": "list", "data": data}
 
     @app.post("/v1/chat/completions")
     async def chat_completions(request: Request) -> Response:
@@ -133,6 +139,11 @@ def build_app(
         entry = catalog.by_public_id(model) if model else None
         if entry is None or manager.entry_state(entry, ops.active_for(entry.public_id)) != "ready":
             raise HTTPException(status_code=404, detail=f"model {model!r} is not loaded")
+        identity_header = request.headers.get("X-Vortex-Model-Identity")
+        if identity_header is not None:
+            expected = describe_model(entry)["identity"]
+            if identity_header != expected:
+                raise HTTPException(status_code=409, detail="model_changed")
         stream = bool(body.get("stream", False))
         # The client addresses the model by its public_id; the runtime knows it
         # by its own upstream_alias. Remap before forwarding (both paths).
@@ -187,18 +198,23 @@ def build_app(
     @app.get("/api/catalog")
     def catalog_view() -> dict:
         active_by_id = {e.public_id: ops.active_for(e.public_id) for e in catalog.entries}
+        rows: list[dict[str, object]] = []
+        for e in catalog.entries:
+            occupant = lifecycle.occupying_pid(e)
+            ctx_size, ctx_source = limits.view(e, occupant)
+            rows.append({
+                **e.model_dump(),
+                "ctx_size": ctx_size,
+                "ctx_source": ctx_source,
+                "state": manager.entry_state(e, active_by_id.get(e.public_id)),
+                "publisher": e.publisher or publisher_for(
+                    [p for p in (e.source_path, *e.launch_command) if p], e.upstream_alias
+                ),
+                "port_pid": as_pid(occupant),
+            })
         return {
-            "entries": [
-                {
-                    **e.model_dump(),
-                    "state": manager.entry_state(e, active_by_id.get(e.public_id)),
-                    "port_pid": as_pid(lifecycle.occupying_pid(e)),
-                    "publisher": e.publisher or publisher_for(
-                        [p for p in (e.source_path, *e.launch_command) if p], e.upstream_alias
-                    ),
-                }
-                for e in catalog.entries
-            ]
+            "rejected": [{"public_id": r.public_id, "reason": r.reason} for r in catalog.rejected],
+            "entries": rows,
         }
 
     @app.get("/api/status")

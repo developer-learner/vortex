@@ -583,3 +583,226 @@ installed mtplx binaries, and checking a pack's checksums.
   serves its folder, THEN adding that pack SHALL be refused with the existing
   "already in the catalog as <id>" reason, such that one pack never gets two
   entries.
+
+## Client model identity (v51)
+
+A client discovers the actual model through Vortex and can keep that choice
+even as ports change. A saved choice must never silently follow a replacement.
+
+- **AC-60:** WHEN a client requests a description of a catalog entry, Vortex SHALL give it a stable identity independent of its port, endpoint URLs and cosmetic labels.
+- **AC-61:** WHEN a model's public id, source, engine, quantization, runtime, upstream model or non-network launch arguments change, Vortex SHALL distinguish the resulting identity even if the port is reused.
+- **AC-62:** WHEN a client lists ready models, Vortex SHALL include each model's identity and human-readable model, quantization, engine and runtime alongside the existing discovery fields.
+- **AC-63:** IF a chat request supplies an identity other than the currently selected entry's identity, Vortex SHALL return a 409 model_changed error before sending any message to an engine, including streaming requests.
+- **AC-64:** WHEN a requested ready model matches the supplied identity, Vortex SHALL serve that model through the existing route and upstream alias.
+- **AC-65:** WHEN a selected model is unavailable, Vortex SHALL retain the existing 404 response even if another model is available.
+
+Existing clients can omit the identity header. This protects a client's
+catalog selection, not an unreported in-place replacement of model bytes.
+The client picker, history and build-seat integration belong to later milestones.
+
+## Catalog resilience (v54)
+
+A mistake in the operator's local catalog file must not take Vortex down.
+On 2026-12-04 a hand-added row in `config/catalog.local.json` reused port
+8001, and Vortex refused to start (`merged catalog invalid: duplicate port
+8001`) until the row was fixed by hand. Every client routed through Vortex
+lost its models for that time.
+
+The CEO set the outcome on 2026-12-13: serve every healthy entry, show the
+rejected row and its reason on the dashboard, and never lose the row from
+disk. The TPM fixed the collision rule: the committed `config/catalog.json`
+always wins, and among local rows the earlier row in the file wins.
+
+Out of scope: an invalid committed `config/catalog.json` (it still stops
+startup, as today), editing or removing a rejected row from the dashboard
+(the operator fixes the file by hand and restarts), and Restart behaviour
+(T16).
+
+This replaces the local-file half of AC-35 ("rejecting duplicate ids or
+ports exactly as config entries are"). Local entries still merge at startup
+with origin "local".
+
+- **AC-66:** WHEN the daemon starts and a row of `config/catalog.local.json`
+  repeats the public id or the port of an entry already in the catalog, THE
+  SYSTEM SHALL keep the earlier entry (config entries come before every local
+  row, local rows in file order) and set the later row aside with a reason
+  naming the duplicate public id or port, such that startup succeeds and
+  every other entry is loadable.
+- **AC-67:** WHEN the daemon starts and a row of `config/catalog.local.json`
+  is not a valid catalog entry, THE SYSTEM SHALL set that row aside with a
+  reason beginning "invalid entry", such that startup succeeds and every
+  other entry is loadable.
+- **AC-68:** IF `config/catalog.local.json` cannot be read as an object with
+  an "entries" list, THEN THE SYSTEM SHALL move it to
+  `catalog.local.json.unreadable` beside it, start with the config entries
+  only, and record one rejection with no public id whose reason contains
+  "unreadable", such that startup succeeds and the original text is kept on
+  disk.
+- **AC-69:** WHEN the local catalog is saved after an add or a remove, THE
+  SYSTEM SHALL write every set-aside row back to the file unchanged after the
+  local entries, such that a set-aside row is never lost and is set aside
+  again on the next start.
+- **AC-70:** THE `/api/catalog` response SHALL carry a "rejected" list with
+  one `{"public_id", "reason"}` object per set-aside row (an empty list when
+  none), such that a client can see what was not loaded and why.
+- **AC-71:** WHILE the catalog has set-aside rows, THE dashboard SHALL show
+  a section titled "Not loaded from catalog.local.json" listing each row's
+  public id (or "whole file") and reason, and SHALL hide that section when
+  there are none, such that a rejected row is never silent.
+
+## Verified GGUF file on Add (v57)
+
+On 2026-12-04, adding Qwen4-35B-A3B from LM Studio created an entry that
+pointed at `~/.lmstudio/models/Qwen4-35B-A3B-GGUF/…`, but the files are under
+`~/.lmstudio/models/unsloth/Qwen4-35B-A3B-GGUF/…`. LM Studio's own listing
+leaves out the `unsloth` folder (captured 2026-12-13 as
+`tests/fixtures/lms-ls-qwen4-ud.json`). The entry could never load, and nothing
+said why until a load was tried.
+
+Out of scope: MLX folders (unchanged), checking the other shards of a split
+GGUF, the llama.cpp launch flags (T15), and changing what discovery lists.
+
+This refines AC-28: the `-m` path is the verified file of AC-72.
+
+- **AC-72:** WHEN a discovered GGUF model is synthesized, THE SYSTEM SHALL use
+  its reported path if that is an existing file, and otherwise the single
+  existing file at the same path one folder deeper under the LM Studio models
+  root, such that the entry's `-m` argument and source path name a file that
+  exists and the "already in the catalog" check compares that file.
+- **AC-73:** IF no such file exists, or more than one folder holds it, THEN
+  synthesis SHALL raise SynthesisError with a reason containing "not found"
+  or "ambiguous", such that Add answers 422 with that reason, Add all new
+  lists the model as skipped with that reason, and no entry is saved.
+
+## Working llama.cpp launch on Add (v59)
+
+Adding a GGUF model today produces `llama-server -m <file> --host --port`
+with Homebrew's llama-server. Homebrew llama.cpp 1.1.0 cannot load Qwen4
+(`unknown pre-tokenizer type: 'qwen4'`, 2026-12-04); a source build
+(`~/src/llama.cpp`, 1.1.1-dev `8b42ea7`) can. The operator's hand-written
+launcher (`start-qwen4.sh`) also passes the vision projector, MTP drafting,
+a context size, GPU offload, `--jinja` and an alias. The CEO chose the full
+scope on 2026-12-13. Flags are checked against `captures/llama-server-help.txt`.
+
+Each feature flag is added on its own condition, so a basic load stays
+possible when a feature does not apply.
+
+Out of scope: per-model overrides from the dashboard, sampling flags
+(temperature, top-p), memory-placement flags (`--load-mode`, `-ot`), choosing
+among several projector files, MTP for architectures other than `qwen4exp`,
+and changing entries that already exist.
+
+- **AC-74:** THE SYSTEM SHALL launch added GGUF models with the llama-server
+  named by `"llama-server"` in the gitignored `config/runtimes.local.json`
+  when that value is an absolute path, and with
+  `/opt/homebrew/bin/llama-server` otherwise (no file, unreadable file, or an
+  invalid value), such that the operator can point Add at a newer build and
+  a bad file never stops Add.
+- **AC-75:** WHEN a GGUF model is added, its launch command SHALL run that
+  binary with `-m <file> --host 127.0.0.1 --port <port> --alias <upstream
+  alias> --jinja -ngl 99`, such that a plain model loads fully on the GPU
+  with its own chat template.
+- **AC-76:** WHEN exactly one `mmproj*.gguf` file sits in the model file's
+  folder or the folder above it, THE launch command SHALL add `--mmproj
+  <that file>`; with none or several it SHALL add nothing, such that vision
+  is on only when the projector is unambiguous.
+- **AC-77:** WHEN the model's architecture is `qwen4exp`, THE launch command
+  SHALL add `--spec-type draft-mtp --spec-draft-n-max 2`; for any other
+  architecture it SHALL add neither, such that MTP drafting is used only
+  where it is known to work.
+- **AC-78:** WHEN the model reports a maximum context, THE launch command
+  SHALL add `-c` with the smaller of that value and 131072; with no reported
+  value it SHALL add nothing, such that a huge context never exhausts memory.
+
+## One copy of each launch flag (v61)
+
+The v59/v60 build appended a second `--host 127.0.0.1 --port <port>` after
+the launch command (seen on the host, 2026-12-13). llama-server takes the
+last value, so loads worked, but the entry no longer matched AC-75.
+
+- **AC-79:** THE launch command of an added GGUF model SHALL be exactly the
+  command AC-75..AC-78 describe, with each flag once, such that the saved
+  entry reads the same as the launcher it reproduces.
+
+## Context limit for every model (v62)
+
+Vortex knows a model's context limit only when `ctx_size` was typed into the
+catalog (3 of 29 entries on 2026-12-22). testchat reads `ctx_size` from
+`GET /api/catalog` to show "Context 12K/131K (9%)", so for every other model
+it can show no limit. The operator wants the limit known for every model, now
+and later, with nothing typed in.
+
+Outcome: the model list and `/api/catalog` give each model's limit and say
+where it came from. The limit in force is what the running server reports;
+everything else is a fallback and is named as one. The rules go by engine and
+answer shape, never by model name.
+
+Why each file: reading a server (`context_probe.py`), reading a GGUF header
+(`gguf_context.py`) and working out an estimate (`context_estimate.py`) are
+three separate kinds of knowledge; `context_limits.py` owns what is remembered
+and which source wins; `manager.py` announces readiness; `app.py` wires them;
+`ui.py` shows the result. Expected time band: 1-1.5 hours if the first spec
+holds, 3 or more with a second round.
+
+Out of scope: writing limits into catalog files, changing how any model is
+launched, reading launch scripts for hidden flags, dividing a llama.cpp size
+between `--parallel` slots in an estimate (the running server reports the real
+one), vMLX's unpublished memory-based prompt cap, and any testchat change.
+
+Flagged assumptions: only oMLX and Splash were captured live; the other
+engines' answers come from their installed code
+(`captures/engine-limit-sources.txt`). testchat shows an estimate unmarked,
+because it reads `ctx_size` only.
+
+- **AC-80:** WHEN a model Vortex launched or adopted becomes ready, and WHEN
+  Vortex starts while a model it owns is already running, THE SYSTEM SHALL
+  read that model's limit from its own server once, in the background, and
+  report it in `/api/catalog` as `ctx_size` with `ctx_source` `"reported"`,
+  such that the limit in force wins over any written value.
+- **AC-81:** WHEN a server lists several models, THE SYSTEM SHALL use only the
+  row whose id equals the entry's upstream alias (or public id without one),
+  and SHALL NOT treat a trained size (`n_ctx_train`) as a reported limit, such
+  that one model never shows another's limit or a size that is not running.
+- **AC-82:** IF the server reports no usable limit or the model is not
+  running, THEN the catalog's own `ctx_size` SHALL be reported with
+  `ctx_source` `"catalog"`.
+- **AC-83:** IF there is neither, THEN THE SYSTEM SHALL use the size in the
+  launch command, else the size in the model's own files, with `ctx_source`
+  `"estimated"`.
+- **AC-84:** IF nothing is known, THEN `ctx_size` SHALL be null and
+  `ctx_source` `"unknown"`; no default number is ever used. `ctx_size` is
+  always a positive whole number or null.
+- **AC-85:** IF the model's server is slow, down, or answers nonsense, THEN
+  loading, readiness, chat, `/api/catalog` and `/v1/models` SHALL work as
+  before and the fallback value SHALL be shown with its own source, such that
+  the operator sees the limit is not confirmed.
+- **AC-86:** WHEN a model stops, or its process is replaced, THE SYSTEM SHALL
+  no longer show the old process's limit, such that a relaunch with another
+  size shows the new one.
+- **AC-87:** WHILE a model stays ready, reads of `/api/catalog` and
+  `/v1/models` SHALL send nothing to its server and SHALL NOT change any
+  catalog entry or catalog file.
+- **AC-88:** THE model list SHALL have a sortable Context column after Size
+  showing the limit shortened ("131K", "1M"), estimates followed by "est.",
+  and "unknown" when there is none. manual-only for the rendered text: the
+  conductor and the CEO check it live in a browser; the frozen test pins the
+  page's structure.
+
+### Context limit follow-up (v67)
+
+The check against the real catalog found three gaps: a model launched by its
+download name ("Owner/Name") showed "unknown" with its files on disk; an outer
+config value could win over the text model's own; 1048576 read "1.0M".
+Expected time band: 10-20 minutes.
+
+- **AC-89:** IF a stopped model has no limit in its launch command and is
+  launched by a download name, THEN THE SYSTEM SHALL look for its files in the
+  MTPLX model folder and in the current version in the Hugging Face cache,
+  such that a downloaded model shows an estimate and one not on disk stays
+  "unknown".
+- **AC-90:** WHEN a model's config has a text section, THE SYSTEM SHALL use any
+  size stated there before a size stated outside it, such that a vision
+  model's estimate is its text limit.
+- **AC-91:** THE Context column SHALL show whole millions without a decimal
+  ("1M"), and other millions with one ("1.5M"). manual-only for the rendered
+  text; the frozen test pins the page's structure.

@@ -22,6 +22,24 @@ families, estimate RAM, evict, or own processes.
 
 ## Surfaces
 
+### Keep a client's chosen model
+
+1. Discover ready models with `GET /v1/models`. Show the user `display_name`,
+   `quant` (when known), `engine` and `runtime`. Remember the selected row's
+   `id` and opaque `identity` together for the conversation or build.
+2. On `POST /v1/chat/completions`, send the saved id in `model` and the
+   saved identity string as the `X-Vortex-Model-Identity` header, including
+   for streaming. Never replace a saved identity just because the list refreshed.
+3. On 404 (unavailable) or 409 (`model_changed`), pause. Reconnect to the
+   original matching pair or obtain an explicit new selection. A port is
+   never evidence of model identity.
+
+Clients omitting the header keep public-id-only routing. The identity
+describes the configured model and launch options. It cannot detect changes
+to weight bytes behind an unchanged configuration.
+
+### API endpoints
+
 - **Universal (OpenAI Chat Completions)**: `GET /v1/models`,
   `POST /v1/chat/completions` — near-verbatim pass-through to the loaded
   model's runtime (streaming included). Coming up on `:9000`.
@@ -43,6 +61,15 @@ vortex models          # or: vortex status, vortex load <id>, vortex unload <id>
 `config/catalog.json` — config-first: only configured entries are loadable.
 Scanning never makes a model loadable; it can only report "discovered, not
 configured".
+
+`config/catalog.local.json` (gitignored) — entries added from the dashboard.
+A duplicate or invalid row is set aside and listed under "Not loaded from
+catalog.local.json"; it never stops startup.
+
+`config/runtimes.local.json` (gitignored, optional) — which llama-server
+binary Add uses for GGUF models, e.g.
+`{"llama-server": "/Users/you/src/llama.cpp/build/bin/llama-server"}`.
+Without it, Add uses `/opt/homebrew/bin/llama-server`.
 
 ## Safety invariants
 

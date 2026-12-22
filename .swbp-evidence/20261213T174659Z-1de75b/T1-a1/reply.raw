@@ -1,0 +1,41 @@
+<<<<<<< SEARCH
+from .mtplx_entry import mtplx_entry, repo_id_for
+
+PORT_RANGE = range(8200, 8300)
+=======
+from .mtplx_entry import mtplx_entry, repo_id_for
+from .gguf_launch import gguf_launch_command, llama_server_binary
+
+PORT_RANGE = range(8200, 8300)
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+def synthesize_entry(model: DiscoveredModel, catalog: Catalog,
+                     binaries: dict[str, str] = RUNTIME_BINARIES,
+                     *,
+                     models_root: Path = LMSTUDIO_MODELS_ROOT) -> CatalogEntry:
+    path, fmt = model.path, model.fmt
+=======
+def synthesize_entry(model: DiscoveredModel, catalog: Catalog,
+                     binaries: dict[str, str] | None = None,
+                     *,
+                     models_root: Path = LMSTUDIO_MODELS_ROOT) -> CatalogEntry:
+    if binaries is None:
+        binaries = {**RUNTIME_BINARIES, "gguf": llama_server_binary()}
+    path, fmt = model.path, model.fmt
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        rt, eng, cmd = "llama-server", "llama.cpp", [binaries[fmt], "-m", path]
+=======
+        alias = os.path.basename(path.rstrip("/"))
+        rt, eng = "llama-server", "llama.cpp"
+        cmd = gguf_launch_command(
+            binaries["gguf"],
+            path,
+            port,
+            alias=alias,
+            architecture=model.architecture,
+            max_context=model.max_context,
+        )
+>>>>>>> REPLACE

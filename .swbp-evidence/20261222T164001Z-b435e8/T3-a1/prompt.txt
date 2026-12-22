@@ -1,0 +1,196 @@
+
+### interface (src/vortex/context_probe.py) — the whole file; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+"""Probe upstream servers for the context window they report."""
+
+from __future__ import annotations
+
+import logging
+
+import httpx
+
+from .catalog import CatalogEntry
+
+logger = logging.getLogger(__name__)
+
+_TIMEOUT_SECONDS: float = 2.0
+
+_SERVER_PAGES: dict[str, tuple[str, tuple[str, ...]]] = {
+    "llama.cpp": ("/props", ("default_generation_settings", "n_ctx")),
+    "mlx-dspark": ("/health", ("context_window",)),
+}
+
+
+def clean_limit(value: object) -> int | None:
+    """Return *value* when it is a usable context-limit integer, else ``None``."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int) and 1 <= value <= 100_000_000:
+        return value
+    return None
+
+
+def _fetch_json(url: str) -> object | None:
+    """GET *url* and return the parsed JSON body, or ``None`` on any failure."""
+    try:
+        response = httpx.get(url, timeout=_TIMEOUT_SECONDS)
+    except (httpx.HTTPError, ValueError) as exc:
+        logger.info("request to %s failed: %s", url, exc)
+        return None
+
+    if response.status_code != 200:
+        logger.info(
+            "unexpected status %d from %s", response.status_code, url
+        )
+        return None
+
+    try:
+        result: object = response.json()
+    except ValueError as exc:
+        logger.info("invalid JSON from %s: %s", url, exc)
+        return None
+
+    return result
+
+
+def _value_at_key_path(data: object, key_path: tuple[str, ...]) -> object:
+    """Walk *key_path* through nested dicts and return the final value or ``None``."""
+    current: object = data
+    for key in key_path:
+        if not isinstance(current, dict):
+            return None
+        current = current.get(key)
+    return current
+
+
+def _limit_at_key_path(data: object, key_path: tuple[str, ...]) -> int | None:
+    """Walk *key_path* through nested dicts and return the first accepted limit."""
+    return clean_limit(_value_at_key_path(data, key_path))
+
+
+def reported_limit(entry: CatalogEntry) -> int | None:
+    """Return the context limit the entry's own server reports, or ``None``.
+
+    Never raises.
+    """
+    root: str = entry.chat_endpoint
+    root = root.removesuffix("/v1/chat/completions")
+
+    alias: str = entry.upstream_alias or entry.public_id
+
+    # --- Step 1: GET <root>/v1/models ----------------------------------------
+    models_url: str = f"{root}/v1/models"
+    data = _fetch_json(models_url)
+
+    if isinstance(data, dict):
+        model_list_obj: object = data.get("data")
+        if isinstance(model_list_obj, list):
+            for item_obj in model_list_obj:
+                if not isinstance(item_obj, dict):
+                    continue
+                id_obj: object = item_obj.get("id")
+                if id_obj != alias:
+                    continue
+
+                result = _limit_at_key_path(item_obj, ("meta", "n_ctx"))
+                if result is not None:
+                    return result
+
+                result = _limit_at_key_path(item_obj, ("max_model_len",))
+                if result is not None:
+                    return result
+
+                result = _limit_at_key_path(item_obj, ("context_length",))
+                if result is not None:
+                    return result
+
+                break  # matching row found but yielded nothing useful
+        else:
+            logger.info(
+                "'data' field missing or not a list in %s", models_url
+            )
+    else:
+        logger.info("'data' response from %s is not a JSON object", models_url)
+
+    # --- Step 2: engine-specific server-wide page ----------------------------
+    page_entry = _SERVER_PAGES.get(entry.engine)
+    if page_entry is None:
+        return None
+
+    page_path, key_path = page_entry
+    page_url: str = f"{root}{page_path}"
+    page_data = _fetch_json(page_url)
+
+    if page_data is not None:
+        result = _limit_at_key_path(page_data, key_path)
+        if result is not None:
+            return result
+    else:
+        logger.info(
+            "server page response from %s is not usable", page_url
+        )
+
+    return None
+```
+
+### interface (src/vortex/gguf_context.py) — its interface; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+def gguf_context_length(path: str) -> int | None
+```
+Create `src/vortex/context_estimate.py`: module docstring, logger, two public
+functions.
+
+Imports, in this order, one blank line between groups:
+- `from __future__ import annotations`
+- `import json`, `import logging`, `import re`, `from pathlib import Path`
+- `from .catalog import CatalogEntry`, `from .context_probe import clean_limit`, `from .gguf_context import gguf_context_length`
+
+1. `launch_limit(command: list[str]) -> int | None` — the size written in a
+   launch command. Flags: "--ctx-size", "-c", "--max-context",
+   "--context-window", "--max-prompt-tokens". The size is the next item, or
+   the text after "=" for "--flag=size". A size is digits with an optional K
+   or M in either case: K multiplies by 1024, M by 1_000_000. Return the first
+   flag's size that `clean_limit` accepts; a flag with any other text, with 0,
+   or at the end of the command is passed over. None when no flag fits.
+2. `estimated_limit(entry: CatalogEntry) -> int | None` — return
+   `launch_limit(entry.launch_command)` when it is not None. Otherwise try
+   these model paths in order and return the first size found, else None:
+   - `entry.source_path`;
+   - the item after "--model" or "-m" when it is an absolute path;
+   - the item after "--model-dir";
+   - that "--model-dir" folder joined with `entry.upstream_alias or
+     entry.public_id`.
+
+The size of one path:
+- a file ending ".gguf": `clean_limit(gguf_context_length(path))`;
+- a folder holding "config.json": parse it. Look first in its "text_config"
+  dict, then in the outer dict, for the first value `clean_limit` accepts
+  under "max_position_embeddings", "model_max_length", "max_sequence_length",
+  "seq_length", "context_length", in that order;
+- a folder without "config.json": the first ".gguf" file by name whose name
+  does not start with "mmproj", read as above;
+- anything else: None.
+
+`OSError` and `ValueError` while reading a path are logged with `logger.info`
+and count as nothing found for that path. Neither function raises.
+Local variables are plain assignments whose types mypy infers.
+
+Self-verify: ["splash", "--max-context", "128K"] gives 131072; ["bash", "-c",
+"exec serve"] gives None; a folder whose config.json is {"text_config":
+{"max_position_embeddings": 262144}} gives 262144; ruff and mypy are clean.
+
+Write EXACTLY one file: src/vortex/context_estimate.py — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+Conventions for this Python file: type hints on every signature, never Any; stdlib logging for diagnostics (never print() as application logging; deliberate stdout/stderr at a CLI boundary is fine); pydantic for data shapes; domain errors get their own exception types, mapped to a transport error (e.g. HTTPException) only at the boundary; never a bare except; configuration from the environment, never a hardcoded secret.
+
+Reply with ONLY this, nothing before or after it:
+=== FILE: src/vortex/context_estimate.py ===
+<the complete file content>
+=== END FILE ===
+Your reply's VERY FIRST line must be the === FILE: line — unless the brief
+cannot be done as written: then reply with exactly one line and nothing else,
+=== SPEC PROBLEM: <one sentence naming the problem> ===, which is always
+better than working around the brief and is never counted against you.
+Do not analyze,
+plan, or explain anything — every design decision is already made in the
+brief; transcribe it into working code immediately.

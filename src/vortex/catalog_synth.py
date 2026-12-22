@@ -3,9 +3,11 @@ from __future__ import annotations
 
 import os
 import re
+from pathlib import Path
 
 from .catalog import Catalog, CatalogEntry
-from .discovery import DiscoveredModel
+from .discovery import LMSTUDIO_MODELS_ROOT, DiscoveredModel
+from .gguf_launch import gguf_launch_command, llama_server_binary
 from .labels import describe
 from .mtplx_entry import mtplx_entry, repo_id_for
 
@@ -19,8 +21,28 @@ class SynthesisError(ValueError):
     """A discovered model that cannot become a catalog entry."""
 
 
+def _resolve_gguf(reported: str, models_root: Path) -> str:
+    p = Path(reported)
+    if p.is_file():
+        return reported
+    if p.is_relative_to(models_root):
+        rel = p.relative_to(models_root)
+        matches = sorted(mp for mp in models_root.glob("*/" + str(rel)) if mp.is_file())
+        if len(matches) == 1:
+            return str(matches[0])
+        if len(matches) > 1:
+            raise SynthesisError(
+                "ambiguous model file " + str(rel) + ": " + str(len(matches)) + " folders hold it"
+            )
+    raise SynthesisError("model file not found: " + reported)
+
+
 def synthesize_entry(model: DiscoveredModel, catalog: Catalog,
-                     binaries: dict[str, str] = RUNTIME_BINARIES) -> CatalogEntry:
+                     binaries: dict[str, str] | None = None,
+                     *,
+                     models_root: Path = LMSTUDIO_MODELS_ROOT) -> CatalogEntry:
+    if binaries is None:
+        binaries = {**RUNTIME_BINARIES, "gguf": llama_server_binary()}
     path, fmt = model.path, model.fmt
     if path is None:
         raise SynthesisError(f"no local path known for {model.key}")
@@ -28,6 +50,8 @@ def synthesize_entry(model: DiscoveredModel, catalog: Catalog,
         raise SynthesisError(f"unsupported format {fmt}")
     if model.architecture is None:
         raise SynthesisError("no architecture reported (not a chat model)")
+    if fmt == "gguf":
+        path = _resolve_gguf(path, models_root)
     pid = re.sub(r"[^a-z0-9._-]", "-", model.key.lower())
     # CatalogEntry.public_id must start with a letter or digit. A key that
     # sanitizes to a leading symbol ("../foo", "__nl__") would otherwise raise
@@ -62,7 +86,17 @@ def synthesize_entry(model: DiscoveredModel, catalog: Catalog,
             # mlx-serve only auto-enables MTP on dense models; force it for MoE too.
             net = [*net, "--mtp"]
     else:
-        rt, eng, cmd = "llama-server", "llama.cpp", [binaries[fmt], "-m", path]
+        alias = os.path.basename(path.rstrip("/"))
+        rt, eng = "llama-server", "llama.cpp"
+        cmd = gguf_launch_command(
+            binaries["gguf"],
+            path,
+            port,
+            alias=alias,
+            architecture=model.architecture,
+            max_context=model.max_context,
+        )
+        net = []
     # Plain GiB (size / 1024^3), the unit the catalog and Activity Monitor
     # use (CEO 2026-10-11); the old size+10%-in-decimal-GB estimate mixed
     # units with the admission budget. Exclusive above 40 GiB, as before.

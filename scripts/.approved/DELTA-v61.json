@@ -1,0 +1,17 @@
+{
+  "changed_contract_ids": [],
+  "changed_tests": [
+    "tests/test_gguf_launch.py::test_add_uses_the_configured_binary_by_default",
+    "tests/test_gguf_launch.py::test_synthesized_qwen4_entry_uses_the_given_binary_and_features"
+  ],
+  "retired_tests": [],
+  "verdict_only_tests": [],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/vortex/catalog_synth.py"
+  ],
+  "inventory_files": [
+    "src/vortex/catalog_synth.py"
+  ]
+}

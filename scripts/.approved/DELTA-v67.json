@@ -1,0 +1,21 @@
+{
+  "changed_contract_ids": [],
+  "changed_tests": [
+    "tests/test_context_estimate.py::test_a_download_name_that_is_not_on_disk_gives_nothing",
+    "tests/test_context_estimate.py::test_a_model_launched_by_its_download_name",
+    "tests/test_context_estimate.py::test_any_text_model_key_wins_over_the_outer_config",
+    "tests/test_ui_context.py::test_whole_millions_carry_no_decimal"
+  ],
+  "retired_tests": [],
+  "verdict_only_tests": [],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/vortex/context_estimate.py",
+    "src/vortex/ui.py"
+  ],
+  "inventory_files": [
+    "src/vortex/context_estimate.py",
+    "src/vortex/ui.py"
+  ]
+}

@@ -1,0 +1,338 @@
+
+### existing (src/vortex/context_estimate.py)
+```
+"""Estimate the context window a model can use from local clues."""
+
+from __future__ import annotations
+
+import json
+import logging
+import re
+from pathlib import Path
+
+from .catalog import CatalogEntry
+from .context_probe import clean_limit
+from .gguf_context import gguf_context_length
+
+logger = logging.getLogger(__name__)
+
+_SIZE_FLAGS = (
+    "--ctx-size",
+    "-c",
+    "--max-context",
+    "--context-window",
+    "--max-prompt-tokens",
+)
+
+_CONFIG_KEYS = (
+    "max_position_embeddings",
+    "model_max_length",
+    "max_sequence_length",
+    "seq_length",
+    "context_length",
+)
+
+
+def _parse_size(text: str) -> int | None:
+    match = re.fullmatch(r"(\d+)([kM])?", text, re.IGNORECASE)
+    if not match:
+        return None
+    number = int(match.group(1))
+    suffix = match.group(2)
+    if suffix and suffix.upper() == "K":
+        number *= 1024
+    elif suffix and suffix.upper() == "M":
+        number *= 1_000_000
+    return number
+
+
+def launch_limit(command: list[str]) -> int | None:
+    """Return the context size written in *command*, or ``None``."""
+    index = 0
+    while index < len(command):
+        token = command[index]
+        for flag in _SIZE_FLAGS:
+            if token == flag:
+                if index + 1 >= len(command):
+                    break
+                result = clean_limit(_parse_size(command[index + 1]))
+                if result is not None:
+                    return result
+                break
+            prefix = flag + "="
+            if token.startswith(prefix):
+                result = clean_limit(_parse_size(token[len(prefix):]))
+                if result is not None:
+                    return result
+                break
+        index += 1
+    return None
+
+
+def _limit_from_gguf(path: str) -> int | None:
+    try:
+        return clean_limit(gguf_context_length(path))
+    except (OSError, ValueError) as exc:
+        logger.info("failed to read GGUF %s: %s", path, exc)
+        return None
+
+
+def _limit_from_config(config_path: Path) -> int | None:
+    try:
+        raw = config_path.read_text(encoding="utf-8")
+        data = json.loads(raw)
+    except (OSError, ValueError) as exc:
+        logger.info("failed to read config %s: %s", config_path, exc)
+        return None
+
+    if not isinstance(data, dict):
+        return None
+
+    text_config = data.get("text_config")
+    if isinstance(text_config, dict):
+        for key in _CONFIG_KEYS:
+            result = clean_limit(text_config.get(key))
+            if result is not None:
+                return result
+
+    for key in _CONFIG_KEYS:
+        result = clean_limit(data.get(key))
+        if result is not None:
+            return result
+
+    return None
+
+
+def _first_gguf_in_dir(directory: Path) -> str | None:
+    try:
+        entries = sorted(directory.iterdir())
+    except OSError as exc:
+        logger.info("failed to list directory %s: %s", directory, exc)
+        return None
+
+    for entry in entries:
+        if (
+            entry.is_file()
+            and entry.suffix == ".gguf"
+            and not entry.name.startswith("mmproj")
+        ):
+            return str(entry)
+    return None
+
+
+def _limit_from_path(path: str) -> int | None:
+    p = Path(path)
+
+    if p.suffix == ".gguf":
+        return _limit_from_gguf(path)
+
+    if p.is_dir():
+        config_path = p / "config.json"
+        if config_path.exists():
+            return _limit_from_config(config_path)
+        gguf_path = _first_gguf_in_dir(p)
+        if gguf_path is not None:
+            return _limit_from_gguf(gguf_path)
+
+    return None
+
+
+def _cached_folders(name: str) -> list[str]:
+    folder = name.replace("/", "--")
+    home = Path.home()
+    result = [home / ".mtplx" / "models" / folder]
+    hub_dir = home / ".cache" / "huggingface" / "hub" / ("models--" + folder)
+    refs_main = hub_dir / "refs" / "main"
+    try:
+        version = refs_main.read_text(encoding="utf-8").strip()
+    except (OSError, ValueError) as exc:
+        logger.info("failed to read ref %s: %s", refs_main, exc)
+        return result
+    if version:
+        result.append(hub_dir / "snapshots" / version)
+    return result
+
+
+def estimated_limit(entry: CatalogEntry) -> int | None:
+    """Return the estimated context limit for *entry*, or ``None``."""
+    result = launch_limit(entry.launch_command)
+    if result is not None:
+        return result
+
+    paths_to_try: list[str] = []
+
+    if entry.source_path:
+        paths_to_try.append(entry.source_path)
+
+    cmd = entry.launch_command
+    for i, token in enumerate(cmd):
+        if token in ("--model", "-m") and i + 1 < len(cmd):
+            candidate = cmd[i + 1]
+            if Path(candidate).is_absolute():
+                paths_to_try.append(candidate)
+                break
+
+    model_dir: str | None = None
+    for i, token in enumerate(cmd):
+        if token == "--model-dir" and i + 1 < len(cmd):
+            model_dir = cmd[i + 1]
+            break
+
+    if model_dir is not None:
+        paths_to_try.append(model_dir)
+        alias = entry.upstream_alias or entry.public_id
+        paths_to_try.append(str(Path(model_dir) / alias))
+
+    for path in paths_to_try:
+        result = _limit_from_path(path)
+        if result is not None:
+            return result
+
+    names: list[str] = []
+    for i, token in enumerate(cmd):
+        if token in ("--model", "-m") and i + 1 < len(cmd):
+            candidate = cmd[i + 1]
+            if not Path(candidate).is_absolute():
+                names.append(candidate)
+    alias = entry.upstream_alias or entry.public_id
+    names.append(alias)
+
+    for name in names:
+        if name.startswith("/"):
+            continue
+        for folder in _cached_folders(name):
+            result = _limit_from_path(str(folder))
+            if result is not None:
+                return result
+
+    return None
+```
+Two corrections in `src/vortex/context_estimate.py`.
+
+1. When a config.json has a "text_config" dict, try all the size keys in that
+   dict first, in their present order, and only then all of them in the outer
+   dict. {"max_position_embeddings": 77, "text_config": {"model_max_length":
+   262144}} gives 262144.
+2. In `estimated_limit`, after the paths it tries today, also look for the
+   files of a model known by its download name. The names are the item after
+   "--model" or "-m" when it is not an absolute path, then
+   `entry.upstream_alias or entry.public_id`. For each name, `folder` is the
+   name with every "/" replaced by "--"; skip a name that starts with "/".
+   Try these folders under `Path.home()`, read at call time, in this order:
+   - `.mtplx/models/<folder>`
+   - `.cache/huggingface/hub/models--<folder>/snapshots/<version>`, where
+     `<version>` is the stripped text of
+     `.cache/huggingface/hub/models--<folder>/refs/main`. Without that file
+     there is no current version, and the cache gives nothing for this name.
+
+Each folder is read by the function that already reads a model path. Put the
+lookup in a helper that takes one name and returns the list of folders. An
+`OSError` or `ValueError` while reading `refs/main` is logged with
+`logger.info` and gives nothing for that folder. Local variables are plain
+assignments whose types mypy infers.
+
+Self-verify: ["mtplx", "--model", "Owner/Pack"] finds
+`~/.mtplx/models/Owner--Pack/config.json`; a name with no folder on disk gives
+None; a "--draft-model" value is never used; ruff and mypy are clean.
+
+Write EXACTLY one file: src/vortex/context_estimate.py — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+The previous attempt failed with: mapped tests failing: mypy:src/vortex/context_estimate.py — src/vortex/context_estimate.py:147: error: Incompatible return value type (got "list[Path]", expected "list[str]")  [return-value] src/vortex/context_estimate.py:150: error: Incompatible return value type (got "list[Path]", expected "list[str]")  [return-value] .
+
+That attempt changed the file like this (unified diff) — do not repeat a change that did not fix the failure:
+diff --git a/src/vortex/context_estimate.py b/src/vortex/context_estimate.py
+index 3dc819f..e8169a4 100644
+--- a/src/vortex/context_estimate.py
++++ b/src/vortex/context_estimate.py
+@@ -86,17 +86,17 @@ def _limit_from_config(config_path: Path) -> int | None:
+         return None
+ 
+     text_config = data.get("text_config")
+-    dicts_to_check: list[dict[str, object]] = []
+     if isinstance(text_config, dict):
+-        dicts_to_check.append(text_config)
+-    dicts_to_check.append(data)
+-
+-    for key in _CONFIG_KEYS:
+-        for d in dicts_to_check:
+-            result = clean_limit(d.get(key))
++        for key in _CONFIG_KEYS:
++            result = clean_limit(text_config.get(key))
+             if result is not None:
+                 return result
+ 
++    for key in _CONFIG_KEYS:
++        result = clean_limit(data.get(key))
++        if result is not None:
++            return result
++
+     return None
+ 
+ 
+@@ -134,6 +134,22 @@ def _limit_from_path(path: str) -> int | None:
+     return None
+ 
+ 
++def _cached_folders(name: str) -> list[str]:
++    folder = name.replace("/", "--")
++    home = Path.home()
++    result = [home / ".mtplx" / "models" / folder]
++    hub_dir = home / ".cache" / "huggingface" / "hub" / ("models--" + folder)
++    refs_main = hub_dir / "refs" / "main"
++    try:
++        version = refs_main.read_text(encoding="utf-8").strip()
++    except (OSError, ValueError) as exc:
++        logger.info("failed to read ref %s: %s", refs_main, exc)
++        return result
++    if version:
++        result.append(hub_dir / "snapshots" / version)
++    return result
++
++
+ def estimated_limit(entry: CatalogEntry) -> int | None:
+     """Return the estimated context limit for *entry*, or ``None``."""
+     result = launch_limit(entry.launch_command)
+@@ -169,4 +185,21 @@ def estimated_limit(entry: CatalogEntry) -> int | None:
+         if result is not None:
+             return result
+ 
++    names: list[str] = []
++    for i, token in enumerate(cmd):
++        if token in ("--model", "-m") and i + 1 < len(cmd):
++            candidate = cmd[i + 1]
++            if not Path(candidate).is_absolute():
++                names.append(candidate)
++    alias = entry.upstream_alias or entry.public_id
++    names.append(alias)
++
++    for name in names:
++        if name.startswith("/"):
++            continue
++        for folder in _cached_folders(name):
++            result = _limit_from_path(str(folder))
++            if result is not None:
++                return result
++
+     return None
+\ No newline at end of file Fix the cause, do not just retry the same content. NOTE: the file may already contain a previous attempt's partial work — its CURRENT content is the file block already in this message (you have no tools; do not try to read or open anything), so find the SMALLEST remaining delta that satisfies the brief, and emit only that; if the file already satisfies the brief, reply === NO CHANGES ===. Do not re-describe or re-apply work that is already present.
+
+Conventions for this Python file: type hints on every signature, never Any; stdlib logging for diagnostics (never print() as application logging; deliberate stdout/stderr at a CLI boundary is fine); pydantic for data shapes; domain errors get their own exception types, mapped to a transport error (e.g. HTTPException) only at the boundary; never a bare except; configuration from the environment, never a hardcoded secret.
+
+This file already defines and wires: function _parse_size; function launch_limit; function _limit_from_gguf; function _limit_from_config; function _first_gguf_in_dir; function _limit_from_path; function _cached_folders; function estimated_limit. Keep every one of them working unless the brief says to remove or change it.
+
+Reply with ONLY edit blocks in this exact format, nothing else:
+<<<<<<< SEARCH
+(an EXACT, character-for-character copy of a short existing section — 3 to 10 lines)
+=======
+(that same section with the change applied)
+>>>>>>> REPLACE
+Rules:
+- Each SEARCH must appear EXACTLY ONCE in the file. Copy it verbatim — same spaces, same quotes.
+- Several small blocks, not one big one. Do not touch code outside your blocks. Do not reformat or reorder anything.
+- Never include any line containing a think tag in a SEARCH section — anchor on nearby tag-free lines instead.
+- In new code, never write the think tag as one literal string — construct it by concatenation, e.g. '<' + 'think>'.
+- If the file already satisfies the brief, reply with exactly this line and nothing else: === NO CHANGES ===
+- If the brief cannot be done as written (it contradicts the file or itself, names something that does not exist, or could only pass by faking a result), reply with exactly one line and nothing else: === SPEC PROBLEM: <one sentence naming the problem> === — reporting is always better than working around the brief, and is never counted against you.
+- Verify each SEARCH against the file one more time before answering.
+- Your reply's VERY FIRST line must be '<<<<<<< SEARCH' (or the NO CHANGES or SPEC PROBLEM line). Do not analyze, plan, or explain anything — every design decision is already made in the brief. Prose before the blocks burns your output budget and truncates the edit mid-block.
+- Every block must be COMPLETE working code — never a stub, placeholder, or '...' body. If the brief needs a new function, write its full body in the block.

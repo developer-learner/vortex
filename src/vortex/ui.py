@@ -43,7 +43,7 @@ header .sub { color: var(--dim); font-size: 12px; }
 header a { color: var(--dim); text-decoration: none; font-size: 13px; padding: 3px 10px;
   border: 1px solid var(--line); border-radius: 4px; }
 header a:hover { color: var(--accent); border-color: var(--accent); }
-main { padding: 16px 20px 40px; max-width: 1200px; margin: 0 auto; }
+main { padding: 16px 20px 40px; max-width: 1400px; margin: 0 auto; }
 #down {
   display: none;
   margin-bottom: 14px;
@@ -214,6 +214,7 @@ footer {
   font-size: 11px;
   text-align: center;
 }
+.rejected { color: #f0b429; margin: 8px 0; }
 </style>
 </head>
 <body>
@@ -245,6 +246,7 @@ footer {
     <div id="conflictbody"></div>
   </div>
   <div id="uierror"></div>
+  <div id="rejectedrows" class="rejected" hidden></div>
   <table>
     <thead id="modelhead">
       <tr>
@@ -255,12 +257,13 @@ footer {
         <th class="sortable" data-col="runtime">Runtime</th>
         <th class="sortable" data-col="extras">Extras</th>
         <th class="sortable" data-col="size">Size</th>
+        <th class="sortable" data-col="context">Context</th>
         <th class="sortable" data-col="endpoint">Endpoint</th>
         <th>Actions</th>
       </tr>
     </thead>
     <tbody id="rows">
-      <tr class="empty"><td colspan="9">loading…</td></tr>
+      <tr class="empty"><td colspan="10">loading…</td></tr>
     </tbody>
   </table>
   <section id="enginewrappers">
@@ -392,6 +395,7 @@ footer {
     if (col === "runtime") return String(m.runtime || "").toLowerCase() || null;
     if (col === "extras") return (m.extras && m.extras.length) ? m.extras.join(" ").toLowerCase() : null;
     if (col === "size") return m.ram_estimate_gb != null ? Number(m.ram_estimate_gb) : null;
+    if (col === "context") return m.ctx_size != null ? Number(m.ctx_size) : null;
     if (col === "endpoint") return (m.state === "ready" && m.port) ? Number(m.port) : null;
     return null;
   }
@@ -439,12 +443,31 @@ footer {
     renderRows(lastModels);
   });
 
+  function contextLabel(n) {
+    if (n < 1000) return String(n);
+    if (n < 999500) return Math.round(n / 1000) + "K";
+    return Number((n / 1e6).toFixed(1)) + "M";
+  }
+
+  function contextCell(m) {
+    if (m.ctx_size == null) return '<span class="dim">unknown</span>';
+    var label = contextLabel(m.ctx_size);
+    if (m.ctx_source === "estimated") {
+      return '<span title="Estimated, not confirmed by a running server">'
+        + label + ' <span class="dim">est.</span></span>';
+    }
+    var title = m.ctx_source === "reported"
+      ? "Reported by the running server"
+      : "From the catalog";
+    return '<span title="' + esc(title) + '">' + label + "</span>";
+  }
+
   function renderRows(models) {
     var rows = document.getElementById("rows");
     lastModels = models || [];
     paintSortHeaders();
     if (!models || !models.length) {
-      rows.innerHTML = '<tr class="empty"><td colspan="9">no models in catalog</td></tr>';
+      rows.innerHTML = '<tr class="empty"><td colspan="10">no models in catalog</td></tr>';
       return;
     }
     models = sortModels(models);
@@ -476,6 +499,7 @@ footer {
       }
       html += "<td>" + (extraCell || '<span class="dim">—</span>') + "</td>";
       html += "<td>" + (m.ram_estimate_gb != null ? esc(m.ram_estimate_gb) + " GiB" : '<span class="dim">—</span>') + "</td>";
+      html += "<td>" + contextCell(m) + "</td>";
       var endpoint = m.chat_endpoint || ("http://localhost:" + m.port + "/v1/chat/completions");
       var portCell = (loaded && m.port)
         ? '<button type="button" class="port" data-copy="' + esc(endpoint) + '" '
@@ -518,10 +542,28 @@ footer {
       })
       .then(function (data) {
         renderRows(data.entries);
+        renderRejected(data.rejected);
       })
       .catch(function (e) {
         setError("Could not refresh the model list: " + e.message);
       });
+  }
+
+  function renderRejected(list) {
+    var el = document.getElementById("rejectedrows");
+    if (!list || !list.length) {
+      el.hidden = true;
+      el.innerHTML = "";
+      return;
+    }
+    var html = "<strong>Not loaded from catalog.local.json</strong><ul>";
+    for (var i = 0; i < list.length; i++) {
+      var rj = list[i];
+      html += "<li>" + esc(rj.public_id || "whole file") + ": " + esc(rj.reason) + "</li>";
+    }
+    html += "</ul>";
+    el.innerHTML = html;
+    el.hidden = false;
   }
 
   function renderWrappers(wrappers) {

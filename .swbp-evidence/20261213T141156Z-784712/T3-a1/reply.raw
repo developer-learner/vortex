@@ -1,0 +1,63 @@
+<<<<<<< SEARCH
+footer {
+  padding: 12px 20px;
+  border-top: 1px solid var(--line);
+  color: var(--dim);
+  font-size: 11px;
+  text-align: center;
+}
+=======
+footer {
+  padding: 12px 20px;
+  border-top: 1px solid var(--line);
+  color: var(--dim);
+  font-size: 11px;
+  text-align: center;
+}
+.rejected { color: #f0b429; margin: 8px 0; }
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+  <div id="uierror"></div>
+  <table>
+    <thead id="modelhead">
+=======
+  <div id="uierror"></div>
+  <div id="rejectedrows" class="rejected" hidden></div>
+  <table>
+    <thead id="modelhead">
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+  function renderWrappers(wrappers) {
+=======
+  function renderRejected(list) {
+    var el = document.getElementById("rejectedrows");
+    if (!list || !list.length) {
+      el.hidden = true;
+      el.innerHTML = "";
+      return;
+    }
+    var html = "<strong>Not loaded from catalog.local.json</strong><ul>";
+    for (var i = 0; i < list.length; i++) {
+      var rj = list[i];
+      html += "<li>" + esc(rj.public_id || "whole file") + ": " + esc(rj.reason) + "</li>";
+    }
+    html += "</ul>";
+    el.innerHTML = html;
+    el.hidden = false;
+  }
+
+  function renderWrappers(wrappers) {
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+      .then(function (data) {
+        renderRows(data.entries);
+      })
+=======
+      .then(function (data) {
+        renderRows(data.entries);
+        renderRejected(data.rejected);
+      })
+>>>>>>> REPLACE

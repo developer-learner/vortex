@@ -1,0 +1,194 @@
+
+### existing (src/vortex/catalog_synth.py)
+```
+"""Discovered model -> catalog entry (the operator's Add click)."""
+from __future__ import annotations
+
+import os
+import re
+
+from .catalog import Catalog, CatalogEntry
+from pathlib import Path
+
+from .discovery import DiscoveredModel, LMSTUDIO_MODELS_ROOT
+from .labels import describe
+from .mtplx_entry import mtplx_entry, repo_id_for
+
+PORT_RANGE = range(8200, 8300)
+RUNTIME_BINARIES = {"mlx": "/opt/homebrew/bin/mlx-serve",
+                    "gguf": "/opt/homebrew/bin/llama-server",
+                    "mtplx": "/opt/homebrew/bin/mtplx"}
+
+
+class SynthesisError(ValueError):
+    """A discovered model that cannot become a catalog entry."""
+
+
+def _resolve_gguf(reported: str, models_root: Path) -> str:
+    p = Path(reported)
+    if p.is_file():
+        return reported
+    if p.is_relative_to(models_root):
+        rel = p.relative_to(models_root)
+        matches = sorted(mp for mp in models_root.glob("*/" + str(rel)) if mp.is_file())
+        if len(matches) == 1:
+            return str(matches[0])
+        if len(matches) > 1:
+            raise SynthesisError(
+                "ambiguous model file " + str(rel) + ": " + str(len(matches)) + " folders hold it"
+            )
+    raise SynthesisError("model file not found: " + reported)
+
+
+def synthesize_entry(model: DiscoveredModel, catalog: Catalog,
+                     binaries: dict[str, str] = RUNTIME_BINARIES,
+                     models_root: Path = LMSTUDIO_MODELS_ROOT) -> CatalogEntry:
+    path, fmt = model.path, model.fmt
+    if path is None:
+        raise SynthesisError(f"no local path known for {model.key}")
+    if fmt not in binaries:
+        raise SynthesisError(f"unsupported format {fmt}")
+    if model.architecture is None:
+        raise SynthesisError("no architecture reported (not a chat model)")
+    if fmt == "gguf":
+        path = _resolve_gguf(path, models_root)
+    pid = re.sub(r"[^a-z0-9._-]", "-", model.key.lower())
+    # CatalogEntry.public_id must start with a letter or digit. A key that
+    # sanitizes to a leading symbol ("../foo", "__nl__") would otherwise raise
+    # a pydantic ValidationError past the SynthesisError handler and surface as
+    # a 500; it is a refusal with a reason, like every other synthesis failure
+    # (AC-32), so name it here instead.
+    if not re.match(r"^[A-Za-z0-9][A-Za-z0-9._-]*$", pid):
+        raise SynthesisError(
+            f"key {model.key} does not yield a usable model id "
+            "(must start with a letter or digit)"
+        )
+    for e in catalog.entries:
+        if fmt == "mtplx":
+            if (e.public_id == pid or e.source_path == path
+                    or path in e.launch_command
+                    or repo_id_for(path) in e.launch_command):
+                raise SynthesisError(f"already in the catalog as {e.public_id}")
+        else:
+            if e.public_id == pid or e.source_path == path or path in e.launch_command:
+                raise SynthesisError(f"already in the catalog as {e.public_id}")
+    free = [p for p in PORT_RANGE if p not in {e.port for e in catalog.entries}]
+    if not free:
+        raise SynthesisError("no free port in 8200-8299")
+    port = free[0]
+    if fmt == "mtplx":
+        return mtplx_entry(model, pid, port, binaries[fmt], model.quantization)
+    net = ["--host", "127.0.0.1", "--port", str(port)]
+    labels = describe(path, fmt, model.quantization, model.architecture)
+    if fmt == "mlx":
+        rt, eng, cmd = "mlx-serve", "mlx-serve", [binaries[fmt], "--model", path, "--serve"]
+        if labels.has_mtp:
+            # mlx-serve only auto-enables MTP on dense models; force it for MoE too.
+            net = [*net, "--mtp"]
+    else:
+        rt, eng, cmd = "llama-server", "llama.cpp", [binaries[fmt], "-m", path]
+    # Plain GiB (size / 1024^3), the unit the catalog and Activity Monitor
+    # use (CEO 2026-10-11); the old size+10%-in-decimal-GB estimate mixed
+    # units with the admission budget. Exclusive above 40 GiB, as before.
+    ram = round(model.size_bytes / 2**30, 1) if model.size_bytes else None
+    base = f"http://127.0.0.1:{port}/v1"
+    return CatalogEntry.model_validate({
+        "public_id": pid, "runtime": rt, "engine": eng,
+        "launch_command": cmd + net, "port": port,
+        "ready_url": f"{base}/models", "chat_endpoint": f"{base}/chat/completions",
+        "upstream_alias": os.path.basename(path.rstrip("/")),
+        "ram_estimate_gb": ram, "exclusive": ram is not None and ram > 40,
+        "source_path": path, "origin": "local",
+        "display_name": labels.display_name, "quant": labels.quant,
+        "extras": labels.extras})
+```
+Give `synthesize_entry` a new keyword parameter `models_root: Path = LMSTUDIO_MODELS_ROOT`, after `binaries`. Import `LMSTUDIO_MODELS_ROOT` from `.discovery` on the existing `from .discovery import ...` line, and `from pathlib import Path`.
+
+Add a helper `_resolve_gguf(reported: str, models_root: Path) -> str` that returns the file path to use or raises `SynthesisError`:
+1. If `Path(reported).is_file()`, return `reported` unchanged.
+2. If `Path(reported)` is inside `models_root` (use `Path(reported).is_relative_to(models_root)`), let `rel` be the path relative to `models_root` and collect `sorted(p for p in models_root.glob("*/" + str(rel)) if p.is_file())`. Exactly one match: return `str(match)`. Two or more: raise `SynthesisError("ambiguous model file " + str(rel) + ": " + str(count) + " folders hold it")`.
+3. Otherwise raise `SynthesisError("model file not found: " + reported)`.
+
+In `synthesize_entry`, keep the existing order of checks. Right after the architecture check, when `model.fmt == "gguf"`, set the path to `_resolve_gguf(model.path, models_root)`; for every other format the path stays `model.path`. Use that path everywhere after this point: the "already in the catalog" comparison with entries' `source_path` and `launch_command`, the `-m` argument, `upstream_alias`, and `source_path`.
+
+MLX and MTPLX synthesis stay exactly as they are.
+
+Self-check: a GGUF model whose reported file is missing but exists once under `models_root/<one folder>/` gets an entry whose `-m` and `source_path` are that existing file.
+
+Write EXACTLY one file: src/vortex/catalog_synth.py — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+The previous attempt failed with: lint failed (D-74): /home/lima.guest/swbp-runs/vortex/20261213T145406Z-042a76/ws/src/vortex/catalog_synth.py:2:1: I001 Import block is un-sorted or un-formatted.
+
+That attempt changed the file like this (unified diff) — do not repeat a change that did not fix the failure:
+diff --git a/src/vortex/catalog_synth.py b/src/vortex/catalog_synth.py
+index f44ad79..eb10f6b 100644
+--- a/src/vortex/catalog_synth.py
++++ b/src/vortex/catalog_synth.py
+@@ -5,7 +5,9 @@ import os
+ import re
+ 
+ from .catalog import Catalog, CatalogEntry
+-from .discovery import DiscoveredModel
++from pathlib import Path
++
++from .discovery import DiscoveredModel, LMSTUDIO_MODELS_ROOT
+ from .labels import describe
+ from .mtplx_entry import mtplx_entry, repo_id_for
+ 
+@@ -19,8 +21,25 @@ class SynthesisError(ValueError):
+     """A discovered model that cannot become a catalog entry."""
+ 
+ 
++def _resolve_gguf(reported: str, models_root: Path) -> str:
++    p = Path(reported)
++    if p.is_file():
++        return reported
++    if p.is_relative_to(models_root):
++        rel = p.relative_to(models_root)
++        matches = sorted(mp for mp in models_root.glob("*/" + str(rel)) if mp.is_file())
++        if len(matches) == 1:
++            return str(matches[0])
++        if len(matches) > 1:
++            raise SynthesisError(
++                "ambiguous model file " + str(rel) + ": " + str(len(matches)) + " folders hold it"
++            )
++    raise SynthesisError("model file not found: " + reported)
++
++
+ def synthesize_entry(model: DiscoveredModel, catalog: Catalog,
+-                     binaries: dict[str, str] = RUNTIME_BINARIES) -> CatalogEntry:
++                     binaries: dict[str, str] = RUNTIME_BINARIES,
++                     models_root: Path = LMSTUDIO_MODELS_ROOT) -> CatalogEntry:
+     path, fmt = model.path, model.fmt
+     if path is None:
+         raise SynthesisError(f"no local path known for {model.key}")
+@@ -28,6 +47,8 @@ def synthesize_entry(model: DiscoveredModel, catalog: Catalog,
+         raise SynthesisError(f"unsupported format {fmt}")
+     if model.architecture is None:
+         raise SynthesisError("no architecture reported (not a chat model)")
++    if fmt == "gguf":
++        path = _resolve_gguf(path, models_root)
+     pid = re.sub(r"[^a-z0-9._-]", "-", model.key.lower())
+     # CatalogEntry.public_id must start with a letter or digit. A key that
+     # sanitizes to a leading symbol ("../foo", "__nl__") would otherwise raise Fix the cause, do not just retry the same content. NOTE: the file may already contain a previous attempt's partial work — its CURRENT content is the file block already in this message (you have no tools; do not try to read or open anything), so find the SMALLEST remaining delta that satisfies the brief, and emit only that; if the file already satisfies the brief, reply === NO CHANGES ===. Do not re-describe or re-apply work that is already present.
+
+Conventions for this Python file: type hints on every signature, never Any; stdlib logging for diagnostics (never print() as application logging; deliberate stdout/stderr at a CLI boundary is fine); pydantic for data shapes; domain errors get their own exception types, mapped to a transport error (e.g. HTTPException) only at the boundary; never a bare except; configuration from the environment, never a hardcoded secret.
+
+This file already defines and wires: class SynthesisError; function _resolve_gguf; function synthesize_entry. Keep every one of them working unless the brief says to remove or change it.
+
+Reply with ONLY edit blocks in this exact format, nothing else:
+<<<<<<< SEARCH
+(an EXACT, character-for-character copy of a short existing section — 3 to 10 lines)
+=======
+(that same section with the change applied)
+>>>>>>> REPLACE
+Rules:
+- Each SEARCH must appear EXACTLY ONCE in the file. Copy it verbatim — same spaces, same quotes.
+- Several small blocks, not one big one. Do not touch code outside your blocks. Do not reformat or reorder anything.
+- Never include any line containing a think tag in a SEARCH section — anchor on nearby tag-free lines instead.
+- In new code, never write the think tag as one literal string — construct it by concatenation, e.g. '<' + 'think>'.
+- If the file already satisfies the brief, reply with exactly this line and nothing else: === NO CHANGES ===
+- If the brief cannot be done as written (it contradicts the file or itself, names something that does not exist, or could only pass by faking a result), reply with exactly one line and nothing else: === SPEC PROBLEM: <one sentence naming the problem> === — reporting is always better than working around the brief, and is never counted against you.
+- Verify each SEARCH against the file one more time before answering.
+- Your reply's VERY FIRST line must be '<<<<<<< SEARCH' (or the NO CHANGES or SPEC PROBLEM line). Do not analyze, plan, or explain anything — every design decision is already made in the brief. Prose before the blocks burns your output budget and truncates the edit mid-block.
+- Every block must be COMPLETE working code — never a stub, placeholder, or '...' body. If the brief needs a new function, write its full body in the block.

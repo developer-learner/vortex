@@ -2,6 +2,43 @@
 
 ## State
 
+- **2026-12-22 — v62-v67 "Context limit for every model" LIVE since 2026-12-22 22:32, NOT pushed (live checkout is on branch `milestone/v62-context-limits`).**
+  - Feature: `/api/catalog` gives `ctx_size` plus new `ctx_source`
+    (`reported` / `catalog` / `estimated` / `unknown`); Context column in the
+    model list. The running server is asked once, in the background, when a
+    model becomes ready and at Vortex start; the answer belongs to one pid.
+    New: `context_probe.py`, `gguf_context.py`, `context_estimate.py`,
+    `context_limits.py`; edits to `manager.py`, `app.py`, `ui.py`.
+  - Base: T15 branch (v51-v61, never merged to `main`: PRs #4-#7 went into each
+    other's branches) merged with local `main`. Going live brings v51-v61 too.
+  - Per engine: omlx, mlx-dflash2 (runs on oMLX), splash report it (seen live);
+    mtplx, mlx-serve, llama.cpp, mlx-dspark report it according to their
+    installed code (`captures/engine-limit-sources.txt`), not seen live; vmlx
+    does not report one. A stopped model shows an estimate, or unknown when
+    neither launch command nor files say (Splash packs, script launchers).
+  - TPM seat = Claude (claude-opus-5-6), CEO-assigned; EM and coder =
+    `local/qwen4-35b-a3b` (Splash :8301).
+  - Path (22:04 -> 22:25, after authoring): v62 -> T1 halted; v63, v64
+    planning-only -> T1, then T2 halted; v65 -> T2, T3, then T4 halted; v66 ->
+    `[success]`. v67 (behavioral: download-name lookup, config order, "1M") ->
+    `[success]`. Every halt was a brief defect, see the CLAUDE.md log row.
+    v63's note says T1's tests were green; v64 corrects it (3 of 18 failed).
+  - Builder defect met in the VM: the "needs a diagnosis" halt leaves
+    `.pipeline-state/phase=task`, so the next refreeze is refused as coder
+    work. Blanked by hand as `orchestrate.sh` does on every other path.
+  - **Post-`[success]` hand-fixes: 2**: unused helpers in `gguf_context.py`
+    (`66e79f3`); page width 1200 -> 1400 px so the table fits.
+  - Host verification: ruff + mypy clean, 374/374, coverage 92%. Read-only
+    check with `ctx_size` removed from a copy of the catalog: nemochonk 1048576
+    and Qwen4 131072, both `reported`; 25 estimated, 2 unknown;
+    `/api/catalog` 0.43-0.44 s and `/v1/models` 0.21 s, as before.
+  - Live (CEO-approved restart): both models reloaded; nemochonk 1048576 and
+    Qwen4 131072 `reported` 0.9 s after ready; Qwen4 chat through :9000 answered.
+  - Found live, older than this work: nemochonk and Qwen4 do not fit together.
+    oMLX's memory guard evicts nemochonk (57.14 GB against a 53.75 GB ceiling)
+    and answers chat with 507, while Vortex still shows it as loaded. The oMLX
+    log has the same on 2026-12-21 and at 14:56 on 2026-12-22.
+  - Open: CEO live check, then push + PR.
 - **2026-12-04 — v49/v50 "MTPLX packs in Discovered models and Add" shipped (`5681b31` + hand-fix `4517c6a`).**
   - Feature: complete packs under `~/.mtplx/models/<Owner>--<Name>/` appear
     under Discovered models (fmt/source `mtplx`, after LM Studio rows); Add
@@ -576,3 +613,87 @@
 ## Results
 
   Delta-mapped frozen tests green against spec v50 — feature done (verdict scope: mapped tests only, D-112). Feature built and validated. Existing tests: no regressions — 38 passed, 0 skipped, 0 known failing.
+
+## Results
+
+  Full frozen TPM suite green against spec v53 (on-demand regression check, D-112). Feature built and validated. Existing tests: no regressions — 38 passed, 0 skipped, 0 known failing.
+
+## Results
+
+  Delta-mapped frozen tests green against spec v56 — feature done (verdict scope: mapped tests only, D-112). Feature built and validated. Existing tests: no regressions — 38 passed, 0 skipped, 0 known failing.
+
+### T13 close-out (v54–v56, 2026-12-13, TPM seat: Claude Code)
+
+- Catalog resilience shipped: a duplicate or invalid row in
+  `config/catalog.local.json` is set aside with its reason instead of
+  stopping startup; an unreadable file is moved to
+  `catalog.local.json.unreadable`; set-aside rows are written back on save;
+  `/api/catalog` carries `rejected`; the dashboard shows
+  "Not loaded from catalog.local.json".
+- Host checks: ruff and mypy clean, 290 passed, coverage 90.8%. Live check on
+  a throwaway instance (:9123, empty-model catalog) showed both rejection
+  reasons on the dashboard.
+- Freezes: 3 (v54 + two repairs). Coder calls: T1 8 attempts, T2 1, T3 1.
+  Every T1 failure traced to the TPM's brief or mapping, not the coder.
+- Post-`[success]` hand-fix count: 0.
+- Known cosmetic gap (spec): a set-aside row that is not an object (for
+  example a bare string) has no public id, so the dashboard labels it
+  "whole file", the label meant for an unreadable file. Fix in the next
+  milestone touching ui.py.
+- Pipeline observation: the planning-only v56 freeze made subtree re-plan
+  refuse ("file(s) left the inventory") and fall back to full plan emission.
+  It still planned correctly.
+
+## Results
+
+  Delta-mapped frozen tests green against spec v58 — feature done (verdict scope: mapped tests only, D-112). Feature built and validated. Existing tests: no regressions — 38 passed, 0 skipped, 0 known failing.
+
+### T14 close-out (v57–v58, 2026-12-13, TPM seat: Claude Code)
+
+- Add now resolves and verifies a GGUF file: it uses the reported file if it
+  exists, else the single match one folder deeper under the LM Studio models
+  root; none or several -> refused ("not found" / "ambiguous"), nothing saved.
+- Live check against the real library (read-only): the Qwen4 `ud` listing
+  now resolves to `unsloth/Qwen4-35B-A3B-GGUF/UD-Q8_K_XL/…-00001-of-00002.gguf`.
+- Host checks: ruff and mypy clean, 297 passed, coverage 90.9%.
+- Freezes: 2 (v57 + planning-only repair v58). Coder calls: 5 for T1; every
+  failure was ruff I001 on the import block the brief named but did not show.
+- Post-`[success]` hand-fix count: 0.
+
+## Results
+
+  Delta-mapped frozen tests green against spec v60 — feature done (verdict scope: mapped tests only, D-112). Feature built and validated. Existing tests: no regressions — 38 passed, 0 skipped, 0 known failing.
+
+## Results
+
+  Delta-mapped frozen tests green against spec v61 — feature done (verdict scope: mapped tests only, D-112). Feature built and validated. Existing tests: no regressions — 38 passed, 0 skipped, 0 known failing.
+
+### T15 close-out (v59–v61, 2026-12-13, TPM seat: Claude Code)
+
+- Add builds a full llama.cpp launch for GGUF models: binary from
+  `config/runtimes.local.json` (else Homebrew), `--alias --jinja -ngl 99`,
+  `-c` capped at 131072, `--mmproj` when exactly one projector sits beside or
+  above the file, MTP drafting for `qwen4exp`.
+- Operator config set on this Mac: `config/runtimes.local.json` names the
+  source build `~/src/llama.cpp/build/bin/llama-server` (gitignored).
+- Live load (host, spare port 8398): the generated command for
+  Qwen3.8-27B-OBLITERATED Q4_K_M loaded with its vision projector and 131K
+  context and answered a chat request. Qwen4 (62 GB) was not loaded: it
+  does not fit beside the running Splash Qwen4; its generated command
+  carries the same flags as `start-qwen4.sh` except sampling and memory
+  placement (out of scope).
+- Freezes: 3. v60 (planning-only) renumbered tasks to the carried plan's
+  ids; v61 removed a duplicated `--host/--port` suffix the v60 build left
+  (found by inspecting the live command; the v59 tests read only the first
+  occurrence). T1 also failed ruff I001 twice despite the exact import block
+  in the brief, then passed after the EM consult.
+- Host checks: ruff and mypy clean, 306 passed, coverage 91.1%.
+- Post-`[success]` hand-fix count: 0 (the duplicate rode v61, not a hand-fix).
+
+## Results
+
+  Delta-mapped frozen tests green against spec v66 — feature done (verdict scope: mapped tests only, D-112). Feature built and validated. Existing tests: no regressions — 38 passed, 0 skipped, 0 known failing.
+
+## Results
+
+  Delta-mapped frozen tests green against spec v67 — feature done (verdict scope: mapped tests only, D-112). Feature built and validated. Existing tests: no regressions — 38 passed, 0 skipped, 0 known failing.

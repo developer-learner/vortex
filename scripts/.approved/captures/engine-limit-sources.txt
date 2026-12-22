@@ -1,0 +1,45 @@
+# Installed engine code, read 2026-12-22. These engines were NOT running; no live answer was captured.
+
+== mtplx 2.13.3 server/openai.py GET /v1/models
+41072:                    "context_length": state.context_window,
+41073:                    "max_context_length": state.context_window,
+41074:                    "max_model_len": state.context_window,
+
+== mlx-serve 26.9.6 bundled sample of GET /v1/models
+  },
+  ngram_warm: { bytes: 32000153976, total: 32000153976 },
+export const LIVE_MODELS = {
+  object: "list",
+  data: [
+    {
+      id: "Qwen3.8-Flash-Next-MLX-Serve-mixed-4-8bit",
+      object: "model",
+      created: 1788848181,
+      owned_by: "mlx-serve",
+      loaded: true,
+      state: "ready",
+      bytes_resident: 1966080,
+      context_length: 1048576,
+      max_model_len: 1048576,
+      capabilities: ["chat", "tool_use", "streaming", "vision", "reasoning"],
+
+== llama.cpp tools/server/server-context.cpp /v1/models meta, then /props
+            {"n_ctx",       meta.slot_n_ctx},
+            {"n_ctx_train", meta.model_n_ctx_train},
+    json default_generation_settings_for_props = json {
+        { "params", tparams.to_json(true) },
+        { "n_ctx",  meta.slot_n_ctx },
+    };
+
+== mlx-dspark 0.10.0 server.py /health (its /v1/models carries no limit)
+1281:                    "context_window": getattr(engine, "context_window", None),
+
+== vmlx vmlx_engine/api/models.py ModelInfo (no limit field)
+class ModelInfo(BaseModel):
+    """Information about an available model."""
+
+    id: str
+    object: str = "model"
+    created: int = Field(default_factory=lambda: int(time.time()))
+    owned_by: str = "vmlx-engine"
+

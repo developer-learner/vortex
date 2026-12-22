@@ -254,6 +254,124 @@
           "fingerprint": "e785b34a1cc92c4f3829570255d355140b476a704bf6a162aacad8bf0b5438a7"
         }
       }
+    },
+    "53": {
+      "tasks": {
+        "T1": {
+          "file": "src/vortex/model_identity.py",
+          "file_sha256": "5ed078231458b84e2cc59f8d54fba59974330e167fd000b434d1ff54f361cf84",
+          "fingerprint": "ab1289f7f166d2c547453f708bd47cb0bc9f74688a3a9b02b5a88012df1db8f8"
+        },
+        "T2": {
+          "file": "src/vortex/app.py",
+          "file_sha256": "a33233142c76798060289b148184657d7bc789ca3672a4593b4e9d1f73b32984",
+          "fingerprint": "43016eeea9ef71720f6e8f3dda1914543ab5dba9bd78f39256fbd6c3e626a4b8"
+        }
+      }
+    },
+    "56": {
+      "tasks": {
+        "T1": {
+          "file": "src/vortex/catalog.py",
+          "file_sha256": "66445014b52fcb71bb832c4b2c00c1d877ed678641b6120d3b959765797a6267",
+          "fingerprint": "511e69c345e7d90f68f2cc4f25ef9f5fa8747131560dbd4df6fa355027794925"
+        },
+        "T2": {
+          "file": "src/vortex/app.py",
+          "file_sha256": "45c57b7d19c6ff89254964df8d4811c42127ed69e9e2940c089a0fbc82ad31e8",
+          "fingerprint": "8f4dff52c0daf1adf82c80bbbd953b8955bb2b30262733ffca7c632e7ad66b06"
+        },
+        "T3": {
+          "file": "src/vortex/ui.py",
+          "file_sha256": "3e70ccba57a22876bd2dc0ee98720c9345eff0be1ee79125767aef8dd23a7c7b",
+          "fingerprint": "a735bfe49f70eb621c50ebf8a445dd662ab328512f165be39b26d8bc5ee1d115"
+        }
+      }
+    },
+    "58": {
+      "tasks": {
+        "T1": {
+          "file": "src/vortex/catalog_synth.py",
+          "file_sha256": "455d752b16250e6d2b8a75b6cbe2772c8992dcdb872c3999f298589728225db6",
+          "fingerprint": "b53dc09067a2742ab74cf581928e75b5be9b83e9135e66b00908d526c4b856f3"
+        }
+      }
+    },
+    "60": {
+      "tasks": {
+        "T1": {
+          "file": "src/vortex/catalog_synth.py",
+          "file_sha256": "efd8802d25f8f9758f248d213938f8d40b61ef1495e80d3751014fcb00786897",
+          "fingerprint": "b8624d32b3bfb646381adab5956a59bbf803802b49226c4e86861895866291ea"
+        },
+        "T2": {
+          "file": "src/vortex/gguf_launch.py",
+          "file_sha256": "1f4d43f6c197b9df1283d5d5abb28abd29688670d8bacd362bd0cdf58c004b75",
+          "fingerprint": "7ff74f0000579bd75dd58e26e5a29e726a296088072b523547841017a935aefa"
+        }
+      }
+    },
+    "61": {
+      "tasks": {
+        "T1": {
+          "file": "src/vortex/catalog_synth.py",
+          "file_sha256": "a79d500c06a6384c1b1cbeb172b0b20468d47b1f37ee7f692dbe0d37151f5e5c",
+          "fingerprint": "c987937436179f404f3cef7ffdafb63ebf08b527c18910f2dbca31c3e99e4ca1"
+        }
+      }
+    },
+    "66": {
+      "tasks": {
+        "T1": {
+          "file": "src/vortex/context_probe.py",
+          "file_sha256": "d78a4071013b0351304ca0792d7f53f779e84700a5ffbb26b70f937fe3021f00",
+          "fingerprint": "ee7d5bc4c02eb02c2a104c19d5830b95f9717764da423cf6da74a4a64de1ed4d"
+        },
+        "T2": {
+          "file": "src/vortex/gguf_context.py",
+          "file_sha256": "d0457379cf549f8c470f68184dc6a1c6558dc43f088c511320786380f551488b",
+          "fingerprint": "86b81435f81195c87f253a402b303379c08412931d3c6af51a72e767b0409e07"
+        },
+        "T3": {
+          "file": "src/vortex/context_estimate.py",
+          "file_sha256": "ea524ab81f3217a40cb390983269768e8a85d431a47d0c637844031f1726e0df",
+          "fingerprint": "598bef0bc67002ee65d515f3a9721a69d4eeacac6f19704274642b7005dd05e9"
+        },
+        "T4": {
+          "file": "src/vortex/context_limits.py",
+          "file_sha256": "ee7393c5d3fd1fa8e29ded91317c33ab00050c5921094db5b2eb97d0b250e9d0",
+          "fingerprint": "0cc5c4edb3f27588ca6a09440a924a88cb9ac654a300c8603887d18587930867"
+        },
+        "T5": {
+          "file": "src/vortex/manager.py",
+          "file_sha256": "7d1244ade32e662160aac6657e8f6f9e3726967598193a7e65c69024edab8261",
+          "fingerprint": "3533050f92740eefeed632056fd51d89fbeac0566d58063af9f738727982248c"
+        },
+        "T6": {
+          "file": "src/vortex/app.py",
+          "file_sha256": "acec896a153cfa2e1a31cd86a3b847243ff857115438716cfd0b7fb36cb47e0d",
+          "fingerprint": "f03dbc59941eeff7519dbda8f9bbe9176d9eeaef07b7900bb038c20e09bfe732"
+        },
+        "T7": {
+          "file": "src/vortex/ui.py",
+          "file_sha256": "f01bf5a317cc865c91ebf3ccac381cf027aaf574f1599b3c20813129e32b67f5",
+          "fingerprint": "5e09837777dbce773b8e24b9a29ac06b72d682ff7851e84e675b064e920d22c0"
+        }
+      }
+    },
+    "67": {
+      "tasks": {
+        "T1": {
+          "file": "src/vortex/context_estimate.py",
+          "file_sha256": "ab66bc6b6e27d6c5ae94219de0c370dca689b1b129ba6a1f22d47466b81eaa2e",
+          "fingerprint": "06d47ee66e60e53c120b8145b3859f4356ab034aa7a8f0148bd232b71f168cd9"
+        },
+        "T2": {
+          "file": "src/vortex/ui.py",
+          "file_sha256": "a501c4691f108ec7ec62d363efad5c4b415c99160e151b41ba195527f654d480",
+          "fingerprint": "ce90409fd271a782ecf22db752ac8bb92a4f3027634dd6d53011a59195f327e5"
+        }
+      }
     }
   }
 }

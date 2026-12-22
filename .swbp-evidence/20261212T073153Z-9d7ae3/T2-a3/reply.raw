@@ -1,0 +1,5 @@
+<<<<<<< SEARCH
+from .model_identity import describe_model
+=======
+from .model_identity import ModelIdentityError, describe_model
+>>>>>>> REPLACE

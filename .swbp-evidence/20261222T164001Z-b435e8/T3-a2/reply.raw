@@ -1,0 +1,14 @@
+<<<<<<< SEARCH
+    if model_dir is not None:
+        alias = entry.upstream_alias or entry.public_id
+        paths_to_try.append(str(Path(model_dir) / alias))
+
+    for path in paths_to_try:
+=======
+    if model_dir is not None:
+        paths_to_try.append(model_dir)
+        alias = entry.upstream_alias or entry.public_id
+        paths_to_try.append(str(Path(model_dir) / alias))
+
+    for path in paths_to_try:
+>>>>>>> REPLACE

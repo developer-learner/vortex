@@ -1,0 +1,437 @@
+
+### existing (src/vortex/gguf_context.py)
+```
+"""Read the context length from a GGUF model file's header."""
+
+from __future__ import annotations
+
+import logging
+import struct
+from typing import BinaryIO
+
+logger = logging.getLogger(__name__)
+
+_MAGIC: bytes = b"GGUF"
+_MAX_READ_BYTES: int = 1_000_000
+
+_FIXED_SIZES: dict[int, int] = {
+    0: 1,   # uint8
+    1: 1,   # int8
+    2: 2,   # uint16
+    3: 2,   # int16
+    4: 4,   # uint32
+    5: 4,   # int32
+    6: 4,   # float32
+    7: 1,   # bool
+    10: 8,  # uint64
+    11: 8,  # int64
+    12: 8,  # float64
+}
+
+_CONTEXT_LENGTH_TYPES: frozenset[int] = frozenset({4, 5, 10, 11})
+
+
+def _read_exact(fh: BinaryIO, n: int) -> bytes:
+    """Read exactly *n* bytes from *fh*; raise ``ValueError`` on bad size or EOF."""
+    if n > _MAX_READ_BYTES:
+        raise ValueError(f"requested read of {n} bytes exceeds limit")
+    data: bytes = fh.read(n)
+    if len(data) != n:
+        raise ValueError("unexpected end of file")
+    return data
+
+
+def _skip_value(fh: BinaryIO, type_num: int, file_size: int) -> None:
+    """Advance past one value of *type_num*, raising on invalid types or OOB."""
+    if type_num == 8:
+        raw_len: bytes = _read_exact(fh, 8)
+        text_len: int = struct.unpack("<Q", raw_len)[0]
+        new_pos: int = fh.tell() + text_len
+        if new_pos > file_size:
+            raise ValueError("text value extends past end of file")
+        fh.seek(new_pos)
+    elif type_num == 9:
+        elem_raw: bytes = _read_exact(fh, 4)
+        elem_type: int = struct.unpack("<I", elem_raw)[0]
+        count_raw: bytes = _read_exact(fh, 8)
+        count: int = struct.unpack("<Q", count_raw)[0]
+        if elem_type == 8:
+            for _ in range(count):
+                _skip_value(fh, 8, file_size)
+        elif elem_type in _FIXED_SIZES:
+            total_bytes: int = _FIXED_SIZES[elem_type] * count
+            new_pos: int = fh.tell() + total_bytes
+            if new_pos > file_size:
+                raise ValueError("array extends past end of file")
+            fh.seek(new_pos)
+        else:
+            raise ValueError(f"unsupported array element type {elem_type}")
+    elif type_num in _FIXED_SIZES:
+        skip_bytes: int = _FIXED_SIZES[type_num]
+        new_pos: int = fh.tell() + skip_bytes
+        if new_pos > file_size:
+            raise ValueError("fixed-size value extends past end of file")
+        fh.seek(new_pos)
+    else:
+        raise ValueError(f"unknown GGUF value type {type_num}")
+
+
+def gguf_context_length(path: str) -> int | None:
+    """Return the context length from the GGUF header at *path*, or ``None``."""
+    try:
+        with open(path, "rb") as fh:
+            magic: bytes = _read_exact(fh, 4)
+            if magic != _MAGIC:
+                return None
+
+            fh.seek(0, 2)
+            file_size: int = fh.tell()
+            fh.seek(4)
+
+            version_raw: bytes = _read_exact(fh, 4)
+            struct.unpack("<I", version_raw)
+
+            tensor_count_raw: bytes = _read_exact(fh, 8)
+            struct.unpack("<Q", tensor_count_raw)
+
+            pair_count_raw: bytes = _read_exact(fh, 8)
+            pair_count: int = struct.unpack("<Q", pair_count_raw)[0]
+
+            for _ in range(pair_count):
+                key_len_raw: bytes = _read_exact(fh, 8)
+                key_len: int = struct.unpack("<Q", key_len_raw)[0]
+                key_bytes: bytes = _read_exact(fh, key_len)
+                key: str = key_bytes.decode("utf-8")
+
+                type_raw: bytes = _read_exact(fh, 4)
+                type_num: int = struct.unpack("<I", type_raw)[0]
+
+                is_target: bool = (
+                    key.endswith(".context_length")
+                    and key.count(".") == 1
+                )
+
+                if is_target and type_num in _CONTEXT_LENGTH_TYPES:
+                    val_raw: bytes = _read_exact(fh, 4)
+                    value: int = struct.unpack("<I", val_raw)[0]
+                    if value > 0:
+                        return value
+                    _skip_value(fh, type_num, file_size)
+                else:
+                    _skip_value(fh, type_num, file_size)
+
+            return None
+    except (OSError, ValueError, struct.error) as exc:
+        logger.info("failed to read GGUF context length from %s: %s", path, exc)
+        return None
+```
+
+### interface (src/vortex/context_probe.py) — the whole file; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+"""Probe upstream servers for the context window they report."""
+
+from __future__ import annotations
+
+import logging
+
+import httpx
+
+from .catalog import CatalogEntry
+
+logger = logging.getLogger(__name__)
+
+_TIMEOUT_SECONDS: float = 2.0
+
+_SERVER_PAGES: dict[str, tuple[str, tuple[str, ...]]] = {
+    "llama.cpp": ("/props", ("default_generation_settings", "n_ctx")),
+    "mlx-dspark": ("/health", ("context_window",)),
+}
+
+
+def clean_limit(value: object) -> int | None:
+    """Return *value* when it is a usable context-limit integer, else ``None``."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int) and 1 <= value <= 100_000_000:
+        return value
+    return None
+
+
+def _fetch_json(url: str) -> object | None:
+    """GET *url* and return the parsed JSON body, or ``None`` on any failure."""
+    try:
+        response = httpx.get(url, timeout=_TIMEOUT_SECONDS)
+    except (httpx.HTTPError, ValueError) as exc:
+        logger.info("request to %s failed: %s", url, exc)
+        return None
+
+    if response.status_code != 200:
+        logger.info(
+            "unexpected status %d from %s", response.status_code, url
+        )
+        return None
+
+    try:
+        result: object = response.json()
+    except ValueError as exc:
+        logger.info("invalid JSON from %s: %s", url, exc)
+        return None
+
+    return result
+
+
+def _value_at_key_path(data: object, key_path: tuple[str, ...]) -> object:
+    """Walk *key_path* through nested dicts and return the final value or ``None``."""
+    current: object = data
+    for key in key_path:
+        if not isinstance(current, dict):
+            return None
+        current = current.get(key)
+    return current
+
+
+def _limit_at_key_path(data: object, key_path: tuple[str, ...]) -> int | None:
+    """Walk *key_path* through nested dicts and return the first accepted limit."""
+    return clean_limit(_value_at_key_path(data, key_path))
+
+
+def reported_limit(entry: CatalogEntry) -> int | None:
+    """Return the context limit the entry's own server reports, or ``None``.
+
+    Never raises.
+    """
+    root: str = entry.chat_endpoint
+    root = root.removesuffix("/v1/chat/completions")
+
+    alias: str = entry.upstream_alias or entry.public_id
+
+    # --- Step 1: GET <root>/v1/models ----------------------------------------
+    models_url: str = f"{root}/v1/models"
+    data = _fetch_json(models_url)
+
+    if isinstance(data, dict):
+        model_list_obj: object = data.get("data")
+        if isinstance(model_list_obj, list):
+            for item_obj in model_list_obj:
+                if not isinstance(item_obj, dict):
+                    continue
+                id_obj: object = item_obj.get("id")
+                if id_obj != alias:
+                    continue
+
+                result = _limit_at_key_path(item_obj, ("meta", "n_ctx"))
+                if result is not None:
+                    return result
+
+                result = _limit_at_key_path(item_obj, ("max_model_len",))
+                if result is not None:
+                    return result
+
+                result = _limit_at_key_path(item_obj, ("context_length",))
+                if result is not None:
+                    return result
+
+                break  # matching row found but yielded nothing useful
+        else:
+            logger.info(
+                "'data' field missing or not a list in %s", models_url
+            )
+    else:
+        logger.info("'data' response from %s is not a JSON object", models_url)
+
+    # --- Step 2: engine-specific server-wide page ----------------------------
+    page_entry = _SERVER_PAGES.get(entry.engine)
+    if page_entry is None:
+        return None
+
+    page_path, key_path = page_entry
+    page_url: str = f"{root}{page_path}"
+    page_data = _fetch_json(page_url)
+
+    if page_data is not None:
+        result = _limit_at_key_path(page_data, key_path)
+        if result is not None:
+            return result
+    else:
+        logger.info(
+            "server page response from %s is not usable", page_url
+        )
+
+    return None
+```
+Create `src/vortex/gguf_context.py` with one public function
+`gguf_context_length(path: str) -> int | None`: the model's context length
+from the file's header, or None. Standard library only. It never raises.
+
+Imports, in this order, one blank line between groups:
+- `from __future__ import annotations`
+- `import logging`, `import struct`, `from typing import BinaryIO`
+
+The header, all little-endian: 4 bytes b"GGUF"; uint32 version; uint64 tensor
+count; uint64 pair count; then that many key/value pairs. A pair is a text
+key, a uint32 type number, and the value. A text is a uint64 byte length
+followed by UTF-8 bytes. Value types and byte sizes: 0 uint8 1, 1 int8 1,
+2 uint16 2, 3 int16 2, 4 uint32 4, 5 int32 4, 6 float32 4, 7 bool 1, 8 text,
+9 array, 10 uint64 8, 11 int64 8, 12 float64 8. An array is a uint32 element
+type, a uint64 element count, then the elements.
+
+Walk the pairs in order. The wanted key ends with ".context_length" and
+contains exactly one "."; its value has type 4, 5, 10 or 11. Return that value
+when it is above 0. Skip every other value by moving forward in the file:
+fixed-size values and arrays of them in one `seek`, texts by their length,
+arrays of texts one element at a time.
+
+Read through one helper that reads exactly n bytes and raises `ValueError`
+when n is above 1_000_000 or the file ends early. When skipping, raise
+`ValueError` when the new position would pass the end of the file. A type
+number not in the list, and an array inside an array, also raise `ValueError`.
+In `gguf_context_length`, catch `OSError`, `ValueError` and `struct.error`,
+log with `logger.info`, and return None. A wrong magic gives None.
+
+Self-verify: a header whose only pair is "llama.context_length", uint32, 8192
+gives 8192; an empty file, a missing file and a text length of 2**63 each give
+None; ruff and mypy are clean.
+
+Write EXACTLY one file: src/vortex/gguf_context.py — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+The previous attempt failed with: mapped tests failing: mypy:src/vortex/gguf_context.py — src/vortex/gguf_context.py:60: error: Name "new_pos" already defined on line 46  [no-redef] src/vortex/gguf_context.py:68: error: Name "new_pos" already defined on line 46  [no-redef] .
+
+That attempt changed the file like this (unified diff) — do not repeat a change that did not fix the failure:
+diff --git a/src/vortex/gguf_context.py b/src/vortex/gguf_context.py
+new file mode 100644
+index 0000000..ce3bdeb
+--- /dev/null
++++ b/src/vortex/gguf_context.py
+@@ -0,0 +1,123 @@
++"""Read the context length from a GGUF model file's header."""
++
++from __future__ import annotations
++
++import logging
++import struct
++from typing import BinaryIO
++
++logger = logging.getLogger(__name__)
++
++_MAGIC: bytes = b"GGUF"
++_MAX_READ_BYTES: int = 1_000_000
++
++_FIXED_SIZES: dict[int, int] = {
++    0: 1,   # uint8
++    1: 1,   # int8
++    2: 2,   # uint16
++    3: 2,   # int16
++    4: 4,   # uint32
++    5: 4,   # int32
++    6: 4,   # float32
++    7: 1,   # bool
++    10: 8,  # uint64
++    11: 8,  # int64
++    12: 8,  # float64
++}
++
++_CONTEXT_LENGTH_TYPES: frozenset[int] = frozenset({4, 5, 10, 11})
++
++
++def _read_exact(fh: BinaryIO, n: int) -> bytes:
++    """Read exactly *n* bytes from *fh*; raise ``ValueError`` on bad size or EOF."""
++    if n > _MAX_READ_BYTES:
++        raise ValueError(f"requested read of {n} bytes exceeds limit")
++    data: bytes = fh.read(n)
++    if len(data) != n:
++        raise ValueError("unexpected end of file")
++    return data
++
++
++def _skip_value(fh: BinaryIO, type_num: int, file_size: int) -> None:
++    """Advance past one value of *type_num*, raising on invalid types or OOB."""
++    if type_num == 8:
++        raw_len: bytes = _read_exact(fh, 8)
++        text_len: int = struct.unpack("<Q", raw_len)[0]
++        new_pos: int = fh.tell() + text_len
++        if new_pos > file_size:
++            raise ValueError("text value extends past end of file")
++        fh.seek(new_pos)
++    elif type_num == 9:
++        elem_raw: bytes = _read_exact(fh, 4)
++        elem_type: int = struct.unpack("<I", elem_raw)[0]
++        count_raw: bytes = _read_exact(fh, 8)
++        count: int = struct.unpack("<Q", count_raw)[0]
++        if elem_type == 8:
++            for _ in range(count):
++                _skip_value(fh, 8, file_size)
++        elif elem_type in _FIXED_SIZES:
++            total_bytes: int = _FIXED_SIZES[elem_type] * count
++            new_pos: int = fh.tell() + total_bytes
++            if new_pos > file_size:
++                raise ValueError("array extends past end of file")
++            fh.seek(new_pos)
++        else:
++            raise ValueError(f"unsupported array element type {elem_type}")
++    elif type_num in _FIXED_SIZES:
++        skip_bytes: int = _FIXED_SIZES[type_num]
++        new_pos: int = fh.tell() + skip_bytes
++        if new_pos > file_size:
++            raise ValueError("fixed-size value extends past end of file")
++        fh.seek(new_pos)
++    else:
++        raise ValueError(f"unknown GGUF value type {type_num}")
++
++
++def gguf_context_length(path: str) -> int | None:
++    """Return the context length from the GGUF header at *path*, or ``None``."""
++    try:
++        with open(path, "rb") as fh:
++            magic: bytes = _read_exact(fh, 4)
++            if magic != _MAGIC:
++                return None
++
++            fh.seek(0, 2)
++            file_size: int = fh.tell()
++            fh.seek(4)
++
++            version_raw: bytes = _read_exact(fh, 4)
++            struct.unpack("<I", version_raw)
++
++            tensor_count_raw: bytes = _read_exact(fh, 8)
++            struct.unpack("<Q", tensor_count_raw)
++
++            pair_count_raw: bytes = _read_exact(fh, 8)
++            pair_count: int = struct.unpack("<Q", pair_count_raw)[0]
++
++            for _ in range(pair_count):
++                key_len_raw: bytes = _read_exact(fh, 8)
++                key_len: int = struct.unpack("<Q", key_len_raw)[0]
++                key_bytes: bytes = _read_exact(fh, key_len)
++                key: str = key_bytes.decode("utf-8")
++
++                type_raw: bytes = _read_exact(fh, 4)
++                type_num: int = struct.unpack("<I", type_raw)[0]
++
++                is_target: bool = (
++                    key.endswith(".context_length")
++                    and key.count(".") == 1
++                )
++
++                if is_target and  Fix the cause, do not just retry the same content. NOTE: the file may already contain a previous attempt's partial work — its CURRENT content is the file block already in this message (you have no tools; do not try to read or open anything), so find the SMALLEST remaining delta that satisfies the brief, and emit only that; if the file already satisfies the brief, reply === NO CHANGES ===. Do not re-describe or re-apply work that is already present.
+
+Conventions for this Python file: type hints on every signature, never Any; stdlib logging for diagnostics (never print() as application logging; deliberate stdout/stderr at a CLI boundary is fine); pydantic for data shapes; domain errors get their own exception types, mapped to a transport error (e.g. HTTPException) only at the boundary; never a bare except; configuration from the environment, never a hardcoded secret.
+
+This file already defines and wires: function _read_exact; function _skip_value; function gguf_context_length. Keep every one of them working unless the brief says to remove or change it.
+
+Reply with ONLY edit blocks in this exact format, nothing else:
+<<<<<<< SEARCH
+(an EXACT, character-for-character copy of a short existing section — 3 to 10 lines)
+=======
+(that same section with the change applied)
+>>>>>>> REPLACE
+Rules:
+- Each SEARCH must appear EXACTLY ONCE in the file. Copy it verbatim — same spaces, same quotes.
+- Several small blocks, not one big one. Do not touch code outside your blocks. Do not reformat or reorder anything.
+- Never include any line containing a think tag in a SEARCH section — anchor on nearby tag-free lines instead.
+- In new code, never write the think tag as one literal string — construct it by concatenation, e.g. '<' + 'think>'.
+- If the file already satisfies the brief, reply with exactly this line and nothing else: === NO CHANGES ===
+- If the brief cannot be done as written (it contradicts the file or itself, names something that does not exist, or could only pass by faking a result), reply with exactly one line and nothing else: === SPEC PROBLEM: <one sentence naming the problem> === — reporting is always better than working around the brief, and is never counted against you.
+- Verify each SEARCH against the file one more time before answering.
+- Your reply's VERY FIRST line must be '<<<<<<< SEARCH' (or the NO CHANGES or SPEC PROBLEM line). Do not analyze, plan, or explain anything — every design decision is already made in the brief. Prose before the blocks burns your output budget and truncates the edit mid-block.
+- Every block must be COMPLETE working code — never a stub, placeholder, or '...' body. If the brief needs a new function, write its full body in the block.

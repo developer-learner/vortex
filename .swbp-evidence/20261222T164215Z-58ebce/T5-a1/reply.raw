@@ -1,0 +1,70 @@
+<<<<<<< SEARCH
+import threading
+
+from .catalog import Catalog, CatalogEntry
+=======
+import logging
+import threading
+from collections.abc import Callable
+
+from .catalog import Catalog, CatalogEntry
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+ADMISSION_BUDGET_GIB = 107.0
+
+
+class MemoryConflict(Exception):
+=======
+ADMISSION_BUDGET_GIB = 107.0
+
+logger = logging.getLogger(__name__)
+
+
+class MemoryConflict(Exception):
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    def __init__(self, catalog: Catalog, lifecycle: Lifecycle, ops: OperationStore) -> None:
+        self.catalog = catalog
+        self.lifecycle = lifecycle
+        self.ops = ops
+        self._slot_lock = threading.Lock()
+=======
+    def __init__(
+        self,
+        catalog: Catalog,
+        lifecycle: Lifecycle,
+        ops: OperationStore,
+        on_ready: Callable[[CatalogEntry], None] | None = None,
+    ) -> None:
+        self.catalog = catalog
+        self.lifecycle = lifecycle
+        self.ops = ops
+        self._slot_lock = threading.Lock()
+        self._on_ready = on_ready
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    def _preflight_load(self, entry: CatalogEntry) -> None:
+=======
+    def _announce_ready(self, entry: CatalogEntry) -> None:
+        if self._on_ready is not None:
+            try:
+                self._on_ready(entry)
+            except Exception:
+                logger.exception("on_ready callback failed")
+
+    def _preflight_load(self, entry: CatalogEntry) -> None:
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+                if not ready:
+                    raise SpawnError(f"{public_id} did not become ready", rc=None)
+                self.ops.update(op_id, state="ready", phase="done", message="serving")
+=======
+                if not ready:
+                    raise SpawnError(f"{public_id} did not become ready", rc=None)
+                self._announce_ready(entry)
+                self.ops.update(op_id, state="ready", phase="done", message="serving")
+>>>>>>> REPLACE

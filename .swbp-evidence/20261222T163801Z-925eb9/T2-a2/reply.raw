@@ -1,0 +1,39 @@
+<<<<<<< SEARCH
+        new_pos: int = fh.tell() + text_len
+        if new_pos > file_size:
+            raise ValueError("text value extends past end of file")
+        fh.seek(new_pos)
+=======
+        pos: int = fh.tell() + text_len
+        if pos > file_size:
+            raise ValueError("text value extends past end of file")
+        fh.seek(pos)
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+            total_bytes: int = _FIXED_SIZES[elem_type] * count
+            new_pos: int = fh.tell() + total_bytes
+            if new_pos > file_size:
+                raise ValueError("array extends past end of file")
+            fh.seek(new_pos)
+=======
+            total_bytes: int = _FIXED_SIZES[elem_type] * count
+            pos: int = fh.tell() + total_bytes
+            if pos > file_size:
+                raise ValueError("array extends past end of file")
+            fh.seek(pos)
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        skip_bytes: int = _FIXED_SIZES[type_num]
+        new_pos: int = fh.tell() + skip_bytes
+        if new_pos > file_size:
+            raise ValueError("fixed-size value extends past end of file")
+        fh.seek(new_pos)
+=======
+        skip_bytes: int = _FIXED_SIZES[type_num]
+        pos: int = fh.tell() + skip_bytes
+        if pos > file_size:
+            raise ValueError("fixed-size value extends past end of file")
+        fh.seek(pos)
+>>>>>>> REPLACE

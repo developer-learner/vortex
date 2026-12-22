@@ -1,0 +1,69 @@
+<<<<<<< SEARCH
+        <th class="sortable" data-col="size">Size</th>
+        <th class="sortable" data-col="endpoint">Endpoint</th>
+=======
+        <th class="sortable" data-col="size">Size</th>
+        <th class="sortable" data-col="context">Context</th>
+        <th class="sortable" data-col="endpoint">Endpoint</th>
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+      <tr class="empty"><td colspan="9">loading…</td></tr>
+    </tbody>
+  </table>
+  <section id="enginewrappers">
+=======
+      <tr class="empty"><td colspan="10">loading…</td></tr>
+    </tbody>
+  </table>
+  <section id="enginewrappers">
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    if (col === "size") return m.ram_estimate_gb != null ? Number(m.ram_estimate_gb) : null;
+    if (col === "endpoint") return (m.state === "ready" && m.port) ? Number(m.port) : null;
+=======
+    if (col === "size") return m.ram_estimate_gb != null ? Number(m.ram_estimate_gb) : null;
+    if (col === "context") return m.ctx_size != null ? Number(m.ctx_size) : null;
+    if (col === "endpoint") return (m.state === "ready" && m.port) ? Number(m.port) : null;
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+  function renderRows(models) {
+=======
+  function contextLabel(n) {
+    if (n < 1000) return String(n);
+    if (n < 999500) return Math.round(n / 1000) + "K";
+    return (n / 1e6).toFixed(1) + "M";
+  }
+
+  function contextCell(m) {
+    if (m.ctx_size == null) return '<span class="dim">unknown</span>';
+    var label = contextLabel(m.ctx_size);
+    if (m.ctx_source === "estimated") {
+      return '<span title="Estimated, not confirmed by a running server">'
+        + label + ' <span class="dim">est.</span></span>';
+    }
+    var title = m.ctx_source === "reported"
+      ? "Reported by the running server"
+      : "From the catalog";
+    return '<span title="' + esc(title) + '">' + label + "</span>";
+  }
+
+  function renderRows(models) {
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+      rows.innerHTML = '<tr class="empty"><td colspan="9">no models in catalog</td></tr>';
+=======
+      rows.innerHTML = '<tr class="empty"><td colspan="10">no models in catalog</td></tr>';
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+      html += "<td>" + (m.ram_estimate_gb != null ? esc(m.ram_estimate_gb) + " GiB" : '<span class="dim">—</span>') + "</td>";
+      var endpoint = m.chat_endpoint || ("http://localhost:" + m.port + "/v1/chat/completions");
+=======
+      html += "<td>" + (m.ram_estimate_gb != null ? esc(m.ram_estimate_gb) + " GiB" : '<span class="dim">—</span>') + "</td>";
+      html += "<td>" + contextCell(m) + "</td>";
+      var endpoint = m.chat_endpoint || ("http://localhost:" + m.port + "/v1/chat/completions");
+>>>>>>> REPLACE
