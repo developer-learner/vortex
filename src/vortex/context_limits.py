@@ -70,7 +70,7 @@ class ContextLimits:
             stored = self._stored.get(entry.public_id)
         if stored is not None:
             stored_pid, limit = stored
-            if pid == stored_pid or pid is SCAN_UNKNOWN:
+            if isinstance(pid, int) and pid == stored_pid:
                 return (limit, "reported")
         if entry.ctx_size is not None:
             return (entry.ctx_size, "catalog")
@@ -87,7 +87,10 @@ class ContextLimits:
                     logger.exception("Failed to estimate context limit")
                     result = None
                 self._estimates[key] = result
-            return (self._estimates[key], "estimated")
+            estimated = self._estimates[key]
+            if estimated is not None:
+                return (estimated, "estimated")
+            return (None, "unknown")
 
 
 def cover_running(

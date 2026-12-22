@@ -1,0 +1,22 @@
+<<<<<<< SEARCH
+        if stored is not None:
+            stored_pid, limit = stored
+            if pid == stored_pid or pid is SCAN_UNKNOWN:
+                return (limit, "reported")
+=======
+        if stored is not None:
+            stored_pid, limit = stored
+            if isinstance(pid, int) and pid == stored_pid:
+                return (limit, "reported")
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+                self._estimates[key] = result
+            return (self._estimates[key], "estimated")
+=======
+                self._estimates[key] = result
+            estimated = self._estimates[key]
+            if estimated is not None:
+                return (estimated, "estimated")
+            return (None, "unknown")
+>>>>>>> REPLACE
