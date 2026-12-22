@@ -43,7 +43,7 @@ header .sub { color: var(--dim); font-size: 12px; }
 header a { color: var(--dim); text-decoration: none; font-size: 13px; padding: 3px 10px;
   border: 1px solid var(--line); border-radius: 4px; }
 header a:hover { color: var(--accent); border-color: var(--accent); }
-main { padding: 16px 20px 40px; max-width: 1200px; margin: 0 auto; }
+main { padding: 16px 20px 40px; max-width: 1400px; margin: 0 auto; }
 #down {
   display: none;
   margin-bottom: 14px;
