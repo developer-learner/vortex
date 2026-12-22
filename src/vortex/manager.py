@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import logging
 import threading
+from collections.abc import Callable
 
 from .catalog import Catalog, CatalogEntry
 from .lifecycle import SCAN_UNKNOWN, Lifecycle, PortConflictError, SpawnError
@@ -10,6 +12,8 @@ from .operations import OperationStore
 
 # Admission budget in GiB — see Manager.admits (CEO ruling 2026-10-11).
 ADMISSION_BUDGET_GIB = 107.0
+
+logger = logging.getLogger(__name__)
 
 
 class MemoryConflict(Exception):
@@ -56,11 +60,18 @@ class BusyError(Exception):
 class Manager:
     """Owns admission, one async mutation slot, and eviction decisions."""
 
-    def __init__(self, catalog: Catalog, lifecycle: Lifecycle, ops: OperationStore) -> None:
+    def __init__(
+        self,
+        catalog: Catalog,
+        lifecycle: Lifecycle,
+        ops: OperationStore,
+        on_ready: Callable[[CatalogEntry], None] | None = None,
+    ) -> None:
         self.catalog = catalog
         self.lifecycle = lifecycle
         self.ops = ops
         self._slot_lock = threading.Lock()
+        self._on_ready = on_ready
 
     def occupied_entries(self) -> list[CatalogEntry]:
         return [e for e in self.catalog.entries if self.lifecycle.occupying_pid(e) is not None]
@@ -154,6 +165,7 @@ class Manager:
                 _process, ready = self.lifecycle.spawn(entry)
                 if not ready:
                     raise SpawnError(f"{public_id} did not become ready", rc=None)
+                self._announce_ready(entry)
                 self.ops.update(op_id, state="ready", phase="done", message="serving")
             except PortConflictError as exc:
                 self.ops.update(op_id, state="error", phase="refused", message=str(exc))
@@ -202,6 +214,13 @@ class Manager:
         if active.kind == kind and active.public_id == public_id:
             return {"operation": active.id, "model": public_id}
         raise BusyError(active.id, active.kind, active.public_id)
+
+    def _announce_ready(self, entry: CatalogEntry) -> None:
+        if self._on_ready is not None:
+            try:
+                self._on_ready(entry)
+            except Exception:
+                logger.exception("on_ready callback failed")
 
     def _preflight_load(self, entry: CatalogEntry) -> None:
         """Reject unsafe port ownership before accepting an async operation."""
