@@ -160,6 +160,7 @@ def estimated_limit(entry: CatalogEntry) -> int | None:
             break
 
     if model_dir is not None:
+        paths_to_try.append(model_dir)
         alias = entry.upstream_alias or entry.public_id
         paths_to_try.append(str(Path(model_dir) / alias))
 
