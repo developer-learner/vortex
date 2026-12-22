@@ -158,6 +158,7 @@ tbody tr.empty td {
 }
 .status-dot.loaded { background: var(--ok); }
 .status-dot.loading { background: var(--warn); }
+.status-dot.dropped { background: var(--warn); }
 .badge {
   display: inline-block;
   margin-left: 8px;
@@ -476,7 +477,8 @@ footer {
       var m = models[i];
       var loaded = m.state === "ready";
       var loading = m.state === "loading";
-      var dotCls = loaded ? "loaded" : loading ? "loading" : "";
+      var dropped = loaded && m.in_memory === false;
+      var dotCls = dropped ? "dropped" : loaded ? "loaded" : loading ? "loading" : "";
       var dot = '<span class="status-dot ' + dotCls + '"></span>';
       var actBtn = "";
       if (loaded) {
@@ -485,7 +487,7 @@ footer {
         actBtn = '<button data-act="load" data-id="' + esc(m.public_id) + '">load</button>';
       }
       html += "<tr>";
-      html += "<td>" + dot + (loading ? "loading…" : loaded ? "loaded" : "idle") + "</td>";
+      html += "<td>" + dot + (dropped ? '<span title="Its server freed this model\'s memory. It reloads on the next message if there is room;">' + "dropped" + "</span>" : loading ? "loading\u2026" : loaded ? "loaded" : "idle") + "</td>";
       // The id line is what clients send as "model"; the name above it is display-only.
       html += '<td class="model">' + esc(m.display_name || m.public_id)
         + '<span class="model-id">' + esc(m.public_id) + "</span></td>";
