@@ -24,7 +24,7 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.background import BackgroundTask
 
-from .catalog import Catalog, load_catalog, save_local_entries
+from .catalog import Catalog, CatalogEntry, load_catalog, save_local_entries
 from .catalog_routes import register_catalog_routes
 from .context_limits import ContextLimits, cover_running
 from .discovery import DiscoveredModel, Wrapper, discover_wrappers
@@ -45,6 +45,7 @@ from .memory import (
     model_rss_gb,
     ram_used_source,
 )
+from .model_history import ModelHistory
 from .model_identity import describe_model
 from .mtplx_packs import discover_all_models
 from .operations import OperationStore
@@ -67,12 +68,17 @@ def build_app(
     on_restart: Callable[[], None] | None = None,
     local_catalog_path: Path | None = None,
     speed_results_path: Path | None = None,
+    history_path: Path | None = None,
 ) -> FastAPI:
     if catalog is None:
         local_catalog_path = local_catalog_path or _REPO_ROOT / "config/catalog.local.json"
         catalog = load_catalog(_REPO_ROOT / "config/catalog.json", local_path=local_catalog_path)
+        history_path = history_path or _REPO_ROOT / "data/model-history.json"
+
+    history = ModelHistory(history_path)
 
     def _persist() -> None:
+        history.note(e.public_id for e in catalog.entries)
         if local_catalog_path is not None:
             save_local_entries(catalog, local_catalog_path)
         model_cache.clear()
@@ -81,9 +87,13 @@ def build_app(
     ops = OperationStore()
     lifecycle = Lifecycle(catalog, sidecars)
     limits = ContextLimits()
+    def _ready(entry: CatalogEntry) -> None:
+        limits.start(entry, lifecycle.occupying_pid)
+        history.used(entry.public_id)
+
     manager = Manager(
         catalog, lifecycle, ops,
-        on_ready=lambda entry: limits.start(entry, lifecycle.occupying_pid),
+        on_ready=_ready,
         scan_all=lifecycle.occupying_pids,
     )
 
@@ -106,6 +116,7 @@ def build_app(
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        history.note(e.public_id for e in catalog.entries)
         residency.start(
             lambda: [e for e in catalog.entries if lifecycle.is_verified(e)],
             lifecycle.occupying_pid,
@@ -187,6 +198,8 @@ def build_app(
                 await client.aclose()
                 return Response(content=content, status_code=status, media_type=media)
 
+            history.used(entry.public_id)
+
             async def passthrough():
                 try:
                     async for chunk in upstream.aiter_bytes():
@@ -206,6 +219,8 @@ def build_app(
                 upstream = await client.post(entry.chat_endpoint, json=forwarded, headers={"Content-Type": "application/json"})
         except httpx.RequestError as exc:
             raise HTTPException(status_code=502, detail=f"upstream connection failed: {exc}") from exc
+        if upstream.status_code == 200:
+            history.used(entry.public_id)
         return Response(
             content=upstream.content,
             status_code=upstream.status_code,
@@ -226,6 +241,7 @@ def build_app(
                 "ctx_size": ctx_size,
                 "ctx_source": ctx_source,
                 "in_memory": residency.view(e, occupant),
+                **history.view(e.public_id),
                 "state": manager.entry_state(e, active_by_id.get(e.public_id), occupants),
                 "publisher": e.publisher or publisher_for(
                     [p for p in (e.source_path, *e.launch_command) if p], e.upstream_alias

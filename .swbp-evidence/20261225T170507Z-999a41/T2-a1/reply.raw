@@ -1,0 +1,102 @@
+<<<<<<< SEARCH
+from .catalog import Catalog, load_catalog, save_local_entries
+=======
+from .catalog import Catalog, CatalogEntry, load_catalog, save_local_entries
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+from .model_identity import describe_model
+=======
+from .model_history import ModelHistory
+from .model_identity import describe_model
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+    local_catalog_path: Path | None = None,
+    speed_results_path: Path | None = None,
+) -> FastAPI:
+=======
+    local_catalog_path: Path | None = None,
+    speed_results_path: Path | None = None,
+    history_path: Path | None = None,
+) -> FastAPI:
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+        catalog = load_catalog(_REPO_ROOT / "config/catalog.json", local_path=local_catalog_path)
+
+    def _persist() -> None:
+=======
+        catalog = load_catalog(_REPO_ROOT / "config/catalog.json", local_path=local_catalog_path)
+        history_path = history_path or _REPO_ROOT / "data/model-history.json"
+
+    history = ModelHistory(history_path)
+
+    def _persist() -> None:
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+    def _persist() -> None:
+        if local_catalog_path is not None:
+=======
+    def _persist() -> None:
+        history.note(e.public_id for e in catalog.entries)
+        if local_catalog_path is not None:
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+    manager = Manager(
+        catalog, lifecycle, ops,
+        on_ready=lambda entry: limits.start(entry, lifecycle.occupying_pid),
+        scan_all=lifecycle.occupying_pids,
+    )
+=======
+    def _ready(entry: CatalogEntry) -> None:
+        limits.start(entry, lifecycle.occupying_pid)
+        history.used(entry.public_id)
+
+    manager = Manager(
+        catalog, lifecycle, ops,
+        on_ready=_ready,
+        scan_all=lifecycle.occupying_pids,
+    )
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        residency.start(
+=======
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        history.note(e.public_id for e in catalog.entries)
+        residency.start(
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+                await upstream.aclose()
+                await client.aclose()
+                return Response(content=content, status_code=status, media_type=media)
+
+            async def passthrough():
+=======
+                await upstream.aclose()
+                await client.aclose()
+                return Response(content=content, status_code=status, media_type=media)
+
+            history.used(entry.public_id)
+
+            async def passthrough():
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+        except httpx.RequestError as exc:
+            raise HTTPException(status_code=502, detail=f"upstream connection failed: {exc}") from exc
+        return Response(
+            content=upstream.content,
+=======
+        except httpx.RequestError as exc:
+            raise HTTPException(status_code=502, detail=f"upstream connection failed: {exc}") from exc
+        if upstream.status_code == 200:
+            history.used(entry.public_id)
+        return Response(
+            content=upstream.content,
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+                "in_memory": residency.view(e, occupant),
+                "state": manager.entry_state(e, active_by_id.get(e.public_id), occupants),
+=======
+                "in_memory": residency.view(e, occupant),
+                **history.view(e.public_id),
+                "state": manager.entry_state(e, active_by_id.get(e.public_id), occupants),
+>>>>>>> REPLACE
