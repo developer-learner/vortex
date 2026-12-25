@@ -159,6 +159,8 @@ tbody tr.empty td {
 .status-dot.loaded { background: var(--ok); }
 .status-dot.loading, .status-dot.unloading { background: var(--warn); }
 .status-dot.dropped { background: var(--warn); }
+/* Room for the longest state, so the model names stay put as it changes. */
+.state { display: inline-block; min-width: calc(10ch + 20px); white-space: nowrap; }
 .blink { animation: blink 1s ease-in-out infinite; }
 @keyframes blink { 50% { opacity: 0.2; } }
 @media (prefers-reduced-motion: reduce) { .blink { animation: none; } }
@@ -193,6 +195,22 @@ button[data-act="load"] { border-color: var(--ok); color: var(--ok); }
 button[data-act="load"]:hover:not(:disabled) { border-color: var(--ok); color: var(--ok); background: rgba(63, 185, 80, 0.1); }
 button[data-act="unload"] { border-color: var(--danger); color: var(--danger); }
 button[data-act="unload"]:hover:not(:disabled) { border-color: var(--danger); color: var(--danger); background: rgba(248, 81, 73, 0.1); }
+/* Progress stands where load/unload was clicked. One width for all three, so
+   the table does not move when they swap. */
+button[data-act="load"], button[data-act="unload"], .progress {
+  box-sizing: border-box;
+  min-width: 96px;
+  text-align: center;
+}
+.progress {
+  display: inline-block;
+  font-size: 12px;
+  padding: 4px 10px;
+  border: 1px solid var(--warn);
+  border-radius: 4px;
+  color: var(--warn);
+  white-space: nowrap;
+}
 button.port {
   font-size: 12px;
   padding: 2px 8px;
@@ -508,12 +526,14 @@ footer {
         stateCell = '<span title="The model server freed this memory. It reloads on the next message if there is room.">'
           + "dropped" + "</span>";
       }
-      var status = dot + stateCell;
+      var phase = "";
+      if (loading) actBtn = '<span class="progress">' + stateCell + "</span>";
       if (unloading) {
         // Rows are redrawn every poll: start at the clock phase so the blink stays even.
-        status = '<span class="blink" style="animation-delay:-' + (Date.now() % 1000) + 'ms">' + status + "</span>";
+        phase = ' style="animation-delay:-' + (Date.now() % 1000) + 'ms"';
+        actBtn = '<span class="progress blink"' + phase + ">" + stateCell + "</span>";
       }
-      html += "<td>" + status + "</td>";
+      html += '<td><span class="state' + (unloading ? " blink" : "") + '"' + phase + ">" + dot + stateCell + "</span></td>";
       // The id line is what clients send as "model"; the name above it is display-only.
       html += '<td class="model">' + esc(m.display_name || m.public_id)
         + '<span class="model-id">' + esc(m.public_id) + "</span></td>";
