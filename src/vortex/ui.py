@@ -157,8 +157,11 @@ tbody tr.empty td {
   background: var(--dim);
 }
 .status-dot.loaded { background: var(--ok); }
-.status-dot.loading { background: var(--warn); }
+.status-dot.loading, .status-dot.unloading { background: var(--warn); }
 .status-dot.dropped { background: var(--warn); }
+.blink { animation: blink 1s ease-in-out infinite; }
+@keyframes blink { 50% { opacity: 0.2; } }
+@media (prefers-reduced-motion: reduce) { .blink { animation: none; } }
 .badge {
   display: inline-block;
   margin-left: 8px;
@@ -389,7 +392,7 @@ footer {
   var lastModels = [];
 
   function sortValue(m, col) {
-    if (col === "status") return m.state === "ready" ? 0 : m.state === "loading" ? 1 : 2;
+    if (col === "status") return m.state === "ready" ? 0 : (m.state === "loading" || m.state === "unloading") ? 1 : 2;
     if (col === "model") return String(m.display_name || m.public_id).toLowerCase();
     if (col === "publisher") return m.publisher ? String(m.publisher).toLowerCase() : null;
     if (col === "quant") return m.quant ? String(m.quant).toLowerCase() : null;
@@ -463,9 +466,21 @@ footer {
     return '<span title="' + esc(title) + '">' + label + "</span>";
   }
 
+  // The load or unload this page started. Its row shows the change at once and
+  // until it ends: a quick unload can finish between two catalog refreshes.
+  var pendingOp = null;
+
+  function markPending(models) {
+    if (!pendingOp) return;
+    for (var i = 0; i < models.length; i++) {
+      if (models[i].public_id === pendingOp.id) models[i].state = pendingOp.state;
+    }
+  }
+
   function renderRows(models) {
     var rows = document.getElementById("rows");
     lastModels = models || [];
+    markPending(lastModels);
     paintSortHeaders();
     if (!models || !models.length) {
       rows.innerHTML = '<tr class="empty"><td colspan="10">no models in catalog</td></tr>';
@@ -477,22 +492,28 @@ footer {
       var m = models[i];
       var loaded = m.state === "ready";
       var loading = m.state === "loading";
+      var unloading = m.state === "unloading";
       var dropped = loaded && m.in_memory === false;
-      var dotCls = dropped ? "dropped" : loaded ? "loaded" : loading ? "loading" : "";
+      var dotCls = dropped ? "dropped" : loaded ? "loaded" : loading ? "loading" : unloading ? "unloading" : "";
       var dot = '<span class="status-dot ' + dotCls + '"></span>';
       var actBtn = "";
       if (loaded) {
         actBtn = '<button data-act="unload" data-id="' + esc(m.public_id) + '">unload</button>';
-      } else if (!loading) {
+      } else if (!loading && !unloading) {
         actBtn = '<button data-act="load" data-id="' + esc(m.public_id) + '">load</button>';
       }
       html += "<tr>";
-      var stateCell = loading ? "loading…" : loaded ? "loaded" : "idle";
+      var stateCell = loading ? "loading…" : unloading ? "unloading…" : loaded ? "loaded" : "idle";
       if (dropped) {
         stateCell = '<span title="The model server freed this memory. It reloads on the next message if there is room.">'
           + "dropped" + "</span>";
       }
-      html += "<td>" + dot + stateCell + "</td>";
+      var status = dot + stateCell;
+      if (unloading) {
+        // Rows are redrawn every poll: start at the clock phase so the blink stays even.
+        status = '<span class="blink" style="animation-delay:-' + (Date.now() % 1000) + 'ms">' + status + "</span>";
+      }
+      html += "<td>" + status + "</td>";
       // The id line is what clients send as "model"; the name above it is display-only.
       html += '<td class="model">' + esc(m.display_name || m.public_id)
         + '<span class="model-id">' + esc(m.public_id) + "</span></td>";
@@ -674,6 +695,7 @@ footer {
               clearInterval(opTimer);
               opTimer = null;
             }
+            pendingOp = null;
             if (op.state === "error") {
               setError(op.message || "operation failed");
             } else {
@@ -688,6 +710,7 @@ footer {
             clearInterval(opTimer);
             opTimer = null;
           }
+          pendingOp = null;
           setError("Lost track of the operation: " + e.message);
         });
     }, OP_POLL_MS);
@@ -766,6 +789,8 @@ footer {
         if (!op) return;
         setConflict(null);
         setError(null);
+        pendingOp = { id: id, state: act === "unload" ? "unloading" : "loading" };
+        renderRows(lastModels);
         pollOperation(op.operation);
       })
       .catch(function (e) {
