@@ -1,0 +1,222 @@
+<<<<<<< SEARCH
+"""Operator dashboard shell (router phase 2). Served at "/" by app.py;
+JS polls /api/* client-side."""
+
+UI_PAGE: str = """<!DOCTYPE html>
+=======
+"""Operator dashboard shell (router phase 2). Served at "/" by app.py;
+JS polls /api/* client-side."""
+
+from .ui_model_cells import MODEL_CELLS_JS
+from .ui_model_style import MODEL_CELLS_CSS
+
+_PAGE: str = """<!DOCTYPE html>
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+.rejected { color: #f0b429; margin: 8px 0; }
+</style>
+</head>
+=======
+.rejected { color: #f0b429; margin: 8px 0; }
+/* model cells */
+</style>
+</head>
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+.status-dot.dropped { background: var(--warn); }
+/* Room for the longest state, so the model names stay put as it changes. */
+.state { display: inline-block; min-width: calc(10ch + 20px); white-space: nowrap; }
+.blink { animation: blink 1s ease-in-out infinite; }
+=======
+.status-dot.dropped { background: var(--warn); }
+.blink { animation: blink 1s ease-in-out infinite; }
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+      <tr>
+        <th class="sortable" data-col="status">Status</th>
+        <th class="sortable" data-col="model">Model</th>
+        <th class="sortable" data-col="publisher">Publisher</th>
+=======
+      <tr>
+        <th class="sortable" data-col="model">Model</th>
+        <th class="sortable" data-col="publisher">Publisher</th>
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+        <th class="sortable" data-col="context">Context</th>
+        <th class="sortable" data-col="endpoint">Endpoint</th>
+        <th>Actions</th>
+      </tr>
+=======
+        <th class="sortable" data-col="context">Context</th>
+        <th class="sortable" data-col="endpoint">Endpoint</th>
+        <th class="sortable" data-col="used">Last used</th>
+        <th class="sortable" data-col="added">Added</th>
+        <th>Actions</th>
+      </tr>
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+    <tbody id="rows">
+      <tr class="empty"><td colspan="10">loading…</td></tr>
+    </tbody>
+=======
+    <tbody id="rows">
+      <tr class="empty"><td colspan="11">loading…</td></tr>
+    </tbody>
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+    }
+  }
+
+  function renderRows(models) {
+=======
+    }
+  }
+
+  // model cells
+  function renderRows(models) {
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+  function sortValue(m, col) {
+    if (col === "status") return m.state === "ready" ? 0 : (m.state === "loading" || m.state === "unloading") ? 1 : 2;
+    if (col === "model") return String(m.display_name || m.public_id).toLowerCase();
+=======
+  function sortValue(m, col) {
+    if (col === "used") return m.last_used;
+    if (col === "added") return m.added_on;
+    if (col === "model") return String(m.display_name || m.public_id).toLowerCase();
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+  function sortModels(models) {
+    var col = modelSort.col, dir = modelSort.dir;
+    var list = models.map(function (m, i) { return { m: m, i: i, v: col ? sortValue(m, col) : null }; });
+    if (col) {
+      list.sort(function (a, b) {
+        if (a.v == null && b.v == null) return a.i - b.i;
+        if (a.v == null) return 1;
+        if (b.v == null) return -1;
+        var c = typeof a.v === "number" && typeof b.v === "number"
+          ? a.v - b.v
+          : String(a.v).localeCompare(String(b.v), undefined, { numeric: true });
+        return c !== 0 ? c * dir : a.i - b.i;
+      });
+    }
+    return list.map(function (x) { return x.m; });
+  }
+=======
+  function sortModels(models) {
+    var col = modelSort.col, dir = modelSort.dir;
+    var list = models.map(function (m, i) { return { m: m, i: i, v: col ? sortValue(m, col) : null, top: m.state === "ready" || m.state === "unloading" }; });
+    list.sort(function (a, b) {
+      if (a.top !== b.top) return a.top ? -1 : 1;
+      if (a.v == null && b.v == null) return a.i - b.i;
+      if (a.v == null) return 1;
+      if (b.v == null) return -1;
+      var c = typeof a.v === "number" && typeof b.v === "number"
+        ? a.v - b.v
+        : String(a.v).localeCompare(String(b.v), undefined, { numeric: true });
+      return c !== 0 ? c * dir : a.i - b.i;
+    });
+    return list.map(function (x) { return x.m; });
+  }
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+    var col = th.getAttribute("data-col");
+    modelSort = modelSort.col === col ? { col: col, dir: -modelSort.dir } : { col: col, dir: 1 };
+    try { localStorage.setItem(SORT_STORE, JSON.stringify(modelSort)); } catch (err) { /* ignore */ }
+=======
+    var col = th.getAttribute("data-col");
+    modelSort = modelSort.col === col ? { col: col, dir: -modelSort.dir } : { col: col, dir: (col === "used" || col === "added") ? -1 : 1 };
+    try { localStorage.setItem(SORT_STORE, JSON.stringify(modelSort)); } catch (err) { /* ignore */ }
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+    if (m.ctx_source === "estimated") {
+      return '<span title="Estimated, not confirmed by a running server">'
+        + label + ' <span class="dim">est.</span></span>';
+    }
+=======
+    if (m.ctx_source === "estimated") {
+      return '<span class="dim">~</span>' + label;
+    }
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+    if (!models || !models.length) {
+      rows.innerHTML = '<tr class="empty"><td colspan="10">no models in catalog</td></tr>';
+      return;
+    }
+=======
+    if (!models || !models.length) {
+      rows.innerHTML = '<tr class="empty"><td colspan="11">no models in catalog</td></tr>';
+      return;
+    }
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+      var loaded = m.state === "ready";
+      var loading = m.state === "loading";
+      var unloading = m.state === "unloading";
+      var dropped = loaded && m.in_memory === false;
+      var dotCls = dropped ? "dropped" : loaded ? "loaded" : loading ? "loading" : unloading ? "unloading" : "";
+      var dot = '<span class="status-dot ' + dotCls + '"></span>';
+      var actBtn = "";
+=======
+      var loaded = m.state === "ready";
+      var loading = m.state === "loading";
+      var unloading = m.state === "unloading";
+      var actBtn = "";
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+      html += "<tr>";
+      var stateCell = loading ? "loading…" : unloading ? "unloading…" : loaded ? "loaded" : "idle";
+      if (dropped) {
+        stateCell = '<span title="The model server freed this memory. It reloads on the next message if there is room.">'
+          + "dropped" + "</span>";
+      }
+      var phase = "";
+=======
+      html += "<tr>";
+      var stateCell = loading ? "loading…" : unloading ? "unloading…" : "";
+      var phase = "";
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+      html += '<td><span class="state' + (unloading ? " blink" : "") + '"' + phase + ">" + dot + stateCell + "</span></td>";
+      // The id line is what clients send as "model"; the name above it is display-only.
+      html += '<td class="model">' + esc(m.display_name || m.public_id)
+        + '<span class="model-id">' + esc(m.public_id) + "</span></td>";
+=======
+      // The id line is what clients send as "model"; the name above it is display-only.
+      html += '<td class="model">' + nameCell(m, phase) + "</td>";
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+      var endpoint = m.chat_endpoint || ("http://localhost:" + m.port + "/v1/chat/completions");
+      var portCell = (loaded && m.port)
+        ? '<button type="button" class="port" data-copy="' + esc(endpoint) + '" '
+          + 'title="Copy endpoint: ' + esc(endpoint) + '">localhost:' + esc(m.port) + '</button>'
+        : '<span class="dim">—</span>';
+      html += "<td>" + portCell + "</td>";
+=======
+      html += "<td>" + endpointCell(m) + "</td>";
+      html += "<td>" + usedCell(m) + "</td>";
+      html += "<td>" + addedCell(m) + "</td>";
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+      var done = function () {
+        var prev = copyBtn.textContent;
+        copyBtn.textContent = "copied ✓";
+        setTimeout(function () { copyBtn.textContent = prev; }, 1200);
+      };
+=======
+      var done = function () {
+        copyBtn.classList.add("copied");
+        setTimeout(function () { copyBtn.classList.remove("copied"); }, 1200);
+      };
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+</body>
+</html>
+"""
+=======
+</body>
+</html>
+"""
+
+UI_PAGE: str = _PAGE.replace("/* model cells */\n", MODEL_CELLS_CSS).replace("  // model cells\n", MODEL_CELLS_JS)
+>>>>>>> REPLACE
