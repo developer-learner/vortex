@@ -18,7 +18,7 @@ import os
 import signal
 import subprocess
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 import httpx
@@ -48,26 +48,27 @@ class _ScanState(enum.Enum):
 SCAN_UNKNOWN = _ScanState.UNKNOWN
 
 
-def _scan_port(port: int, retries: int = 2) -> int | None | _ScanState:
-    """Scan for a listener on port.
+def _scan_ports(ports: Iterable[int], retries: int = 2) -> dict[int, int | None | _ScanState]:
+    """Find the listener on each port in one walk over the processes.
 
-    Returns the listener's pid, None when a CLEAN scan found no listener, or
+    Per port: the listener's pid, None when a CLEAN scan found no listener, or
     SCAN_UNKNOWN when some processes were unreadable and no listener was
     found. An incomplete scan must never be reported as "empty": transient
     per-process psutil failures under memory pressure are how a live model
     silently flapped to "unloaded" (2026-08-18 anomaly class).
     """
+    found: dict[int, int | None | _ScanState] = {}
+    missing = set(ports)
     for attempt in range(retries + 1):
         errored = 0
-        found: int | None = None
         for proc in psutil.process_iter(["pid"]):
+            if not missing:
+                break
             try:
                 for conn in proc.net_connections(kind="inet"):
-                    if conn.status == psutil.CONN_LISTEN and conn.laddr.port == port:
-                        found = proc.pid
-                        break
-                if found is not None:
-                    break
+                    if conn.status == psutil.CONN_LISTEN and conn.laddr.port in missing:
+                        found[conn.laddr.port] = proc.pid
+                        missing.discard(conn.laddr.port)
             except (psutil.AccessDenied, psutil.NoSuchProcess):
                 # AccessDenied: another user's process — cannot be the model
                 # (modelmux spawns as the current user); permanent on macOS,
@@ -79,20 +80,25 @@ def _scan_port(port: int, retries: int = 2) -> int | None | _ScanState:
                 # may have missed the model — count it as incompleteness.
                 errored += 1
                 continue
-        if found is not None or errored == 0:
-            return found
+        if not missing or errored == 0:
+            return found | dict.fromkeys(missing)
         if attempt < retries:
             logger.warning(
-                "port %d scan incomplete (%d process(es) unreadable) — retry %d/%d",
-                port, errored, attempt + 1, retries,
+                "port scan incomplete for %s (%d process(es) unreadable) — retry %d/%d",
+                sorted(missing), errored, attempt + 1, retries,
             )
             time.sleep(POLL_INTERVAL_SECONDS)
     logger.warning(
-        "port %d scan still incomplete after %d attempt(s) — reporting unknown; "
+        "port scan still incomplete for %s after %d attempt(s) — reporting unknown; "
         "callers must fail closed",
-        port, retries + 1,
+        sorted(missing), retries + 1,
     )
-    return SCAN_UNKNOWN
+    return found | dict.fromkeys(missing, SCAN_UNKNOWN)
+
+
+def _scan_port(port: int, retries: int = 2) -> int | None | _ScanState:
+    """The one-port form of _scan_ports."""
+    return _scan_ports([port], retries)[port]
 
 
 def _find_listening_pid(port: int) -> int | None:
@@ -318,6 +324,14 @@ class Lifecycle:
 
     def occupying_pid(self, entry: CatalogEntry) -> int | None | _ScanState:
         return _scan_port(entry.port)
+
+    def occupying_pids(
+        self, entries: Iterable[CatalogEntry]
+    ) -> dict[str, int | None | _ScanState]:
+        """occupying_pid for many entries, by public_id, from one fresh scan."""
+        ports = {e.public_id: e.port for e in entries}
+        found = _scan_ports(ports.values())
+        return {public_id: found[port] for public_id, port in ports.items()}
 
     def owner_status(self, entry: CatalogEntry, pid: int | None | _ScanState) -> str:
         """'ready' | 'unidentified' | 'foreign' | 'unloaded' for a port."""
