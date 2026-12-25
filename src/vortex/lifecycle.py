@@ -239,22 +239,46 @@ class SidecarStore:
         return self.identify_failure(public_id, pid) is None
 
 
+def _has_exited(pid: int) -> bool:
+    """Whether pid is finished: gone, or a zombie its parent has not reaped.
+
+    Signal 0 succeeds on a zombie, so it cannot tell an exited model from a
+    running one. An unreadable process counts as still running.
+    """
+    try:
+        return psutil.Process(pid).status() == psutil.STATUS_ZOMBIE
+    except psutil.NoSuchProcess:
+        return True
+    except psutil.Error:
+        return False
+
+
+def _wait_for_exit(pid: int, seconds: float) -> bool:
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if _has_exited(pid):
+            return True
+        time.sleep(POLL_INTERVAL_SECONDS)
+    return _has_exited(pid)
+
+
 def _terminate_pid(pid: int) -> None:
+    """SIGINT, the full grace period, then SIGKILL; returns once pid exits."""
     try:
         os.kill(pid, signal.SIGINT)
-    except ProcessLookupError:
-        return
-    deadline = time.monotonic() + TERMINATE_GRACE_SECONDS
-    while time.monotonic() < deadline:
-        try:
-            os.kill(pid, 0)
-        except ProcessLookupError:
+        if _wait_for_exit(pid, TERMINATE_GRACE_SECONDS):
             return
-        time.sleep(POLL_INTERVAL_SECONDS)
-    try:
         os.kill(pid, signal.SIGKILL)
     except ProcessLookupError:
-        pass
+        return
+    if not _wait_for_exit(pid, TERMINATE_GRACE_SECONDS):
+        logger.warning("pid %s still present after SIGKILL", pid)
+
+
+def _reap(proc: subprocess.Popen | None) -> None:
+    """Collect an exited child's status so it does not linger as a zombie."""
+    if proc is not None:
+        proc.poll()
 
 
 def _children_of(pid: int) -> list[int]:
@@ -416,8 +440,10 @@ class Lifecycle:
         started this session (positively ours), so terminating it never touches an
         unidentified occupant.
         """
-        _terminate_process_group(proc.pid)
-        _terminate_pid(proc.pid)
+        # Once poll() has reaped the child its pid may be reused by a stranger.
+        if proc.poll() is None:
+            _terminate_process_group(proc.pid)
+            _reap(proc)
         self.processes[entry.public_id] = None
         self.sidecars.drop(entry.public_id)
         self._verified.discard(entry.public_id)
@@ -442,7 +468,7 @@ class Lifecycle:
             logger.warning("refusing to terminate unidentified pid %s on :%d", occupant, entry.port)
             return False
         _terminate_process_group(occupant)
-        _terminate_pid(occupant)
+        _reap(self.processes.get(entry.public_id))
         self.processes[entry.public_id] = None
         self.sidecars.drop(entry.public_id)
         self._verified.discard(entry.public_id)
