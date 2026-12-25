@@ -1,5 +1,5 @@
 {
-  "erd_version": 70,
+  "erd_version": 71,
   "files": [
     "src/vortex/model_history.py",
     "src/vortex/app.py",
@@ -8,35 +8,14 @@
     "src/vortex/ui.py"
   ],
   "changed_files": [
+    "src/vortex/ui.py"
+  ],
+  "no_edit_files": [
     "src/vortex/model_history.py",
     "src/vortex/app.py",
     "src/vortex/ui_model_style.py",
-    "src/vortex/ui_model_cells.py",
-    "src/vortex/ui.py"
+    "src/vortex/ui_model_cells.py"
   ],
-  "no_edit_files": [],
-  "smoke_checks": {
-    "src/vortex/ui_model_style.py": "python3 -c \"import sys; sys.path.insert(0, 'src'); from vortex.ui_model_style import COPY_ICONS as i, MODEL_CELLS_CSS as c; assert i.count('<svg') == 2 and chr(10) not in i and chr(39) not in i and c.startswith('main {') and c.endswith('}' + chr(10)) and c.count(chr(10)) == 15\"",
-    "src/vortex/ui_model_cells.py": "python3 -c \"import sys; sys.path.insert(0, 'src'); from vortex.ui_model_cells import MODEL_CELLS_JS as j; assert j.startswith(chr(10) + '  var COPY_ICONS') and chr(92) not in j and all('function ' + n + '(' in j for n in ('shownState', 'nameCell', 'endpointCell', 'dayLabel', 'usedLabel', 'usedCell', 'addedCell'))\""
-  },
-  "modules": {
-    "src/vortex/model_history.py": {
-      "exports": [
-        "ModelHistory"
-      ]
-    },
-    "src/vortex/ui_model_style.py": {
-      "exports": [
-        "MODEL_CELLS_CSS",
-        "COPY_ICONS"
-      ]
-    },
-    "src/vortex/ui_model_cells.py": {
-      "exports": [
-        "MODEL_CELLS_JS"
-      ]
-    }
-  },
   "entry_points": [
     "src.vortex.ui",
     "src.vortex.ui:UI_PAGE",
@@ -158,6 +137,28 @@
     }
   ],
   "test_mapping": {},
+  "smoke_checks": {
+    "src/vortex/ui_model_style.py": "python3 -c \"import sys; sys.path.insert(0, 'src'); from vortex.ui_model_style import COPY_ICONS as i, MODEL_CELLS_CSS as c; assert i.count('<svg') == 2 and chr(10) not in i and chr(39) not in i and c.startswith('main {') and c.endswith('}' + chr(10)) and c.count(chr(10)) == 15\"",
+    "src/vortex/ui_model_cells.py": "python3 -c \"import sys; sys.path.insert(0, 'src'); from vortex.ui_model_cells import MODEL_CELLS_JS as j; assert j.startswith(chr(10) + '  var COPY_ICONS') and chr(92) not in j and all('function ' + n + '(' in j for n in ('shownState', 'nameCell', 'endpointCell', 'dayLabel', 'usedLabel', 'usedCell', 'addedCell'))\""
+  },
+  "modules": {
+    "src/vortex/model_history.py": {
+      "exports": [
+        "ModelHistory"
+      ]
+    },
+    "src/vortex/ui_model_style.py": {
+      "exports": [
+        "MODEL_CELLS_CSS",
+        "COPY_ICONS"
+      ]
+    },
+    "src/vortex/ui_model_cells.py": {
+      "exports": [
+        "MODEL_CELLS_JS"
+      ]
+    }
+  },
   "routes": [
     {
       "id": "route:GET /",

@@ -133,6 +133,7 @@ def test_last_used_counts_back_and_then_shows_the_date() -> None:
 
 def test_an_estimated_context_is_marked_with_a_tilde() -> None:
     assert "~" in _function("contextCell") and "est." not in _function("contextCell")
+    assert "Estimated, not confirmed by a running server" in _function("contextCell")
     for source, want in (("estimated", "~262K"), ("reported", "262K")):
         shown = run([model(ctx_size=262144, ctx_source=source)])
         if shown:
