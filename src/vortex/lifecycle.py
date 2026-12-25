@@ -281,24 +281,27 @@ def _reap(proc: subprocess.Popen | None) -> None:
         proc.poll()
 
 
-def _children_of(pid: int) -> list[int]:
+def _children_of(pid: int) -> list[psutil.Process]:
     try:
-        parent = psutil.Process(pid)
-        return [c.pid for c in parent.children(recursive=True)]
+        return psutil.Process(pid).children(recursive=True)
     except (psutil.NoSuchProcess, psutil.AccessDenied):
         return []
 
 
 def _terminate_process_group(pid: int) -> None:
-    """SIGINT the tracked process AND its descendants, then SIGKILL stragglers.
+    """Stop the tracked process, then any descendant it left behind.
 
-    The wrapper scripts exec into the real server, so the tracked pid may be
-    long gone while its orphaned child still holds the port — killing only the
-    recorded pid leaves the port bound.
+    The tracked process goes first: a supervisor (Splash) closes its own
+    helpers, which ignore SIGINT, so signalling them first costs a full grace
+    period each and kills them mid-work. Descendants are listed beforehand
+    because an orphan can no longer be found through its parent, and one left
+    running may still hold the port. is_running() is False for a reused pid.
     """
-    for child in _children_of(pid):
-        _terminate_pid(child)
+    children = _children_of(pid)
     _terminate_pid(pid)
+    for child in children:
+        if child.is_running():
+            _terminate_pid(child.pid)
 
 
 class Lifecycle:
