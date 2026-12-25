@@ -1,18 +1,42 @@
 {
-  "erd_version": 68,
+  "erd_version": 70,
   "files": [
-    "src/vortex/residency.py",
+    "src/vortex/model_history.py",
     "src/vortex/app.py",
+    "src/vortex/ui_model_style.py",
+    "src/vortex/ui_model_cells.py",
     "src/vortex/ui.py"
   ],
   "changed_files": [
-    "src/vortex/residency.py",
+    "src/vortex/model_history.py",
     "src/vortex/app.py",
+    "src/vortex/ui_model_style.py",
+    "src/vortex/ui_model_cells.py",
     "src/vortex/ui.py"
   ],
   "no_edit_files": [],
-  "smoke_checks": {},
-  "test_mapping": {},
+  "smoke_checks": {
+    "src/vortex/ui_model_style.py": "python3 -c \"import sys; sys.path.insert(0, 'src'); from vortex.ui_model_style import COPY_ICONS as i, MODEL_CELLS_CSS as c; assert i.count('<svg') == 2 and chr(10) not in i and chr(39) not in i and c.startswith('main {') and c.endswith('}' + chr(10)) and c.count(chr(10)) == 15\"",
+    "src/vortex/ui_model_cells.py": "python3 -c \"import sys; sys.path.insert(0, 'src'); from vortex.ui_model_cells import MODEL_CELLS_JS as j; assert j.startswith(chr(10) + '  var COPY_ICONS') and chr(92) not in j and all('function ' + n + '(' in j for n in ('shownState', 'nameCell', 'endpointCell', 'dayLabel', 'usedLabel', 'usedCell', 'addedCell'))\""
+  },
+  "modules": {
+    "src/vortex/model_history.py": {
+      "exports": [
+        "ModelHistory"
+      ]
+    },
+    "src/vortex/ui_model_style.py": {
+      "exports": [
+        "MODEL_CELLS_CSS",
+        "COPY_ICONS"
+      ]
+    },
+    "src/vortex/ui_model_cells.py": {
+      "exports": [
+        "MODEL_CELLS_JS"
+      ]
+    }
+  },
   "entry_points": [
     "src.vortex.ui",
     "src.vortex.ui:UI_PAGE",
@@ -86,16 +110,15 @@
     "src.vortex.lifecycle:SCAN_UNKNOWN",
     "src.vortex.residency",
     "src.vortex.residency:Residency",
-    "src.vortex.residency:model_in_memory"
+    "src.vortex.residency:model_in_memory",
+    "src.vortex.model_history",
+    "src.vortex.model_history:ModelHistory",
+    "src.vortex.ui_model_style",
+    "src.vortex.ui_model_style:MODEL_CELLS_CSS",
+    "src.vortex.ui_model_style:COPY_ICONS",
+    "src.vortex.ui_model_cells",
+    "src.vortex.ui_model_cells:MODEL_CELLS_JS"
   ],
-  "modules": {
-    "src/vortex/residency.py": {
-      "exports": [
-        "Residency",
-        "model_in_memory"
-      ]
-    }
-  },
   "externals": [
     {
       "id": "external:mtplx-pack-layout",
@@ -134,6 +157,7 @@
       "notes": "Live oMLX 0.8.7, 2026-12-22, with NemoChonk dropped; fields trimmed. `loaded` is `engine is not None` in oMLX's engine_pool.py, so a model in memory gives true."
     }
   ],
+  "test_mapping": {},
   "routes": [
     {
       "id": "route:GET /",
