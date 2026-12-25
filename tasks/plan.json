@@ -1,12 +1,12 @@
 {
   "version": 1,
-  "erd_version": 70,
+  "erd_version": 71,
   "tasks": [
     {
       "id": "T1",
       "file": "src/vortex/model_history.py",
       "depends_on": [],
-      "brief": "Create `src/vortex/model_history.py`: a one-line module docstring, a logger, one\nconstant and one class.\n\nImports: `from __future__ import annotations`, then `json`, `logging`, `os`,\n`threading`, `time`, `from collections.abc import Callable, Iterable`,\n`from pathlib import Path`.\n\n`SAVE_EVERY_SECONDS = 60.0` is a module constant, read each time `used` runs.\n\nClass `ModelHistory(path: Path | None = None, clock: Callable[[], float] =\ntime.time)`. It keeps `self._rows: dict[str, dict[str, object]]`, public id ->\n{\"added_on\", \"added_approx\", \"last_used\"}, and a `threading.Lock` held by every\npublic method.\n\n- `__init__`: when `path` is given and exists, read it as JSON into the rows. When\n  reading fails with `OSError` or `ValueError`, or the JSON is not a dict whose\n  values are all dicts, log with `logger.exception`, start with no rows and set\n  the kept path to None, so the file is left as it is.\n- `note(self, public_ids: Iterable[str]) -> None`: every id without a row gets\n  {\"added_on\": today, \"added_approx\": False, \"last_used\": None}; today is\n  `time.strftime(\"%Y-%m-%d\", time.localtime(self._clock()))`. Save once, and only\n  when a row was new. Rows that exist stay as they are.\n- `used(self, public_id: str) -> None`: take the row, or a new empty dict for an\n  unknown id. With `now = self._clock()`: when the row's \"last_used\" is a number\n  and `0 <= now - last_used < SAVE_EVERY_SECONDS`, return. Otherwise set\n  \"last_used\" to now and save.\n- `view(self, public_id: str) -> dict[str, object]`: always exactly the three\n  keys: \"added_on\" (or None), \"added_approx\" as a bool, \"last_used\" (or None).\n- `_save(self) -> None`: called with the lock held. Without a path do nothing.\n  Otherwise make the parent folder (`parents=True, exist_ok=True`), write the\n  rows as JSON to `self._path.with_suffix(\".tmp\")` and `os.replace` it onto the\n  path. Log an `OSError` with `logger.exception`; it goes no further.\n\nSelf-verify: a second `ModelHistory` on the same path gives the same `view`; the\nfolder holds only that one file; ruff and mypy are clean.",
+      "brief": "No source edits: the file is complete as it is. Self-verify: it is unchanged.",
       "contracts": [
         "src.vortex.model_history",
         "src.vortex.model_history:ModelHistory"
@@ -16,7 +16,9 @@
         "tests/test_model_history.py::test_a_failed_write_never_stops_a_model",
         "tests/test_model_history.py::test_a_new_model_gets_todays_date_once",
         "tests/test_model_history.py::test_a_recorded_approximate_date_is_kept",
-        "tests/test_model_history.py::test_an_unreadable_file_is_left_alone",
+        "tests/test_model_history.py::test_an_unreadable_file_is_left_alone[[1]]",
+        "tests/test_model_history.py::test_an_unreadable_file_is_left_alone[{\"a\": 3}]",
+        "tests/test_model_history.py::test_an_unreadable_file_is_left_alone[{not json]",
         "tests/test_model_history.py::test_it_is_all_there_after_a_restart",
         "tests/test_model_history.py::test_without_a_file_it_only_remembers"
       ]
@@ -27,12 +29,15 @@
       "depends_on": [
         "T1"
       ],
-      "brief": "In `src/vortex/app.py`, record when models are added and used, and report it.\n\n1. Imports: `from .catalog import Catalog, load_catalog, save_local_entries`\n   becomes `from .catalog import Catalog, CatalogEntry, load_catalog,\n   save_local_entries`. Directly before the `from .model_identity import` line add\n   `from .model_history import ModelHistory`.\n2. `build_app` gets one more parameter at the end: `history_path: Path | None =\n   None`. Inside `if catalog is None:`, after `catalog = load_catalog(...)`, add\n   `history_path = history_path or _REPO_ROOT / \"data/model-history.json\"`. After\n   that `if` block add `history = ModelHistory(history_path)`.\n3. The first line of `_persist` is\n   `history.note(e.public_id for e in catalog.entries)`.\n4. Directly before `manager = Manager(` add a function\n   `_ready(entry: CatalogEntry) -> None` that calls\n   `limits.start(entry, lifecycle.occupying_pid)` and then\n   `history.used(entry.public_id)`. Pass `on_ready=_ready` in place of the lambda.\n5. The first line of `lifespan`, before `residency.start(`, is\n   `history.note(e.public_id for e in catalog.entries)`.\n6. In the chat route: on the streaming path, call `history.used(entry.public_id)`\n   directly before `async def passthrough():`, after the block that returns when\n   the upstream status is not 200. On the other path, directly before its\n   `return Response(`, call it when `upstream.status_code == 200`.\n7. In `catalog_view`, each row gets `**history.view(e.public_id),` directly after\n   the \"in_memory\" line.\n\nSelf-verify: a row has \"added_on\", \"added_approx\" and \"last_used\"; a refused\nmessage leaves \"last_used\" as it was; ruff and mypy are clean.",
+      "brief": "No source edits: the file is complete as it is. Self-verify: it is unchanged.",
       "contracts": [],
       "tests": [
         "tests/test_model_history_api.py::test_a_running_vortex_dates_a_model_it_is_given",
         "tests/test_model_history_api.py::test_loading_counts_as_use_and_survives_a_restart",
-        "tests/test_model_history_api.py::test_only_an_answered_message_counts_as_use"
+        "tests/test_model_history_api.py::test_only_an_answered_message_counts_as_use[200-False]",
+        "tests/test_model_history_api.py::test_only_an_answered_message_counts_as_use[200-True]",
+        "tests/test_model_history_api.py::test_only_an_answered_message_counts_as_use[503-False]",
+        "tests/test_model_history_api.py::test_only_an_answered_message_counts_as_use[503-True]"
       ]
     },
     {
@@ -41,7 +46,7 @@
       "depends_on": [
         "T2"
       ],
-      "brief": "Create `src/vortex/ui_model_style.py`: a one-line module docstring and two\nstring constants.\n\n1. `MODEL_CELLS_CSS: str`, a raw triple-quoted string that starts directly with\n   the first rule, holds exactly these lines and ends with a line break:\n\nmain { max-width: 1600px; }\n#modelhead th, #rows td { padding: 8px; }\n#modelhead th { white-space: nowrap; letter-spacing: 0.03em; }\n#rows td { font-size: 13px; }\n#rows td.model { min-width: 230px; }\n#rows .badge + .badge { margin-left: 4px; }\n.name { display: flex; align-items: baseline; }\n.name .status-dot { flex: none; margin-right: 10px; }\n.status-dot.idle { background: transparent; box-shadow: inset 0 0 0 1px var(--dim); }\n.dropped-tag { margin-left: 8px; padding: 0 6px; border: 1px solid var(--warn); border-radius: 4px; color: var(--warn); font-size: 11px; white-space: nowrap; }\nbutton.port { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 74px; }\nbutton.port svg { width: 12px; height: 12px; flex: none; }\nbutton.port .done, button.port.copied .copy { display: none; }\nbutton.port.copied .done { display: inline; }\nbutton.port.copied { border-color: var(--ok); color: var(--ok); }\n\n2. `COPY_ICONS: str`, these two svg elements joined into one string without a\n   line break (two single-quoted Python strings in parentheses):\n\n<svg class=\"copy\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" aria-hidden=\"true\"><rect x=\"5.5\" y=\"5.5\" width=\"8\" height=\"8\" rx=\"1.5\"/><path d=\"M10.5 3.5v-1h-8v8h1\"/></svg>\n<svg class=\"done\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><path d=\"M3 8.5l3.5 3.5L13 4.5\"/></svg>\n\nSelf-verify: `COPY_ICONS` has no line break and no single quote; ruff is clean.",
+      "brief": "No source edits: the file is complete as it is. Self-verify: it is unchanged.",
       "contracts": [
         "src.vortex.ui_model_style",
         "src.vortex.ui_model_style:COPY_ICONS",
@@ -55,7 +60,7 @@
       "depends_on": [
         "T3"
       ],
-      "brief": "Create `src/vortex/ui_model_cells.py`: a one-line module docstring,\n`from .ui_model_style import COPY_ICONS`, and `MODEL_CELLS_JS: str`, page script\nbuilt as `\"\\n  var COPY_ICONS = '\" + COPY_ICONS + \"';\\n\" + r\"\"\"...\"\"\"`. The raw\nstring holds plain `var`/`function` JavaScript, two spaces deep, one blank line\nafter each function. `esc(...)` exists in the page. DASH below means\n`'<span class=\"dim\">\u2014</span>'`.\n\n- `var MONTHS`: \"Jan\" to \"Dec\".\n- `shownState(m)`: `m.state === \"ready\"` gives \"dropped\" when\n  `m.in_memory === false`, else \"loaded\"; \"loading\" and \"unloading\" give\n  themselves; all others \"idle\".\n- `nameCell(m, phase)`, with `var state = shownState(m)`, returns\n  `<div class=\"name\"><span class=\"status-dot STATE\"PHASE role=\"img\"\n  aria-label=\"STATE\" title=\"STATE\"></span><div>NAME TAG<span\n  class=\"model-id\">ID</span></div></div>`. The class also has \" blink\" when\n  `phase` is not empty. PHASE is `phase`, inserted as it is. NAME is\n  `esc(m.display_name || m.public_id)`, ID is `esc(m.public_id)`. TAG is there when\n  `state === \"dropped\"`: `<span class=\"dropped-tag\" title=\"The model server freed\n  this memory. It reloads on the next message if there is room.\">dropped</span>`.\n- `endpointCell(m)`: DASH unless `m.state === \"ready\"` and `m.port`. Else, with\n  `url = esc(m.chat_endpoint || (\"http://localhost:\" + m.port +\n  \"/v1/chat/completions\"))`: `<button type=\"button\" class=\"port\" data-copy=\"URL\"\n  title=\"Copy endpoint: URL\" aria-label=\"Copy endpoint: URL\">PORT` + COPY_ICONS +\n  `</button>`.\n- `dayLabel(year, month, day)`: \"16 Aug \u201926\", with the \u2019 character and the last\n  two digits of the year; month 1 is Jan.\n- `usedLabel(seconds, now)`: whole minutes between, never below 0. Under 1 \"just\n  now\"; under 60 \"4m ago\"; under 1440 \"3h ago\"; up to 43200 \"6d ago\"; above that\n  `dayLabel` of the local date.\n- `usedCell(m)`: DASH when `m.last_used == null`, else `usedLabel(m.last_used,\n  Date.now() / 1000)`.\n- `addedCell(m)`: DASH without `m.added_on`. Else split it at \"-\", give `dayLabel`\n  numbers, and when `m.added_approx` put `<span class=\"dim\" title=\"Approximate\n  date\">~</span>` before it.\n\nSelf-verify: the script holds no backslash; ruff is clean.",
+      "brief": "No source edits: the file is complete as it is. Self-verify: it is unchanged.",
       "contracts": [
         "src.vortex.ui_model_cells",
         "src.vortex.ui_model_cells:MODEL_CELLS_JS"
@@ -70,7 +75,7 @@
         "T3",
         "T4"
       ],
-      "brief": "In `src/vortex/ui.py`, the model list loses its Status column and uses the new cells.\n\n1. After the docstring import `MODEL_CELLS_JS` from `.ui_model_cells` and\n   `MODEL_CELLS_CSS` from `.ui_model_style`. Rename the constant to `_PAGE`, and\n   end the file with:\n   `UI_PAGE: str = _PAGE.replace(\"/* model cells */\\n\", MODEL_CELLS_CSS).replace(\"  // model cells\\n\", MODEL_CELLS_JS)`\n2. In `_PAGE` add the line `/* model cells */` directly before `</style>`, and the\n   line `  // model cells` directly before `  function renderRows(models) {`.\n   Remove the `.state { ... }` rule and the comment above it.\n3. Head row: remove the Status `th`. After Endpoint add sortable `th`s\n   `data-col=\"used\"` (Last used) and `data-col=\"added\"` (Added). Both\n   `colspan=\"10\"` become `colspan=\"11\"`.\n4. `sortValue`: replace the \"status\" line by `\"used\"` -> `m.last_used` and\n   `\"added\"` -> `m.added_on`.\n5. `sortModels`: each list item also gets `top: m.state === \"ready\" || m.state ===\n   \"unloading\"`. Always sort, also without `col`; first in the comparison:\n   `if (a.top !== b.top) return a.top ? -1 : 1;`.\n6. In the `modelhead` click, a newly chosen column starts with `dir` -1 for \"used\"\n   and \"added\", else 1.\n7. `contextCell`: an estimate reads `<span class=\"dim\">~</span>` directly before\n   the label, without \"est.\".\n8. `renderRows`: remove `dropped`, `dotCls`, `dot`, the `if (dropped)` block and the\n   status `<td>`. `stateCell` is \"loading\u2026\", \"unloading\u2026\" or \"\". The model cell is\n   `'<td class=\"model\">' + nameCell(m, phase) + \"</td>\"`. Replace the\n   `endpoint`/`portCell` code and its cell by three cells: `endpointCell(m)`,\n   `usedCell(m)`, `addedCell(m)`.\n9. In the `data-copy` click, `done` adds the class \"copied\" to `copyBtn` and\n   removes it after 1200 ms; its text stays.\n\nSelf-verify: `var loaded = m.state === \"ready\";`, the load, unload and Remove\nbuttons and the \"progress\" texts are as before; ruff is clean.",
+      "brief": "In `src/vortex/ui.py`, function `contextCell`, make one edit. The line\n\n      return '<span class=\"dim\">~</span>' + label;\n\nbecomes\n\n      return '<span title=\"Estimated, not confirmed by a running server\">'\n        + '<span class=\"dim\">~</span>' + label + \"</span>\";\n\nEverything else in the file stays as it is. Self-verify: the page text holds\n\"Estimated, not confirmed by a running server\" once; ruff is clean.",
       "contracts": [],
       "tests": [
         "tests/test_ui_context.py::test_placeholder_rows_span_the_wider_table",
