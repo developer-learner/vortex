@@ -30,6 +30,7 @@ from .context_limits import ContextLimits, cover_running
 from .discovery import DiscoveredModel, Wrapper, discover_wrappers
 from .labels import publisher_for
 from .lifecycle import (
+    SCAN_UNKNOWN,
     Lifecycle,
     PortConflictError,
     SidecarStore,
@@ -83,6 +84,7 @@ def build_app(
     manager = Manager(
         catalog, lifecycle, ops,
         on_ready=lambda entry: limits.start(entry, lifecycle.occupying_pid),
+        scan_all=lifecycle.occupying_pids,
     )
 
     def _default_stop() -> None:
@@ -213,16 +215,18 @@ def build_app(
     @app.get("/api/catalog")
     def catalog_view() -> dict:
         active_by_id = {e.public_id: ops.active_for(e.public_id) for e in catalog.entries}
+        entries = list(catalog.entries)
+        occupants = manager.occupants()
         rows: list[dict[str, object]] = []
-        for e in catalog.entries:
-            occupant = lifecycle.occupying_pid(e)
+        for e in entries:
+            occupant = occupants.get(e.public_id, SCAN_UNKNOWN)
             ctx_size, ctx_source = limits.view(e, occupant)
             rows.append({
                 **e.model_dump(),
                 "ctx_size": ctx_size,
                 "ctx_source": ctx_source,
                 "in_memory": residency.view(e, occupant),
-                "state": manager.entry_state(e, active_by_id.get(e.public_id)),
+                "state": manager.entry_state(e, active_by_id.get(e.public_id), occupants),
                 "publisher": e.publisher or publisher_for(
                     [p for p in (e.source_path, *e.launch_command) if p], e.upstream_alias
                 ),
@@ -235,6 +239,7 @@ def build_app(
 
     @app.get("/api/status")
     def status_view() -> dict:
+        occupants = manager.occupants()
         return {
             "ram_used_gb": round(estimate_ram_used_gb(), 1),
             "ram_total_gb": round(estimate_ram_total_gb(), 1),
@@ -248,10 +253,10 @@ def build_app(
                     "port": e.port,
                     "ram_estimate_gb": e.ram_estimate_gb,
                     "rss_gb": round(
-                        model_rss_gb(as_pid(lifecycle.occupying_pid(e))), 1
+                        model_rss_gb(as_pid(occupants.get(e.public_id))), 1
                     ),
                 }
-                for e in manager.all_ready()
+                for e in manager.all_ready(occupants)
             ],
         }
 

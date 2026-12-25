@@ -60,6 +60,8 @@ def register_speed_routes(
         running = run.running
         rows = run.rows()
         results = load_results(results_path)
+        active = {e.public_id: ops.active_for(e.public_id) for e in catalog.entries}
+        occupants = manager.occupants()
         models = []
         for entry in catalog.entries:
             row = rows.get(entry.public_id)
@@ -70,7 +72,7 @@ def register_speed_routes(
                     "quant": entry.quant,
                     "runtime": entry.runtime,
                     "ram_estimate_gb": entry.ram_estimate_gb,
-                    "state": manager.entry_state(entry, ops.active_for(entry.public_id)),
+                    "state": manager.entry_state(entry, active.get(entry.public_id), occupants),
                     "result": results.get(entry.public_id),
                     "run_status": row["status"] if row is not None else None,
                     "run_message": row["message"] if row is not None else "",

@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import logging
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Mapping
 
 from .catalog import Catalog, CatalogEntry
+from .context_limits import Occupant
 from .lifecycle import SCAN_UNKNOWN, Lifecycle, PortConflictError, SpawnError
 from .operations import OperationStore
 
@@ -14,6 +15,9 @@ from .operations import OperationStore
 ADMISSION_BUDGET_GIB = 107.0
 
 logger = logging.getLogger(__name__)
+
+# Who holds each entry's port, by public_id, as one scan saw it.
+Occupants = Mapping[str, Occupant]
 
 
 class MemoryConflict(Exception):
@@ -66,25 +70,37 @@ class Manager:
         lifecycle: Lifecycle,
         ops: OperationStore,
         on_ready: Callable[[CatalogEntry], None] | None = None,
+        scan_all: Callable[[Iterable[CatalogEntry]], Occupants] | None = None,
     ) -> None:
         self.catalog = catalog
         self.lifecycle = lifecycle
         self.ops = ops
         self._slot_lock = threading.Lock()
         self._on_ready = on_ready
+        self._scan_all = scan_all
+
+    def occupants(self) -> Occupants:
+        """A fresh look at every port; never kept beyond the calling request."""
+        entries = list(self.catalog.entries)
+        if self._scan_all is not None:
+            return self._scan_all(entries)
+        return {e.public_id: self.lifecycle.occupying_pid(e) for e in entries}
 
     def occupied_entries(self) -> list[CatalogEntry]:
-        return [e for e in self.catalog.entries if self.lifecycle.occupying_pid(e) is not None]
+        occupants = self.occupants()
+        return [e for e in self.catalog.entries if occupants.get(e.public_id) is not None]
 
-    def all_ready(self) -> list[CatalogEntry]:
+    def all_ready(self, occupants: Occupants | None = None) -> list[CatalogEntry]:
         """Entries held by our identified process — i.e. consuming their estimated
         RAM. This is the admission/eviction accounting set: it must include a
         restart-surviving runtime that is running but not yet verified this
         session, or memory would be undercounted. NOT the client-facing set —
-        see client_ready()."""
+        see client_ready(). An entry missing from occupants was added after the
+        scan, so its port is unknown, not free."""
+        occupants = self.occupants() if occupants is None else occupants
         out = []
         for e in self.catalog.entries:
-            pid = self.lifecycle.occupying_pid(e)
+            pid = occupants.get(e.public_id, SCAN_UNKNOWN)
             if self.lifecycle.owner_status(e, pid) == "ready":
                 out.append(e)
         return out
@@ -96,8 +112,15 @@ class Manager:
         confirmed (truthful readiness, finding #1)."""
         return [e for e in self.all_ready() if self.lifecycle.is_verified(e)]
 
-    def entry_state(self, entry: CatalogEntry, active_op: str | None) -> str:
-        pid = self.lifecycle.occupying_pid(entry)
+    def entry_state(
+        self, entry: CatalogEntry, active_op: str | None, occupants: Occupants | None = None
+    ) -> str:
+        """Pass occupants scanned AFTER active_op was read: a load that ends in
+        between would otherwise look unloaded."""
+        if occupants is None:
+            pid = self.lifecycle.occupying_pid(entry)
+        else:
+            pid = occupants.get(entry.public_id, SCAN_UNKNOWN)
         if active_op:
             op = self.ops.get(active_op)
             # Guard: an op for a DIFFERENT entry must not color this entry's
@@ -111,30 +134,36 @@ class Manager:
 
     def eviction_required(self, entry: CatalogEntry) -> list[CatalogEntry]:
         """Loaded models that would need eviction for this entry, or []."""
-        if self.admits(entry):
+        occupants = self.occupants()
+        if self.admits(entry, occupants):
             return []
-        return self.all_ready()
+        return self.all_ready(occupants)
 
-    def uncertain_entries(self, entry: CatalogEntry) -> list[CatalogEntry]:
-        loaded_ids = {e.public_id for e in self.all_ready()}
+    def uncertain_entries(
+        self, entry: CatalogEntry, occupants: Occupants | None = None
+    ) -> list[CatalogEntry]:
+        occupants = self.occupants() if occupants is None else occupants
+        loaded_ids = {e.public_id for e in self.all_ready(occupants)}
         out: list[CatalogEntry] = []
         for e in self.catalog.entries:
             if e.public_id == entry.public_id or e.public_id in loaded_ids:
                 continue
-            pid = self.lifecycle.occupying_pid(e)
+            pid = occupants.get(e.public_id, SCAN_UNKNOWN)
             if pid is SCAN_UNKNOWN or (
                 pid is not None and self.lifecycle.owner_status(e, pid) != "ready"
             ):
                 out.append(e)
         return out
 
-    def admits(self, entry: CatalogEntry) -> bool:
+    def admits(self, entry: CatalogEntry, occupants: Occupants | None = None) -> bool:
         if entry.ram_estimate_gb is None or not entry.exclusive:
             return True
-        if any(e.public_id == entry.public_id for e in self.all_ready()):
+        occupants = self.occupants() if occupants is None else occupants
+        ready = self.all_ready(occupants)
+        if any(e.public_id == entry.public_id for e in ready):
             return True
-        used = sum((e.ram_estimate_gb or 0) for e in self.all_ready())
-        used += sum((e.ram_estimate_gb or 0) for e in self.uncertain_entries(entry))
+        used = sum((e.ram_estimate_gb or 0) for e in ready)
+        used += sum((e.ram_estimate_gb or 0) for e in self.uncertain_entries(entry, occupants))
         # Flat 107 GiB usable ceiling (CEO 2026-10-11), replacing the
         # 80%-of-host-total guess: the 128 GB machine minus the OS and
         # GPU-runtime floor, in the same GiB units as the catalog estimates.
