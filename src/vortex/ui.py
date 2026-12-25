@@ -478,7 +478,8 @@ footer {
     if (m.ctx_size == null) return '<span class="dim">unknown</span>';
     var label = contextLabel(m.ctx_size);
     if (m.ctx_source === "estimated") {
-      return '<span class="dim">~</span>' + label;
+      return '<span title="Estimated, not confirmed by a running server">'
+        + '<span class="dim">~</span>' + label + "</span>";
     }
     var title = m.ctx_source === "reported"
       ? "Reported by the running server"
