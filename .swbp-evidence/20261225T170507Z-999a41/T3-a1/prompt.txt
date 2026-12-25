@@ -1,0 +1,51 @@
+
+### interface (src/vortex/app.py) — its interface; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+def build_app(catalog: Catalog | None=None, sidecar_dir: Path | None=None, wrapper_discovery=discover_wrappers, model_discovery=discover_all_models, on_shutdown: Callable[[], None] | None=None, on_restart: Callable[[], None] | None=None, local_catalog_path: Path | None=None, speed_results_path: Path | None=None, history_path: Path | None=None) -> FastAPI
+```
+Create `src/vortex/ui_model_style.py`: a one-line module docstring and two
+string constants.
+
+1. `MODEL_CELLS_CSS: str`, a raw triple-quoted string that starts directly with
+   the first rule, holds exactly these lines and ends with a line break:
+
+main { max-width: 1600px; }
+#modelhead th, #rows td { padding: 8px; }
+#modelhead th { white-space: nowrap; letter-spacing: 0.03em; }
+#rows td { font-size: 13px; }
+#rows td.model { min-width: 230px; }
+#rows .badge + .badge { margin-left: 4px; }
+.name { display: flex; align-items: baseline; }
+.name .status-dot { flex: none; margin-right: 10px; }
+.status-dot.idle { background: transparent; box-shadow: inset 0 0 0 1px var(--dim); }
+.dropped-tag { margin-left: 8px; padding: 0 6px; border: 1px solid var(--warn); border-radius: 4px; color: var(--warn); font-size: 11px; white-space: nowrap; }
+button.port { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 74px; }
+button.port svg { width: 12px; height: 12px; flex: none; }
+button.port .done, button.port.copied .copy { display: none; }
+button.port.copied .done { display: inline; }
+button.port.copied { border-color: var(--ok); color: var(--ok); }
+
+2. `COPY_ICONS: str`, these two svg elements joined into one string without a
+   line break (two single-quoted Python strings in parentheses):
+
+<svg class="copy" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5v-1h-8v8h1"/></svg>
+<svg class="done" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8.5l3.5 3.5L13 4.5"/></svg>
+
+Self-verify: `COPY_ICONS` has no line break and no single quote; ruff is clean.
+
+Write EXACTLY one file: src/vortex/ui_model_style.py — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+Conventions for this Python file: type hints on every signature, never Any; stdlib logging for diagnostics (never print() as application logging; deliberate stdout/stderr at a CLI boundary is fine); pydantic for data shapes; domain errors get their own exception types, mapped to a transport error (e.g. HTTPException) only at the boundary; never a bare except; configuration from the environment, never a hardcoded secret.
+
+Reply with ONLY this, nothing before or after it:
+=== FILE: src/vortex/ui_model_style.py ===
+<the complete file content>
+=== END FILE ===
+Your reply's VERY FIRST line must be the === FILE: line — unless the brief
+cannot be done as written: then reply with exactly one line and nothing else,
+=== SPEC PROBLEM: <one sentence naming the problem> ===, which is always
+better than working around the brief and is never counted against you.
+Do not analyze,
+plan, or explain anything — every design decision is already made in the
+brief; transcribe it into working code immediately.
