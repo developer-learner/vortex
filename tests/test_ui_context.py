@@ -17,15 +17,15 @@ def test_the_model_list_has_a_sortable_context_column() -> None:
 
 
 def test_placeholder_rows_span_the_wider_table() -> None:
-    assert 'colspan="9"' not in UI_PAGE
-    assert UI_PAGE.count('colspan="10"') == 2
+    assert 'colspan="10"' not in UI_PAGE
+    assert UI_PAGE.count('colspan="11"') == 2
 
 
 def test_the_cell_marks_estimates_and_unknowns() -> None:
     cell = _function("contextCell")
     assert "m.ctx_size" in cell
     assert 'm.ctx_source === "estimated"' in cell
-    assert "est." in cell
+    assert "~" in cell
     assert "unknown" in cell
     assert "contextCell(m)" in _function("renderRows")
 

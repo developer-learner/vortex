@@ -1,5 +1,97 @@
 {
   "version": 1,
-  "erd_version": 69,
-  "tasks": []
+  "erd_version": 71,
+  "tasks": [
+    {
+      "id": "T1",
+      "file": "src/vortex/model_history.py",
+      "depends_on": [],
+      "brief": "No source edits: the file is complete as it is. Self-verify: it is unchanged.",
+      "contracts": [
+        "src.vortex.model_history",
+        "src.vortex.model_history:ModelHistory"
+      ],
+      "tests": [
+        "tests/test_model_history.py::test_a_busy_model_is_written_at_most_once_a_minute",
+        "tests/test_model_history.py::test_a_failed_write_never_stops_a_model",
+        "tests/test_model_history.py::test_a_new_model_gets_todays_date_once",
+        "tests/test_model_history.py::test_a_recorded_approximate_date_is_kept",
+        "tests/test_model_history.py::test_an_unreadable_file_is_left_alone[[1]]",
+        "tests/test_model_history.py::test_an_unreadable_file_is_left_alone[{\"a\": 3}]",
+        "tests/test_model_history.py::test_an_unreadable_file_is_left_alone[{not json]",
+        "tests/test_model_history.py::test_it_is_all_there_after_a_restart",
+        "tests/test_model_history.py::test_without_a_file_it_only_remembers"
+      ]
+    },
+    {
+      "id": "T2",
+      "file": "src/vortex/app.py",
+      "depends_on": [
+        "T1"
+      ],
+      "brief": "No source edits: the file is complete as it is. Self-verify: it is unchanged.",
+      "contracts": [],
+      "tests": [
+        "tests/test_model_history_api.py::test_a_running_vortex_dates_a_model_it_is_given",
+        "tests/test_model_history_api.py::test_loading_counts_as_use_and_survives_a_restart",
+        "tests/test_model_history_api.py::test_only_an_answered_message_counts_as_use[200-False]",
+        "tests/test_model_history_api.py::test_only_an_answered_message_counts_as_use[200-True]",
+        "tests/test_model_history_api.py::test_only_an_answered_message_counts_as_use[503-False]",
+        "tests/test_model_history_api.py::test_only_an_answered_message_counts_as_use[503-True]"
+      ]
+    },
+    {
+      "id": "T3",
+      "file": "src/vortex/ui_model_style.py",
+      "depends_on": [
+        "T2"
+      ],
+      "brief": "No source edits: the file is complete as it is. Self-verify: it is unchanged.",
+      "contracts": [
+        "src.vortex.ui_model_style",
+        "src.vortex.ui_model_style:COPY_ICONS",
+        "src.vortex.ui_model_style:MODEL_CELLS_CSS"
+      ],
+      "tests": []
+    },
+    {
+      "id": "T4",
+      "file": "src/vortex/ui_model_cells.py",
+      "depends_on": [
+        "T3"
+      ],
+      "brief": "No source edits: the file is complete as it is. Self-verify: it is unchanged.",
+      "contracts": [
+        "src.vortex.ui_model_cells",
+        "src.vortex.ui_model_cells:MODEL_CELLS_JS"
+      ],
+      "tests": []
+    },
+    {
+      "id": "T5",
+      "file": "src/vortex/ui.py",
+      "depends_on": [
+        "T2",
+        "T3",
+        "T4"
+      ],
+      "brief": "In `src/vortex/ui.py`, function `contextCell`, make one edit. The line\n\n      return '<span class=\"dim\">~</span>' + label;\n\nbecomes\n\n      return '<span title=\"Estimated, not confirmed by a running server\">'\n        + '<span class=\"dim\">~</span>' + label + \"</span>\";\n\nEverything else in the file stays as it is. Self-verify: the page text holds\n\"Estimated, not confirmed by a running server\" once; ruff is clean.",
+      "contracts": [],
+      "tests": [
+        "tests/test_ui_context.py::test_placeholder_rows_span_the_wider_table",
+        "tests/test_ui_context.py::test_the_cell_marks_estimates_and_unknowns",
+        "tests/test_ui_model_list.py::test_a_dot_beside_the_name_tells_the_state",
+        "tests/test_ui_model_list.py::test_added_shows_a_short_date_with_the_year",
+        "tests/test_ui_model_list.py::test_an_estimated_context_is_marked_with_a_tilde",
+        "tests/test_ui_model_list.py::test_dates_sort_newest_first_and_blanks_stay_last",
+        "tests/test_ui_model_list.py::test_last_used_counts_back_and_then_shows_the_date",
+        "tests/test_ui_model_list.py::test_loaded_models_come_first_whatever_the_sort",
+        "tests/test_ui_model_list.py::test_progress_shows_where_the_button_was_clicked",
+        "tests/test_ui_model_list.py::test_the_clicked_row_changes_before_the_server_list_does",
+        "tests/test_ui_model_list.py::test_the_columns_and_their_order",
+        "tests/test_ui_model_list.py::test_the_endpoint_box_shows_the_port_and_copies_the_address",
+        "tests/test_ui_residency.py::test_a_dropped_model_does_not_read_loaded"
+      ]
+    }
+  ]
 }

@@ -1,0 +1,12 @@
+model=nemochonk-nano-95b-a7b-preview-oq4e-mtp
+call_id=chatcmpl-14fefb27
+role=coder
+outcome=ok
+finish_reason=stop
+latency_ms=195192
+prompt_ms=
+ttft_ms=
+prompt_tokens=13064
+completion_tokens=8362
+total_tokens=21426
+ts=2026-12-25T17:15:40Z

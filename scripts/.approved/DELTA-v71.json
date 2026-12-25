@@ -1,0 +1,52 @@
+{
+  "changed_contract_ids": [],
+  "changed_tests": [
+    "tests/test_ui_model_list.py::test_an_estimated_context_is_marked_with_a_tilde",
+    "tests/test_ui_residency.py::test_a_dropped_model_does_not_read_loaded"
+  ],
+  "retired_tests": [],
+  "verdict_only_tests": [],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/vortex/ui.py"
+  ],
+  "inventory_files": [
+    "src/vortex/model_history.py",
+    "src/vortex/app.py",
+    "src/vortex/ui_model_style.py",
+    "src/vortex/ui_model_cells.py",
+    "src/vortex/ui.py"
+  ],
+  "file_rules": {
+    "smoke_checks": {
+      "src/vortex/ui_model_style.py": "python3 -c \"import sys; sys.path.insert(0, 'src'); from vortex.ui_model_style import COPY_ICONS as i, MODEL_CELLS_CSS as c; assert i.count('<svg') == 2 and chr(10) not in i and chr(39) not in i and c.startswith('main {') and c.endswith('}' + chr(10)) and c.count(chr(10)) == 15\"",
+      "src/vortex/ui_model_cells.py": "python3 -c \"import sys; sys.path.insert(0, 'src'); from vortex.ui_model_cells import MODEL_CELLS_JS as j; assert j.startswith(chr(10) + '  var COPY_ICONS') and chr(92) not in j and all('function ' + n + '(' in j for n in ('shownState', 'nameCell', 'endpointCell', 'dayLabel', 'usedLabel', 'usedCell', 'addedCell'))\""
+    },
+    "no_edit_files": [
+      "src/vortex/model_history.py",
+      "src/vortex/app.py",
+      "src/vortex/ui_model_style.py",
+      "src/vortex/ui_model_cells.py"
+    ],
+    "prototype_refs": {},
+    "modules": {
+      "src/vortex/model_history.py": {
+        "exports": [
+          "ModelHistory"
+        ]
+      },
+      "src/vortex/ui_model_style.py": {
+        "exports": [
+          "MODEL_CELLS_CSS",
+          "COPY_ICONS"
+        ]
+      },
+      "src/vortex/ui_model_cells.py": {
+        "exports": [
+          "MODEL_CELLS_JS"
+        ]
+      }
+    }
+  }
+}

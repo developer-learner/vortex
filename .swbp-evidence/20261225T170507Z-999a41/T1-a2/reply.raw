@@ -1,0 +1,19 @@
+<<<<<<< SEARCH
+            if not isinstance(data, dict):
+                raise ValueError("model history must be a JSON object")
+=======
+            if not isinstance(data, dict):
+                raise TypeError("model history must be a JSON object")
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+                if not isinstance(key, str) or not isinstance(value, dict):
+                    raise ValueError("model history values must be objects")
+=======
+                if not isinstance(key, str) or not isinstance(value, dict):
+                    raise TypeError("model history values must be objects")
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+        except (OSError, ValueError):
+=======
+        except (OSError, ValueError, TypeError):
+>>>>>>> REPLACE

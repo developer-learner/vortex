@@ -835,3 +835,39 @@ memory Vortex allows, and engines that do not report this.
 - **AC-95:** WHILE `in_memory` is false, THE model list SHALL show "dropped"
   with a short explanation instead of "loaded". manual-only for the rendered
   text; the frozen test pins the page's structure.
+
+## A shorter model list that says when (v70)
+
+The operator approved a mock-up of the list on 2026-12-25. The Status column
+repeated what the dot and the button already say; what was missing is when a
+model was added and when it was last used.
+
+Why each file: `model_history.py` remembers the two dates; `app.py` records and
+reports them; `ui_model_style.py` and `ui_model_cells.py` hold the look and the
+cells of the list; `ui.py` puts them in the page.
+Expected time band: 15-30 minutes.
+
+Out of scope: changing how models are loaded, narrower layouts for phones, and
+dates for speed tests.
+
+- **AC-96:** THE model list SHALL have the columns Model, Publisher, Quant,
+  Runtime, Extras, Size, Context, Endpoint, Last used, Added and Actions, and no
+  Status column.
+- **AC-97:** THE dot beside a model's name SHALL tell its state (loaded, loading,
+  unloading, dropped or idle) by colour, by tooltip and to screen readers, blink
+  while the model unloads, and carry the tag "dropped" when its memory was freed.
+- **AC-98:** THE list SHALL show loaded and unloading models above the others,
+  whatever column it is sorted by, and sort Last used and Added newest first on
+  the first click, with empty values last.
+- **AC-99:** WHEN Vortex first sees a model, THE SYSTEM SHALL record that day as
+  the day it was added, keep it over restarts, and show it as "16 Aug ’26", or
+  "~19 Dec ’26" when the recorded date is approximate.
+- **AC-100:** WHEN a model finishes loading or answers a message with status 200,
+  THE SYSTEM SHALL record the time, write it at most once a minute per model, keep
+  it over restarts, and show it as "just now", "4m ago", "3h ago" or "6d ago", and
+  as a date after 30 days. A history that cannot be read or written never stops a
+  model and is never overwritten when unreadable.
+- **AC-101:** WHILE a model is loaded, THE Endpoint cell SHALL show its port with a
+  copy sign; a click copies the full chat address and shows a tick for a moment.
+- **AC-102:** THE Context column SHALL mark an estimated limit with "~" before it
+  ("~262K") and keep the explanation in its tooltip.

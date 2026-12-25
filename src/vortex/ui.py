@@ -1,7 +1,10 @@
 """Operator dashboard shell (router phase 2). Served at "/" by app.py;
 JS polls /api/* client-side."""
 
-UI_PAGE: str = """<!DOCTYPE html>
+from .ui_model_cells import MODEL_CELLS_JS
+from .ui_model_style import MODEL_CELLS_CSS
+
+_PAGE: str = """<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -159,8 +162,6 @@ tbody tr.empty td {
 .status-dot.loaded { background: var(--ok); }
 .status-dot.loading, .status-dot.unloading { background: var(--warn); }
 .status-dot.dropped { background: var(--warn); }
-/* Room for the longest state, so the model names stay put as it changes. */
-.state { display: inline-block; min-width: calc(10ch + 20px); white-space: nowrap; }
 .blink { animation: blink 1s ease-in-out infinite; }
 @keyframes blink { 50% { opacity: 0.2; } }
 @media (prefers-reduced-motion: reduce) { .blink { animation: none; } }
@@ -237,6 +238,7 @@ footer {
   text-align: center;
 }
 .rejected { color: #f0b429; margin: 8px 0; }
+/* model cells */
 </style>
 </head>
 <body>
@@ -272,7 +274,6 @@ footer {
   <table>
     <thead id="modelhead">
       <tr>
-        <th class="sortable" data-col="status">Status</th>
         <th class="sortable" data-col="model">Model</th>
         <th class="sortable" data-col="publisher">Publisher</th>
         <th class="sortable" data-col="quant">Quant</th>
@@ -281,11 +282,13 @@ footer {
         <th class="sortable" data-col="size">Size</th>
         <th class="sortable" data-col="context">Context</th>
         <th class="sortable" data-col="endpoint">Endpoint</th>
+        <th class="sortable" data-col="used">Last used</th>
+        <th class="sortable" data-col="added">Added</th>
         <th>Actions</th>
       </tr>
     </thead>
     <tbody id="rows">
-      <tr class="empty"><td colspan="10">loading…</td></tr>
+      <tr class="empty"><td colspan="11">loading…</td></tr>
     </tbody>
   </table>
   <section id="enginewrappers">
@@ -410,7 +413,8 @@ footer {
   var lastModels = [];
 
   function sortValue(m, col) {
-    if (col === "status") return m.state === "ready" ? 0 : (m.state === "loading" || m.state === "unloading") ? 1 : 2;
+    if (col === "used") return m.last_used;
+    if (col === "added") return m.added_on;
     if (col === "model") return String(m.display_name || m.public_id).toLowerCase();
     if (col === "publisher") return m.publisher ? String(m.publisher).toLowerCase() : null;
     if (col === "quant") return m.quant ? String(m.quant).toLowerCase() : null;
@@ -424,18 +428,17 @@ footer {
 
   function sortModels(models) {
     var col = modelSort.col, dir = modelSort.dir;
-    var list = models.map(function (m, i) { return { m: m, i: i, v: col ? sortValue(m, col) : null }; });
-    if (col) {
-      list.sort(function (a, b) {
-        if (a.v == null && b.v == null) return a.i - b.i;
-        if (a.v == null) return 1;
-        if (b.v == null) return -1;
-        var c = typeof a.v === "number" && typeof b.v === "number"
-          ? a.v - b.v
-          : String(a.v).localeCompare(String(b.v), undefined, { numeric: true });
-        return c !== 0 ? c * dir : a.i - b.i;
-      });
-    }
+    var list = models.map(function (m, i) { return { m: m, i: i, v: col ? sortValue(m, col) : null, top: m.state === "ready" || m.state === "unloading" }; });
+    list.sort(function (a, b) {
+      if (a.top !== b.top) return a.top ? -1 : 1;
+      if (a.v == null && b.v == null) return a.i - b.i;
+      if (a.v == null) return 1;
+      if (b.v == null) return -1;
+      var c = typeof a.v === "number" && typeof b.v === "number"
+        ? a.v - b.v
+        : String(a.v).localeCompare(String(b.v), undefined, { numeric: true });
+      return c !== 0 ? c * dir : a.i - b.i;
+    });
     return list.map(function (x) { return x.m; });
   }
 
@@ -460,7 +463,7 @@ footer {
     var th = e.target.closest ? e.target.closest("th.sortable") : null;
     if (!th) return;
     var col = th.getAttribute("data-col");
-    modelSort = modelSort.col === col ? { col: col, dir: -modelSort.dir } : { col: col, dir: 1 };
+    modelSort = modelSort.col === col ? { col: col, dir: -modelSort.dir } : { col: col, dir: (col === "used" || col === "added") ? -1 : 1 };
     try { localStorage.setItem(SORT_STORE, JSON.stringify(modelSort)); } catch (err) { /* ignore */ }
     renderRows(lastModels);
   });
@@ -476,7 +479,7 @@ footer {
     var label = contextLabel(m.ctx_size);
     if (m.ctx_source === "estimated") {
       return '<span title="Estimated, not confirmed by a running server">'
-        + label + ' <span class="dim">est.</span></span>';
+        + '<span class="dim">~</span>' + label + "</span>";
     }
     var title = m.ctx_source === "reported"
       ? "Reported by the running server"
@@ -495,13 +498,14 @@ footer {
     }
   }
 
+  // model cells
   function renderRows(models) {
     var rows = document.getElementById("rows");
     lastModels = models || [];
     markPending(lastModels);
     paintSortHeaders();
     if (!models || !models.length) {
-      rows.innerHTML = '<tr class="empty"><td colspan="10">no models in catalog</td></tr>';
+      rows.innerHTML = '<tr class="empty"><td colspan="11">no models in catalog</td></tr>';
       return;
     }
     models = sortModels(models);
@@ -511,9 +515,6 @@ footer {
       var loaded = m.state === "ready";
       var loading = m.state === "loading";
       var unloading = m.state === "unloading";
-      var dropped = loaded && m.in_memory === false;
-      var dotCls = dropped ? "dropped" : loaded ? "loaded" : loading ? "loading" : unloading ? "unloading" : "";
-      var dot = '<span class="status-dot ' + dotCls + '"></span>';
       var actBtn = "";
       if (loaded) {
         actBtn = '<button data-act="unload" data-id="' + esc(m.public_id) + '">unload</button>';
@@ -521,11 +522,7 @@ footer {
         actBtn = '<button data-act="load" data-id="' + esc(m.public_id) + '">load</button>';
       }
       html += "<tr>";
-      var stateCell = loading ? "loading…" : unloading ? "unloading…" : loaded ? "loaded" : "idle";
-      if (dropped) {
-        stateCell = '<span title="The model server freed this memory. It reloads on the next message if there is room.">'
-          + "dropped" + "</span>";
-      }
+      var stateCell = loading ? "loading…" : unloading ? "unloading…" : "";
       var phase = "";
       if (loading) actBtn = '<span class="progress">' + stateCell + "</span>";
       if (unloading) {
@@ -533,10 +530,8 @@ footer {
         phase = ' style="animation-delay:-' + (Date.now() % 1000) + 'ms"';
         actBtn = '<span class="progress blink"' + phase + ">" + stateCell + "</span>";
       }
-      html += '<td><span class="state' + (unloading ? " blink" : "") + '"' + phase + ">" + dot + stateCell + "</span></td>";
       // The id line is what clients send as "model"; the name above it is display-only.
-      html += '<td class="model">' + esc(m.display_name || m.public_id)
-        + '<span class="model-id">' + esc(m.public_id) + "</span></td>";
+      html += '<td class="model">' + nameCell(m, phase) + "</td>";
       html += "<td>" + (m.publisher ? esc(m.publisher) : '<span class="dim">—</span>') + "</td>";
       html += "<td>" + (m.quant ? esc(m.quant) : '<span class="dim">—</span>') + "</td>";
       html += '<td><span class="badge" title="engine: ' + esc(m.engine) + '">' + esc(m.runtime) + "</span></td>";
@@ -548,12 +543,9 @@ footer {
       html += "<td>" + (extraCell || '<span class="dim">—</span>') + "</td>";
       html += "<td>" + (m.ram_estimate_gb != null ? esc(m.ram_estimate_gb) + " GiB" : '<span class="dim">—</span>') + "</td>";
       html += "<td>" + contextCell(m) + "</td>";
-      var endpoint = m.chat_endpoint || ("http://localhost:" + m.port + "/v1/chat/completions");
-      var portCell = (loaded && m.port)
-        ? '<button type="button" class="port" data-copy="' + esc(endpoint) + '" '
-          + 'title="Copy endpoint: ' + esc(endpoint) + '">localhost:' + esc(m.port) + '</button>'
-        : '<span class="dim">—</span>';
-      html += "<td>" + portCell + "</td>";
+      html += "<td>" + endpointCell(m) + "</td>";
+      html += "<td>" + usedCell(m) + "</td>";
+      html += "<td>" + addedCell(m) + "</td>";
       var rmBtn = (m.origin === "local")
         ? '<button data-act="remove-model" data-id="' + esc(m.public_id) + '">Remove</button>'
         : "";
@@ -751,9 +743,8 @@ footer {
     if (copyBtn) {
       var endpoint = copyBtn.getAttribute("data-copy");
       var done = function () {
-        var prev = copyBtn.textContent;
-        copyBtn.textContent = "copied ✓";
-        setTimeout(function () { copyBtn.textContent = prev; }, 1200);
+        copyBtn.classList.add("copied");
+        setTimeout(function () { copyBtn.classList.remove("copied"); }, 1200);
       };
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(endpoint).then(done, function () { setError("Copy failed: " + endpoint); });
@@ -962,3 +953,5 @@ footer {
 </body>
 </html>
 """
+
+UI_PAGE: str = _PAGE.replace("/* model cells */\n", MODEL_CELLS_CSS).replace("  // model cells\n", MODEL_CELLS_JS)
