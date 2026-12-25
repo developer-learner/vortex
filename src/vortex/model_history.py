@@ -31,14 +31,14 @@ class ModelHistory:
                 return
             data = json.loads(path.read_text(encoding="utf-8"))
             if not isinstance(data, dict):
-                raise ValueError("model history must be a JSON object")
+                raise TypeError("model history must be a JSON object")
             loaded: dict[str, dict[str, object]] = {}
             for key, value in data.items():
                 if not isinstance(key, str) or not isinstance(value, dict):
-                    raise ValueError("model history values must be objects")
+                    raise TypeError("model history values must be objects")
                 loaded[key] = value
             self._rows = loaded
-        except (OSError, ValueError):
+        except (OSError, ValueError, TypeError):
             logger.exception("Could not read model history from %s", path)
             self._rows = {}
             self._path = None
