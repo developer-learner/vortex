@@ -1,0 +1,47 @@
+<<<<<<< SEARCH
+from collections.abc import Callable
+from pathlib import Path
+=======
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
+from pathlib import Path
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+from .restart import spawn_relauncher
+=======
+from .residency import Residency
+from .restart import spawn_relauncher
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    model_cache: dict[str, tuple[float, list[DiscoveredModel]]] = {}
+
+    app = FastAPI(title="Vortex", version="0.1.0")
+=======
+    model_cache: dict[str, tuple[float, list[DiscoveredModel]]] = {}
+
+    residency = Residency()
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        residency.start(
+            lambda: [e for e in catalog.entries if lifecycle.is_verified(e)],
+            lifecycle.occupying_pid,
+        )
+        try:
+            yield
+        finally:
+            residency.stop()
+
+    app = FastAPI(title="Vortex", version="0.1.0", lifespan=lifespan)
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+                "ctx_source": ctx_source,
+                "state": manager.entry_state(e, active_by_id.get(e.public_id)),
+=======
+                "ctx_source": ctx_source,
+                "in_memory": residency.view(e, occupant),
+                "state": manager.entry_state(e, active_by_id.get(e.public_id)),
+>>>>>>> REPLACE

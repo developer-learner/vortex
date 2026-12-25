@@ -1,30 +1,5 @@
 {
   "version": 1,
-  "erd_version": 67,
-  "tasks": [
-    {
-      "id": "T1",
-      "file": "src/vortex/context_estimate.py",
-      "depends_on": [],
-      "brief": "Two corrections in `src/vortex/context_estimate.py`.\n\n1. When a config.json has a \"text_config\" dict, try all the size keys in that\n   dict first, in their present order, and only then all of them in the outer\n   dict. {\"max_position_embeddings\": 77, \"text_config\": {\"model_max_length\":\n   262144}} gives 262144.\n2. In `estimated_limit`, after the paths it tries today, also look for the\n   files of a model known by its download name. The names are the item after\n   \"--model\" or \"-m\" when it is not an absolute path, then\n   `entry.upstream_alias or entry.public_id`. For each name, `folder` is the\n   name with every \"/\" replaced by \"--\"; skip a name that starts with \"/\".\n   Try these folders under `Path.home()`, read at call time, in this order:\n   - `.mtplx/models/<folder>`\n   - `.cache/huggingface/hub/models--<folder>/snapshots/<version>`, where\n     `<version>` is the stripped text of\n     `.cache/huggingface/hub/models--<folder>/refs/main`. Without that file\n     there is no current version, and the cache gives nothing for this name.\n\nEach folder is read by the function that already reads a model path. Put the\nlookup in a helper that takes one name and returns the list of folders. An\n`OSError` or `ValueError` while reading `refs/main` is logged with\n`logger.info` and gives nothing for that folder. Local variables are plain\nassignments whose types mypy infers.\n\nSelf-verify: [\"mtplx\", \"--model\", \"Owner/Pack\"] finds\n`~/.mtplx/models/Owner--Pack/config.json`; a name with no folder on disk gives\nNone; a \"--draft-model\" value is never used; ruff and mypy are clean.",
-      "contracts": [],
-      "tests": [
-        "tests/test_context_estimate.py::test_a_download_name_that_is_not_on_disk_gives_nothing",
-        "tests/test_context_estimate.py::test_a_model_launched_by_its_download_name",
-        "tests/test_context_estimate.py::test_any_text_model_key_wins_over_the_outer_config"
-      ]
-    },
-    {
-      "id": "T2",
-      "file": "src/vortex/ui.py",
-      "depends_on": [
-        "T1"
-      ],
-      "brief": "In `src/vortex/ui.py`, the page function `contextLabel(n)` shows 1048576 as\n\"1.0M\". Make its last line pass the one-decimal text through `Number(...)`\nbefore adding \"M\", so that 1048576 gives \"1M\" and 1500000 gives \"1.5M\". Sizes\nbelow one million stay as they are.\n\nSelf-verify: `contextLabel` still returns \"131K\" for 131072; ruff is clean.",
-      "contracts": [],
-      "tests": [
-        "tests/test_ui_context.py::test_whole_millions_carry_no_decimal"
-      ]
-    }
-  ]
+  "erd_version": 69,
+  "tasks": []
 }

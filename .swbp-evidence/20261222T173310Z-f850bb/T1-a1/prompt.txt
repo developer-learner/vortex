@@ -1,0 +1,54 @@
+Create `src/vortex/residency.py` with a one-line module docstring, a logger,
+one function and one class.
+
+Imports, in this order, one blank line between groups:
+- `from __future__ import annotations`
+- `import logging`, `import threading`, `from collections.abc import Callable, Iterable`
+- `from .catalog import CatalogEntry`, `from .context_limits import Occupant, OccupantOf`, `from .context_probe import _fetch_json`, `from .lifecycle import SCAN_UNKNOWN`
+
+1. `model_in_memory(entry: CatalogEntry) -> bool | None`. Only the engines
+   "omlx" and "mlx-dflash2" report this; every other engine gives None without
+   a request. Call `_fetch_json(url)`, which returns the parsed JSON or None,
+   with the url made of `entry.chat_endpoint` without its ending
+   "/v1/chat/completions" plus "/v1/models/status". In the "models" list of
+   that dict find the dict whose "id" equals `entry.upstream_alias or
+   entry.public_id`. Return its "loaded" value when that is a bool, except that
+   a row with "loaded" false and "is_loading" true gives None. Every other
+   answer gives None. Narrow JSON values with `isinstance`.
+2. Class `Residency` with `__init__(self, read=model_in_memory, interval:
+   float = 5.0)`; `read` is a `Callable` from one `CatalogEntry` to `bool |
+   None`. It keeps a dict public id -> (pid, answer) and a `threading.Event`
+   for stopping.
+   - `check(self, entries: Iterable[CatalogEntry], occupant: OccupantOf) ->
+     None`: for each entry get `pid = occupant(entry)`; when it is an `int`,
+     store (pid, `read(entry)`). An exception from `read` is logged with
+     `logger.exception` and stored as None.
+   - `view(self, entry: CatalogEntry, pid: Occupant) -> bool | None`: the
+     stored answer when one exists for this public id and `pid` equals its pid
+     or `pid is SCAN_UNKNOWN`; otherwise None.
+   - `start(self, entries: Callable, occupant: OccupantOf) -> None`: `entries`
+     takes no argument and returns a list of `CatalogEntry`; annotate it so.
+     Start one daemon thread and return. The thread repeats `check(entries(),
+     occupant)`, then waits `interval` seconds on the stop event, until that
+     event is set. An exception in one round is logged with `logger.exception`
+     and the next round still runs.
+   - `stop(self) -> None`: set the stop event.
+
+Self-verify: `check` with pid 7 and an answer False makes `view(entry, 7)`
+False and `view(entry, 8)` None; ruff and mypy are clean.
+
+Write EXACTLY one file: src/vortex/residency.py — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+Conventions for this Python file: type hints on every signature, never Any; stdlib logging for diagnostics (never print() as application logging; deliberate stdout/stderr at a CLI boundary is fine); pydantic for data shapes; domain errors get their own exception types, mapped to a transport error (e.g. HTTPException) only at the boundary; never a bare except; configuration from the environment, never a hardcoded secret.
+
+Reply with ONLY this, nothing before or after it:
+=== FILE: src/vortex/residency.py ===
+<the complete file content>
+=== END FILE ===
+Your reply's VERY FIRST line must be the === FILE: line — unless the brief
+cannot be done as written: then reply with exactly one line and nothing else,
+=== SPEC PROBLEM: <one sentence naming the problem> ===, which is always
+better than working around the brief and is never counted against you.
+Do not analyze,
+plan, or explain anything — every design decision is already made in the
+brief; transcribe it into working code immediately.

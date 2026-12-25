@@ -1,0 +1,11 @@
+<<<<<<< SEARCH
+    data = _fetch_json(url)
+    if data is None:
+        return None
+    models = data.get("models")
+=======
+    raw_data = _fetch_json(url)
+    if not isinstance(raw_data, dict):
+        return None
+    models = raw_data.get("models")
+>>>>>>> REPLACE

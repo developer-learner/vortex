@@ -1,0 +1,82 @@
+{
+  "final_ceiling": 100327990634,
+  "current_model_memory": 0,
+  "model_count": 6,
+  "loaded_count": 0,
+  "load_seconds_per_gb_estimate": 0.2086897655968874,
+  "load_time_observations": 1,
+  "models": [
+    {
+      "id": "GLM-5.3-Flash-UD-IQ2_XXS",
+      "loaded": false,
+      "is_loading": false,
+      "loading_started_at": null,
+      "actual_size": null,
+      "estimated_size": 102972999008,
+      "last_access": null,
+      "pinned": false,
+      "engine_type": "vlm",
+      "model_type": "vlm"
+    },
+    {
+      "id": "NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp",
+      "loaded": false,
+      "is_loading": false,
+      "loading_started_at": null,
+      "actual_size": null,
+      "estimated_size": 61358031171,
+      "last_access": null,
+      "pinned": false,
+      "engine_type": "vlm",
+      "model_type": "vlm"
+    },
+    {
+      "id": "Nemotron-3-Super-120B-A12B-UNCENSORED-JANG_2L",
+      "loaded": false,
+      "is_loading": false,
+      "loading_started_at": null,
+      "actual_size": null,
+      "estimated_size": 48832746076,
+      "last_access": null,
+      "pinned": false,
+      "engine_type": "batched",
+      "model_type": "llm"
+    },
+    {
+      "id": "RadixArk--Qwen3.8-27B-DSpark",
+      "loaded": false,
+      "is_loading": false,
+      "loading_started_at": null,
+      "actual_size": null,
+      "estimated_size": 3900459488,
+      "last_access": null,
+      "pinned": false,
+      "engine_type": "batched",
+      "model_type": "llm"
+    },
+    {
+      "id": "incoai--Qwen3.8-27B-DFlash2",
+      "loaded": false,
+      "is_loading": false,
+      "loading_started_at": null,
+      "actual_size": null,
+      "estimated_size": 4041258790,
+      "last_access": null,
+      "pinned": false,
+      "engine_type": "batched",
+      "model_type": "llm"
+    },
+    {
+      "id": "mlx-community--Qwen3.8-27B-4bit",
+      "loaded": false,
+      "is_loading": false,
+      "loading_started_at": null,
+      "actual_size": null,
+      "estimated_size": 16857268416,
+      "last_access": null,
+      "pinned": false,
+      "engine_type": "vlm",
+      "model_type": "vlm"
+    }
+  ]
+}

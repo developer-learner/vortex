@@ -54,15 +54,21 @@ class Runtime:
         self.pages_file.write_text(json.dumps(pages))
 
 
+def _end(runtimes: list[Runtime]) -> None:
+    """End every server these runtimes started. The interpreter's own path is left
+    out of the comparison: macOS reports a framework path, not sys.executable."""
+    commands = [r.entry.launch_command[1:] for r in runtimes]
+    for proc in psutil.process_iter(["cmdline"]):
+        if (proc.info["cmdline"] or [])[1:] in commands:
+            proc.kill()
+
+
 @pytest.fixture()
 def stop_after() -> Iterator[list[Runtime]]:
     """Whatever still listens on a test's ports afterwards is ended."""
     runtimes: list[Runtime] = []
     yield runtimes
-    commands = [r.entry.launch_command for r in runtimes]
-    for proc in psutil.process_iter(["cmdline"]):
-        if proc.info["cmdline"] in commands:
-            proc.kill()
+    _end(runtimes)
 
 
 def _client(folder: Path, *entries: CatalogEntry) -> TestClient:
