@@ -1,96 +1,22 @@
 {
   "version": 1,
-  "erd_version": 71,
+  "erd_version": 72,
   "tasks": [
     {
       "id": "T1",
-      "file": "src/vortex/model_history.py",
-      "depends_on": [],
-      "brief": "No source edits: the file is complete as it is. Self-verify: it is unchanged.",
-      "contracts": [
-        "src.vortex.model_history",
-        "src.vortex.model_history:ModelHistory"
-      ],
-      "tests": [
-        "tests/test_model_history.py::test_a_busy_model_is_written_at_most_once_a_minute",
-        "tests/test_model_history.py::test_a_failed_write_never_stops_a_model",
-        "tests/test_model_history.py::test_a_new_model_gets_todays_date_once",
-        "tests/test_model_history.py::test_a_recorded_approximate_date_is_kept",
-        "tests/test_model_history.py::test_an_unreadable_file_is_left_alone[[1]]",
-        "tests/test_model_history.py::test_an_unreadable_file_is_left_alone[{\"a\": 3}]",
-        "tests/test_model_history.py::test_an_unreadable_file_is_left_alone[{not json]",
-        "tests/test_model_history.py::test_it_is_all_there_after_a_restart",
-        "tests/test_model_history.py::test_without_a_file_it_only_remembers"
-      ]
-    },
-    {
-      "id": "T2",
       "file": "src/vortex/app.py",
-      "depends_on": [
-        "T1"
-      ],
-      "brief": "No source edits: the file is complete as it is. Self-verify: it is unchanged.",
+      "depends_on": [],
+      "brief": "In `src/vortex/app.py`:\n1. Import `random` from stdlib.\n2. In `chat_completions`, after parsing `body` and reading `model = body.get(\"model\")`:\n   - If `model != \"auto\"`, keep the exact existing behavior (catalog lookup, `entry_state` check -> 404, `X-Vortex-Model-Identity` check -> 409, forwarding, streaming/non-streaming response, `history.used`).\n   - If `model == \"auto\"`:\n     - Read `candidates = list(manager.client_ready())`. Never call `manager.load` or `manager.unload`.\n     - If `not candidates`: `raise HTTPException(status_code=503, detail=\"no_model_loaded\")`.\n     - Shuffle `candidates` in place with `random.shuffle(candidates)`.\n     - Try each `entry` in `candidates` in order with `forwarded = {**body, \"model\": entry.upstream_alias or entry.public_id}` (never log `body` or prompts):\n       - For `stream`: open stream via `client.send(client.build_request(\"POST\", entry.chat_endpoint, json=forwarded), stream=True)`. On `httpx.RequestError`, close `client` and continue to the next candidate. On `upstream.status_code != 200`, read and close `upstream` and `client`, then continue to the next candidate. On 200, call `history.used(entry.public_id)` and return `StreamingResponse` with `headers={\"Cache-Control\": \"no-cache\", \"X-Accel-Buffering\": \"no\", \"X-Vortex-Model\": entry.public_id}`.\n       - For non-streaming: `client.post(entry.chat_endpoint, json=forwarded, headers={\"Content-Type\": \"application/json\"})`. On `httpx.RequestError` or `upstream.status_code != 200`, continue to the next candidate. On 200, call `history.used(entry.public_id)`, parse `upstream.content` as JSON and if it is a `dict` set `\"model\"` to `entry.public_id` and re-encode as UTF-8 JSON, and return `Response(..., status_code=200, media_type=upstream.headers.get(\"content-type\", \"application/json\"), headers={\"X-Vortex-Model\": entry.public_id})`.\n     - If all candidates fail before answering starts, `raise HTTPException(status_code=502, detail=\"all loaded models failed\")` (or include the last transport error detail).\n\nSelf-verify: all tests in `tests/test_auto_model.py` and `tests/test_client_identity.py` pass; `ruff` and `mypy` are clean.",
       "contracts": [],
       "tests": [
-        "tests/test_model_history_api.py::test_a_running_vortex_dates_a_model_it_is_given",
-        "tests/test_model_history_api.py::test_loading_counts_as_use_and_survives_a_restart",
-        "tests/test_model_history_api.py::test_only_an_answered_message_counts_as_use[200-False]",
-        "tests/test_model_history_api.py::test_only_an_answered_message_counts_as_use[200-True]",
-        "tests/test_model_history_api.py::test_only_an_answered_message_counts_as_use[503-False]",
-        "tests/test_model_history_api.py::test_only_an_answered_message_counts_as_use[503-True]"
-      ]
-    },
-    {
-      "id": "T3",
-      "file": "src/vortex/ui_model_style.py",
-      "depends_on": [
-        "T2"
-      ],
-      "brief": "No source edits: the file is complete as it is. Self-verify: it is unchanged.",
-      "contracts": [
-        "src.vortex.ui_model_style",
-        "src.vortex.ui_model_style:COPY_ICONS",
-        "src.vortex.ui_model_style:MODEL_CELLS_CSS"
-      ],
-      "tests": []
-    },
-    {
-      "id": "T4",
-      "file": "src/vortex/ui_model_cells.py",
-      "depends_on": [
-        "T3"
-      ],
-      "brief": "No source edits: the file is complete as it is. Self-verify: it is unchanged.",
-      "contracts": [
-        "src.vortex.ui_model_cells",
-        "src.vortex.ui_model_cells:MODEL_CELLS_JS"
-      ],
-      "tests": []
-    },
-    {
-      "id": "T5",
-      "file": "src/vortex/ui.py",
-      "depends_on": [
-        "T2",
-        "T3",
-        "T4"
-      ],
-      "brief": "In `src/vortex/ui.py`, function `contextCell`, make one edit. The line\n\n      return '<span class=\"dim\">~</span>' + label;\n\nbecomes\n\n      return '<span title=\"Estimated, not confirmed by a running server\">'\n        + '<span class=\"dim\">~</span>' + label + \"</span>\";\n\nEverything else in the file stays as it is. Self-verify: the page text holds\n\"Estimated, not confirmed by a running server\" once; ruff is clean.",
-      "contracts": [],
-      "tests": [
-        "tests/test_ui_context.py::test_placeholder_rows_span_the_wider_table",
-        "tests/test_ui_context.py::test_the_cell_marks_estimates_and_unknowns",
-        "tests/test_ui_model_list.py::test_a_dot_beside_the_name_tells_the_state",
-        "tests/test_ui_model_list.py::test_added_shows_a_short_date_with_the_year",
-        "tests/test_ui_model_list.py::test_an_estimated_context_is_marked_with_a_tilde",
-        "tests/test_ui_model_list.py::test_dates_sort_newest_first_and_blanks_stay_last",
-        "tests/test_ui_model_list.py::test_last_used_counts_back_and_then_shows_the_date",
-        "tests/test_ui_model_list.py::test_loaded_models_come_first_whatever_the_sort",
-        "tests/test_ui_model_list.py::test_progress_shows_where_the_button_was_clicked",
-        "tests/test_ui_model_list.py::test_the_clicked_row_changes_before_the_server_list_does",
-        "tests/test_ui_model_list.py::test_the_columns_and_their_order",
-        "tests/test_ui_model_list.py::test_the_endpoint_box_shows_the_port_and_copies_the_address",
-        "tests/test_ui_residency.py::test_a_dropped_model_does_not_read_loaded"
+        "tests/test_auto_model.py::test_auto_picks_randomly_among_several_loaded_models",
+        "tests/test_auto_model.py::test_auto_picks_single_loaded_model_non_streaming",
+        "tests/test_auto_model.py::test_auto_picks_single_loaded_model_streaming",
+        "tests/test_auto_model.py::test_auto_retries_next_model_on_error_non_streaming",
+        "tests/test_auto_model.py::test_auto_retries_next_model_on_error_streaming",
+        "tests/test_auto_model.py::test_auto_returns_502_when_all_loaded_models_fail",
+        "tests/test_auto_model.py::test_auto_returns_503_when_no_models_loaded_and_never_loads",
+        "tests/test_auto_model.py::test_exact_id_and_identity_unchanged_alongside_auto"
       ]
     }
   ]
