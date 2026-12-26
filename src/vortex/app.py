@@ -177,9 +177,9 @@ def build_app(
                 entry: CatalogEntry,
                 stream_flag: bool,
                 request_body: dict[str, object],
-                client: httpx.AsyncClient,
             ) -> Response | None:
                 forwarded = {**request_body, "model": entry.upstream_alias or entry.public_id}
+                client = httpx.AsyncClient(timeout=httpx.Timeout(300.0))
                 if stream_flag:
                     try:
                         upstream_request = client.build_request(
@@ -187,10 +187,12 @@ def build_app(
                         )
                         upstream = await client.send(upstream_request, stream=True)
                     except httpx.RequestError:
+                        await client.aclose()
                         return None
                     if upstream.status_code != 200:
                         await upstream.aread()
                         await upstream.aclose()
+                        await client.aclose()
                         return None
                     history.used(entry.public_id)
 
@@ -200,6 +202,7 @@ def build_app(
                                 yield chunk
                         finally:
                             await upstream.aclose()
+                            await client.aclose()
 
                     return StreamingResponse(
                         passthrough(),
@@ -219,6 +222,8 @@ def build_app(
                         )
                     except httpx.RequestError:
                         return None
+                    finally:
+                        await client.aclose()
                     if upstream.status_code != 200:
                         return None
                     history.used(entry.public_id)
@@ -238,11 +243,10 @@ def build_app(
                         headers={"X-Vortex-Model": entry.public_id},
                     )
 
-            async with httpx.AsyncClient(timeout=httpx.Timeout(300.0)) as client:
-                for candidate_entry in candidates:
-                    result = await _try_candidate(candidate_entry, stream, body, client)
-                    if result is not None:
-                        return result
+            for candidate_entry in candidates:
+                result = await _try_candidate(candidate_entry, stream, body)
+                if result is not None:
+                    return result
             raise HTTPException(
                 status_code=502,
                 detail="all loaded models failed",
