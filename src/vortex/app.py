@@ -172,26 +172,26 @@ def build_app(
             if not candidates:
                 raise HTTPException(status_code=503, detail="no_model_loaded")
             random.shuffle(candidates)
-            last_error: str | None = None
-            for entry in candidates:
-                forwarded = {**body, "model": entry.upstream_alias or entry.public_id}
-                if stream:
-                    client = httpx.AsyncClient(timeout=httpx.Timeout(300.0))
+
+            async def _try_candidate(
+                entry: CatalogEntry,
+                stream_flag: bool,
+                request_body: dict[str, object],
+                client: httpx.AsyncClient,
+            ) -> Response | None:
+                forwarded = {**request_body, "model": entry.upstream_alias or entry.public_id}
+                if stream_flag:
                     try:
                         upstream_request = client.build_request(
                             "POST", entry.chat_endpoint, json=forwarded
                         )
                         upstream = await client.send(upstream_request, stream=True)
-                    except httpx.RequestError as exc:
-                        await client.aclose()
-                        last_error = f"upstream connection failed: {exc}"
-                        continue
+                    except httpx.RequestError:
+                        return None
                     if upstream.status_code != 200:
                         await upstream.aread()
                         await upstream.aclose()
-                        await client.aclose()
-                        last_error = f"upstream returned {upstream.status_code}"
-                        continue
+                        return None
                     history.used(entry.public_id)
 
                     async def passthrough() -> AsyncIterator[bytes]:
@@ -200,7 +200,6 @@ def build_app(
                                 yield chunk
                         finally:
                             await upstream.aclose()
-                            await client.aclose()
 
                     return StreamingResponse(
                         passthrough(),
@@ -213,18 +212,15 @@ def build_app(
                     )
                 else:
                     try:
-                        async with httpx.AsyncClient(timeout=httpx.Timeout(300.0)) as client:
-                            upstream = await client.post(
-                                entry.chat_endpoint,
-                                json=forwarded,
-                                headers={"Content-Type": "application/json"},
-                            )
-                    except httpx.RequestError as exc:
-                        last_error = f"upstream connection failed: {exc}"
-                        continue
+                        upstream = await client.post(
+                            entry.chat_endpoint,
+                            json=forwarded,
+                            headers={"Content-Type": "application/json"},
+                        )
+                    except httpx.RequestError:
+                        return None
                     if upstream.status_code != 200:
-                        last_error = f"upstream returned {upstream.status_code}"
-                        continue
+                        return None
                     history.used(entry.public_id)
                     try:
                         response_data: object = json.loads(upstream.content)
@@ -241,9 +237,15 @@ def build_app(
                         media_type=upstream.headers.get("content-type", "application/json"),
                         headers={"X-Vortex-Model": entry.public_id},
                     )
+
+            async with httpx.AsyncClient(timeout=httpx.Timeout(300.0)) as client:
+                for entry in candidates:
+                    result = await _try_candidate(entry, stream, body, client)
+                    if result is not None:
+                        return result
             raise HTTPException(
                 status_code=502,
-                detail=last_error or "all loaded models failed",
+                detail="all loaded models failed",
             )
 
         entry = catalog.by_public_id(model) if model else None
