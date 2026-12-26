@@ -871,3 +871,29 @@ dates for speed tests.
   copy sign; a click copies the full chat address and shows a tick for a moment.
 - **AC-102:** THE Context column SHALL mark an estimated limit with "~" before it
   ("~262K") and keep the explanation in its tooltip.
+
+## Let Vortex choose the model (v72)
+
+Local apps should be able to send `model: "auto"` to `POST /v1/chat/completions`
+so they depend on Vortex rather than a hardcoded model name.
+
+Why each file: `app.py` handles `POST /v1/chat/completions` and selects among
+`manager.client_ready()`.
+
+Out of scope: choosing by capability (images, long text, speed) and loading or
+unloading models on demand.
+
+- **AC-103:** WHEN `POST /v1/chat/completions` receives `model: "auto"`, THE
+  SYSTEM SHALL pick at random from loaded, verified models (`manager.client_ready()`)
+  without loading or unloading any model.
+- **AC-104:** WHEN `model: "auto"` and no loaded, verified model is available,
+  THE SYSTEM SHALL return HTTP 503 with `detail: "no_model_loaded"`.
+- **AC-105:** IF a picked model fails before answering starts (transport error
+  or non-200 upstream status), THEN THE SYSTEM SHALL try another loaded,
+  verified model, and return HTTP 502 if all loaded models fail.
+- **AC-106:** WHEN a `model: "auto"` request succeeds (streaming or non-streaming),
+  THE SYSTEM SHALL include `X-Vortex-Model: <public_id>` in the response
+  headers, set `"model": <public_id>` in non-streaming JSON responses, and
+  record usage for that model.
+- **AC-107:** Exact model IDs and `X-Vortex-Model-Identity` checks SHALL
+  continue to behave identically to v71.
