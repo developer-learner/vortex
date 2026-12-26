@@ -1,0 +1,25 @@
+(version 1)
+; Splash (the engine that runs Qwen4) behind macOS's own sandbox. It may answer programs on this Mac and nothing else.
+; Put on at launch by seal.py; every program Splash starts is held by the same rules. LISTEN, HOME, TMP, SPLASH, LMSTUDIO and HF are given there.
+(allow default)
+
+; no network at all, except to be asked on its own port
+(deny network*)
+(allow network-bind network-inbound (local ip (param "LISTEN")))
+(allow network-outbound (remote ip (param "LISTEN")))   ; it looks at its own port before starting
+(deny network-outbound (literal "/private/var/run/mDNSResponder"))   ; no looking up of internet names
+
+; nothing of the user's, except the models and Splash's own folder
+(deny file-read* (subpath (param "HOME")) (subpath "/Volumes") (subpath "/Users/Shared"))
+(allow file-read-metadata (path-ancestors (param "SPLASH")) (path-ancestors (param "LMSTUDIO")) (path-ancestors (param "HF")))
+(allow file-read* (subpath (param "SPLASH")) (subpath (param "LMSTUDIO")) (subpath (param "HF")))
+(deny file-write*)
+(allow file-write* (subpath (param "SPLASH")) (subpath (string-append (param "TMP") "/T")) (subpath (string-append (param "TMP") "/C/com.apple.metal")) (subpath (string-append (param "TMP") "/C/splash")) (literal "/dev/null") (literal "/dev/dtracehelper") (literal "/dev/tty"))
+
+; it may run only itself, and may not ask other apps to act for it
+(deny process-exec)
+(allow process-exec (subpath "/opt/homebrew/Cellar/splash") (subpath "/opt/homebrew/opt/splash") (literal "/opt/homebrew/bin/splash") (literal "/bin/sh") (literal "/bin/bash"))
+(deny appleevent-send)
+(deny mach-lookup (global-name-prefix "com.apple.coreservices.launchservicesd") (global-name-prefix "com.apple.lsd") (global-name "com.apple.pasteboard.1") (global-name "com.apple.securityd.xpc") (global-name "com.apple.SecurityServer") (global-name "com.apple.nsurlsessiond") (global-name "com.apple.dnssd.service"))
+(deny signal (target others))
+(allow signal (target same-sandbox))
