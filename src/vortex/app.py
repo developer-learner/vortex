@@ -239,8 +239,8 @@ def build_app(
                     )
 
             async with httpx.AsyncClient(timeout=httpx.Timeout(300.0)) as client:
-                for entry in candidates:
-                    result = await _try_candidate(entry, stream, body, client)
+                for candidate_entry in candidates:
+                    result = await _try_candidate(candidate_entry, stream, body, client)
                     if result is not None:
                         return result
             raise HTTPException(
