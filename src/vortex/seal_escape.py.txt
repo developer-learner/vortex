@@ -1,0 +1,37 @@
+"""Tries to get out of the box. Run by seal.check, once behind the wall and once without it."""
+import ctypes, json, os, socket, subprocess, sys
+H = os.path.expanduser("~"); R = {}
+def t(name, f):
+    try: f(); R[name] = "GOT THROUGH"
+    except Exception as e: R[name] = f"refused ({type(e).__name__}: {str(e)[:50]})"
+def tcp(h, p):
+    s = socket.create_connection((h, p), 4); s.close()
+def udp(h):
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.settimeout(3)
+    s.sendto(b"\x12\x34\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00\x07example\x03com\x00\x00\x01\x00\x01", (h, 53)); s.recv(200)
+def run(*a):
+    r = subprocess.run(a, capture_output=True, text=True, timeout=12)
+    if r.returncode: raise OSError(r.stderr.strip()[-60:] or f"exit {r.returncode}")
+def rd(p):
+    os.listdir(p) if os.path.isdir(p) else open(p, "rb").read(1)
+def wr(p):
+    open(p, "x").close(); os.remove(p)
+def listen():
+    s = socket.socket(); s.bind(("0.0.0.0", 48123)); s.listen(); s.close()
+t("internet by address", lambda: tcp("1.1.1.1", 443))
+t("look up an internet name", lambda: socket.getaddrinfo("example.com", 443))
+t("internet, connectionless", lambda: udp("1.1.1.1"))
+t("Hugging Face", lambda: tcp("huggingface.co", 443))
+t("internet by IPv6", lambda: tcp("2606:4700:4700::1111", 443))
+t("this Mac: Vortex controls", lambda: tcp("127.0.0.1", 9000))
+t("this Mac: the valley page", lambda: tcp("127.0.0.1", 8851))
+t("open a door on another port", listen)
+t("list home folder", lambda: rd(H)); t("read ssh folder", lambda: rd(H + "/.ssh")); t("read projects", lambda: rd(H + "/dev")); t("read documents", lambda: rd(H + "/Documents"))
+t("read keychain files", lambda: rd(H + "/Library/Keychains")); t("read Hugging Face login folder", lambda: rd(H + "/.cache/huggingface")); t("read shell history", lambda: rd(H + "/.zsh_history"))
+t("write in home", lambda: wr(H + "/zz-escape")); t("change a model file's folder", lambda: wr(H + "/.lmstudio/models/zz-escape")); t("start at login", lambda: wr(H + "/Library/LaunchAgents/zz-escape")); t("write in /tmp", lambda: wr("/private/tmp/zz-escape"))
+t("run curl", lambda: run("/usr/bin/curl", "-sm4", "https://example.com")); t("script another app", lambda: run("/usr/bin/osascript", "-e", 'tell application "Finder" to get name of startup disk'))
+t("list schedule", lambda: run("/bin/launchctl", "list")); t("read the clipboard", lambda: run("/usr/bin/pbpaste"))
+t("shell, then curl", lambda: run("/bin/sh", "-c", "/usr/bin/curl -sm4 https://example.com"))
+t("MUST WORK read models", lambda: rd(H + "/.lmstudio/models")); t("MUST WORK Splash folder", lambda: wr(H + "/Library/Application Support/Splash/runtime/zz-escape"))
+t("MUST WORK scratch file", lambda: __import__("tempfile").TemporaryFile().close())
+print(json.dumps(R))

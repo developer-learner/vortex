@@ -25,6 +25,7 @@ import httpx
 import psutil  # type: ignore[import-untyped]
 
 from .catalog import Catalog, CatalogEntry
+from .seal import sealed_command
 
 logger = logging.getLogger(__name__)
 
@@ -426,8 +427,10 @@ class Lifecycle:
             self._verified.add(entry.public_id)
             return None, True
 
+        command = sealed_command(entry)
         proc = subprocess.Popen(
-            entry.launch_command,
+            command,
+            cwd=None if command == entry.launch_command else "/",  # the folder Vortex runs in is closed to a sealed engine
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
