@@ -154,9 +154,17 @@ def build_app(
         try:
             body = await request.json()
         except (json.JSONDecodeError, UnicodeDecodeError):
-            return failure(400, "invalid_request", "Invalid JSON body.", "invalid JSON body")
+            return JSONResponse(
+                status_code=400,
+                content={"error": {"message": "invalid JSON body",
+                                   "type": "invalid_request_error"}},
+            )
         if not isinstance(body, dict):
-            return failure(400, "invalid_request", "Body must be a JSON object.", "body must be a JSON object")
+            return JSONResponse(
+                status_code=400,
+                content={"error": {"message": "body must be a JSON object",
+                                   "type": "invalid_request_error"}},
+            )
         model = body.get("model")
         stream = bool(body.get("stream", False))
 
@@ -208,6 +216,8 @@ def build_app(
                             await client.aclose()
                         return (upstream.status_code, upstream.content, upstream.headers.get("content-type", "application/json"))
 
+                    history.used(entry.public_id)
+
                     async def passthrough() -> AsyncIterator[bytes]:
                         try:
                             async for chunk in upstream.aiter_bytes():
@@ -233,8 +243,8 @@ def build_app(
                                 json=forwarded,
                                 headers={"Content-Type": "application/json"},
                             )
-                        except httpx.ReadTimeout as exc:
-                            raise HTTPException(status_code=504, detail=f"upstream read timeout: {exc}") from exc
+                        except httpx.ReadTimeout:
+                            return failure(504, "model_too_slow", "The model took too long to answer.", "upstream read timeout")
                         except httpx.RequestError:
                             return None
                     if upstream.status_code != 200:
