@@ -1,4 +1,4 @@
-# ERD-DELTA v77 — correct app.py after v76
+# ERD-DELTA v78 — correct app.py after v76, answers.py is finished
 
 ## Changed acceptance criteria
 
@@ -11,6 +11,9 @@ None.
 ## Changed files
 
 - `src/vortex/app.py` — EDIT: four small corrections in `chat_completions`.
+
+`src/vortex/answers.py` is finished and passed its tests in v76. It is in
+`no_edit_files`: it is checked again, not written again.
 
 Repair diagnosis for `src/vortex/app.py`: attempt 1 removed `history.used` from the streaming branch as well, left the non-streaming read timeout as an HTTPException, and replaced the two 400 replies.
 

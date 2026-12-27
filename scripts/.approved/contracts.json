@@ -1,10 +1,14 @@
 {
-  "erd_version": 77,
+  "erd_version": 78,
   "files": [
+    "src/vortex/answers.py",
     "src/vortex/app.py"
   ],
   "changed_files": [
     "src/vortex/app.py"
+  ],
+  "no_edit_files": [
+    "src/vortex/answers.py"
   ],
   "entry_points": [
     "src.vortex.ui",
@@ -91,7 +95,6 @@
     "src.vortex.answers:clean_answer",
     "src.vortex.answers:failure"
   ],
-  "no_edit_files": [],
   "externals": [
     {
       "id": "external:mtplx-pack-layout",
