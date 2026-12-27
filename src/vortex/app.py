@@ -30,6 +30,8 @@ from .catalog import Catalog, CatalogEntry, load_catalog, save_local_entries
 from .catalog_routes import register_catalog_routes
 from .context_limits import ContextLimits, cover_running
 from .discovery import DiscoveredModel, Wrapper, discover_wrappers
+from .engine_routes import engine_users, register_engine_routes
+from .engine_updates import EngineUpdates
 from .labels import publisher_for
 from .lifecycle import (
     SCAN_UNKNOWN,
@@ -71,6 +73,7 @@ def build_app(
     local_catalog_path: Path | None = None,
     speed_results_path: Path | None = None,
     history_path: Path | None = None,
+    engine_updates: EngineUpdates | None = None,
 ) -> FastAPI:
     if catalog is None:
         local_catalog_path = local_catalog_path or _REPO_ROOT / "config/catalog.local.json"
@@ -552,5 +555,6 @@ def build_app(
     register_speed_routes(
         app, catalog, manager, ops, speed_results_path or _REPO_ROOT / "data/speed-results.json"
     )
+    register_engine_routes(app, manager, engine_updates or EngineUpdates(engine_users(manager)))
 
     return app

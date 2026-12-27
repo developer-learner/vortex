@@ -1,0 +1,33 @@
+<<<<<<< SEARCH
+from .labels import publisher_for
+=======
+from .engine_routes import engine_users, register_engine_routes
+from .engine_updates import EngineUpdates
+from .labels import publisher_for
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    speed_results_path: Path | None = None,
+    history_path: Path | None = None,
+) -> FastAPI:
+=======
+    speed_results_path: Path | None = None,
+    history_path: Path | None = None,
+    engine_updates: EngineUpdates | None = None,
+) -> FastAPI:
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    register_speed_routes(
+        app, catalog, manager, ops, speed_results_path or _REPO_ROOT / "data/speed-results.json"
+    )
+
+    return app
+=======
+    register_speed_routes(
+        app, catalog, manager, ops, speed_results_path or _REPO_ROOT / "data/speed-results.json"
+    )
+    register_engine_routes(app, manager, engine_updates or EngineUpdates(engine_users(manager)))
+
+    return app
+>>>>>>> REPLACE
