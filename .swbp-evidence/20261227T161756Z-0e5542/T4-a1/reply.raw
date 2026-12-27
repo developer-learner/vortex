@@ -1,0 +1,16 @@
+<<<<<<< SEARCH
+        known_paths=(os.path.expanduser("~/.mtplx/bin/mtplx"),),
+        port=8001,
+    ),
+=======
+        known_paths=(os.path.expanduser("~/.mtplx/bin/mtplx"),),
+        port=8001,
+    ),
+    WrapperSpec(
+        name="splash",
+        kind="cli",
+        bin_names=("splash",),
+        known_paths=("/opt/homebrew/bin/splash",),
+        port=8301,
+    ),
+>>>>>>> REPLACE

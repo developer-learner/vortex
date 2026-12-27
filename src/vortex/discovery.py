@@ -63,6 +63,13 @@ WRAPPER_SPECS: tuple[WrapperSpec, ...] = (
         port=8001,
     ),
     WrapperSpec(
+        name="splash",
+        kind="cli",
+        bin_names=("splash",),
+        known_paths=("/opt/homebrew/bin/splash",),
+        port=8301,
+    ),
+    WrapperSpec(
         name="ollama",
         kind="cli",
         bin_names=("ollama",),
