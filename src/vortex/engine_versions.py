@@ -18,13 +18,13 @@ OMLX_APP = Path("/Applications/oMLX.app")
 
 __all__ = [
     "BREW",
-    "OMLX_APP",
-    "EngineError",
-    "Engine",
-    "EngineVersion",
     "ENGINES",
-    "run_command",
+    "OMLX_APP",
+    "Engine",
+    "EngineError",
+    "EngineVersion",
     "read_versions",
+    "run_command",
 ]
 
 
@@ -189,7 +189,7 @@ def read_versions(
             with open(info_plist_path, "rb") as fh:
                 plist_data = plistlib.load(fh)
             omlx_current = plist_data["CFBundleShortVersionString"]
-        except Exception:
+        except (OSError, plistlib.InvalidFileException, KeyError):
             logger.debug("Could not read oMLX Info.plist at %s", app / "Contents" / "Info.plist")
 
         omlx_newer = _version_tuple(omlx_latest) > _version_tuple(omlx_current)
