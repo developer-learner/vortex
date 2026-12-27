@@ -917,3 +917,41 @@ unloading models on demand.
   whose `in_memory` is `True` or `None`, and return HTTP 503 with
   `detail: "no_model_loaded"` if no eligible models remain. Exact-model requests
   SHALL remain unchanged (AC-93).
+
+## Clean answers and clear failures (v76)
+
+Vortex is the one AI provider for local apps: an app sends a request with
+`model: "auto"` and gets a usable answer or a plain reason. A model can spend
+its whole length limit on thinking and return an empty message with status 200
+(seen live 2026-12-27); that is not an answer. An app that needs one special
+model names it, and is told when it is not available.
+
+Why each file: `answers.py` holds the two small rules, away from the routing;
+`app.py` applies them in `POST /v1/chat/completions`.
+
+Out of scope: checking or changing the content of an answer, streamed answers
+(passed on as the model writes them), and the replies of a model asked by name.
+
+- **AC-111:** WHEN `model: "auto"` is answered without streaming, THE SYSTEM
+  SHALL remove a thinking block (`<think>...</think>` at the start, or text
+  that ends with `</think>` alone on its line) from each message's content. An
+  answer whose thinking already has its own field, and an answer that only
+  mentions the tags, SHALL stay unchanged.
+- **AC-112:** IF a non-streaming `model: "auto"` reply has status 200 but no
+  content, tool call, function call or refusal, or is not a JSON object, THEN
+  THE SYSTEM SHALL treat it as no answer: not record usage and try another
+  loaded model. IF the length limit caused it, THE SYSTEM SHALL not try another
+  model and SHALL name `max_tokens` in the failure. An upstream HTTP error
+  (AC-108) is reported before a missing answer.
+- **AC-113:** A failure that Vortex itself reports for `model: "auto"` SHALL
+  keep its status and `detail` and add `error` with `message`, `type`
+  "vortex_error" and `code`: `no_model_loaded` (503), `model_too_slow` (504),
+  `no_answer` (502) or `model_failed` (502).
+- **AC-114:** (Refines AC-107) WHEN a named model is not loaded, THE SYSTEM
+  SHALL return 404 with code `model_not_available` and never use another model.
+  A changed model (409, `model_changed`) and a model that cannot be reached or
+  breaks off its reply (502, `model_failed`) SHALL have the same shape, with
+  every connection closed. A named model's own reply is passed on unchanged.
+- **AC-115:** (Refines AC-113) A request body that is not a JSON object SHALL
+  keep its 400 reply with only `error`, of type "invalid_request_error". A
+  streamed automatic answer SHALL still record usage for its model (AC-106).

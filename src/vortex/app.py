@@ -25,6 +25,7 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.background import BackgroundTask
 
+from .answers import clean_answer, failure
 from .catalog import Catalog, CatalogEntry, load_catalog, save_local_entries
 from .catalog_routes import register_catalog_routes
 from .context_limits import ContextLimits, cover_running
@@ -179,7 +180,7 @@ def build_app(
             else:
                 candidates = []
             if not candidates:
-                raise HTTPException(status_code=503, detail="no_model_loaded")
+                return failure(503, "no_model_loaded", "No model is loaded in Vortex.", "no_model_loaded")
             random.shuffle(candidates)
 
             last_http_error: tuple[int, bytes, str] | None = None
@@ -188,7 +189,7 @@ def build_app(
                 entry: CatalogEntry,
                 stream_flag: bool,
                 request_body: dict[str, object],
-            ) -> Response | tuple[int, bytes, str] | None:
+            ) -> Response | tuple[int, bytes, str] | str | None:
                 forwarded = {**request_body, "model": entry.upstream_alias or entry.public_id}
                 if stream_flag:
                     client = httpx.AsyncClient(timeout=httpx.Timeout(300.0))
@@ -197,23 +198,24 @@ def build_app(
                             "POST", entry.chat_endpoint, json=forwarded
                         )
                         upstream = await client.send(upstream_request, stream=True)
-                    except httpx.ReadTimeout as exc:
+                    except httpx.ReadTimeout:
                         await client.aclose()
-                        raise HTTPException(status_code=504, detail=f"upstream read timeout: {exc}") from exc
+                        return failure(504, "model_too_slow", "The model took too long to answer.", "upstream read timeout")
                     except httpx.RequestError:
                         await client.aclose()
                         return None
                     if upstream.status_code != 200:
                         try:
                             await upstream.aread()
-                        except httpx.ReadTimeout as exc:
-                            raise HTTPException(status_code=504, detail=f"upstream read timeout: {exc}") from exc
+                        except httpx.ReadTimeout:
+                            return failure(504, "model_too_slow", "The model took too long to answer.", "upstream read timeout")
                         except httpx.RequestError:
                             return None
                         finally:
                             await upstream.aclose()
                             await client.aclose()
                         return (upstream.status_code, upstream.content, upstream.headers.get("content-type", "application/json"))
+
                     history.used(entry.public_id)
 
                     async def passthrough() -> AsyncIterator[bytes]:
@@ -241,50 +243,55 @@ def build_app(
                                 json=forwarded,
                                 headers={"Content-Type": "application/json"},
                             )
-                        except httpx.ReadTimeout as exc:
-                            raise HTTPException(status_code=504, detail=f"upstream read timeout: {exc}") from exc
+                        except httpx.ReadTimeout:
+                            return failure(504, "model_too_slow", "The model took too long to answer.", "upstream read timeout")
                         except httpx.RequestError:
                             return None
                     if upstream.status_code != 200:
                         return (upstream.status_code, upstream.content, upstream.headers.get("content-type", "application/json"))
-                    history.used(entry.public_id)
                     try:
                         response_data: object = json.loads(upstream.content)
                     except (json.JSONDecodeError, UnicodeDecodeError):
                         response_data = None
-                    if isinstance(response_data, dict):
-                        response_data["model"] = entry.public_id
-                        encoded = json.dumps(response_data).encode("utf-8")
-                    else:
-                        encoded = upstream.content
+                    if not isinstance(response_data, dict):
+                        return "blank"
+                    problem = clean_answer(response_data)
+                    if problem is not None:
+                        return problem
+                    history.used(entry.public_id)
+                    response_data["model"] = entry.public_id
                     return Response(
-                        content=encoded,
+                        content=json.dumps(response_data).encode("utf-8"),
                         status_code=200,
                         media_type=upstream.headers.get("content-type", "application/json"),
                         headers={"X-Vortex-Model": entry.public_id},
                     )
 
+            no_answer = False
             for candidate_entry in candidates:
                 result = await _try_candidate(candidate_entry, stream, body)
                 if isinstance(result, tuple):
                     last_http_error = result
+                elif result == "cut_off":
+                    return failure(502, "no_answer", "The model reached the length limit before it answered. Raise max_tokens.", "no answer before the length limit")
+                elif isinstance(result, str):
+                    no_answer = True
                 elif result is not None:
                     return result
             if last_http_error is not None:
                 return Response(content=last_http_error[1], status_code=last_http_error[0], media_type=last_http_error[2])
-            raise HTTPException(
-                status_code=502,
-                detail="all loaded models failed",
-            )
+            if no_answer:
+                return failure(502, "no_answer", "The model gave an empty answer.", "no answer from any loaded model")
+            return failure(502, "model_failed", "No loaded model could be reached.", "all loaded models failed")
 
         entry = catalog.by_public_id(model) if model else None
         if entry is None or manager.entry_state(entry, ops.active_for(entry.public_id)) != "ready":
-            raise HTTPException(status_code=404, detail=f"model {model!r} is not loaded")
+            return failure(404, "model_not_available", f"Model {model!r} is not available: it is not loaded in Vortex.", f"model {model!r} is not loaded")
         identity_header = request.headers.get("X-Vortex-Model-Identity")
         if identity_header is not None:
             expected = describe_model(entry)["identity"]
             if identity_header != expected:
-                raise HTTPException(status_code=409, detail="model_changed")
+                return failure(409, "model_changed", "The loaded model is not the one asked for.", "model_changed")
         # The client addresses the model by its public_id; the runtime knows it
         # by its own upstream_alias. Remap before forwarding (both paths).
         forwarded = {**body, "model": entry.upstream_alias or entry.public_id}
@@ -301,13 +308,17 @@ def build_app(
                 upstream = await client.send(upstream_request, stream=True)
             except httpx.RequestError as exc:
                 await client.aclose()
-                raise HTTPException(status_code=502, detail=f"upstream connection failed: {exc}") from exc
+                return failure(502, "model_failed", "The model could not be reached.", f"upstream connection failed: {exc}")
             if upstream.status_code != 200:
-                await upstream.aread()
+                try:
+                    await upstream.aread()
+                except httpx.RequestError as exc:
+                    return failure(502, "model_failed", "The model stopped while replying.", f"upstream connection failed: {exc}")
+                finally:
+                    await upstream.aclose()
+                    await client.aclose()
                 content, status = upstream.content, upstream.status_code
                 media = upstream.headers.get("content-type", "application/json")
-                await upstream.aclose()
-                await client.aclose()
                 return Response(content=content, status_code=status, media_type=media)
 
             history.used(entry.public_id)
@@ -330,7 +341,7 @@ def build_app(
             async with httpx.AsyncClient(timeout=httpx.Timeout(300.0)) as client:
                 upstream = await client.post(entry.chat_endpoint, json=forwarded, headers={"Content-Type": "application/json"})
         except httpx.RequestError as exc:
-            raise HTTPException(status_code=502, detail=f"upstream connection failed: {exc}") from exc
+            return failure(502, "model_failed", "The model could not be reached.", f"upstream connection failed: {exc}")
         if upstream.status_code == 200:
             history.used(entry.public_id)
         return Response(

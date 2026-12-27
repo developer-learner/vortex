@@ -1,12 +1,15 @@
 {
-  "erd_version": 75,
+  "erd_version": 79,
   "files": [
+    "src/vortex/answers.py",
     "src/vortex/app.py"
   ],
   "changed_files": [
     "src/vortex/app.py"
   ],
-  "no_edit_files": [],
+  "no_edit_files": [
+    "src/vortex/answers.py"
+  ],
   "entry_points": [
     "src.vortex.ui",
     "src.vortex.ui:UI_PAGE",
@@ -87,7 +90,10 @@
     "src.vortex.ui_model_style:MODEL_CELLS_CSS",
     "src.vortex.ui_model_style:COPY_ICONS",
     "src.vortex.ui_model_cells",
-    "src.vortex.ui_model_cells:MODEL_CELLS_JS"
+    "src.vortex.ui_model_cells:MODEL_CELLS_JS",
+    "src.vortex.answers",
+    "src.vortex.answers:clean_answer",
+    "src.vortex.answers:failure"
   ],
   "externals": [
     {

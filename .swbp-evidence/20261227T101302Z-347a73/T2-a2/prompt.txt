@@ -1,0 +1,242 @@
+
+### existing (src/vortex/answers.py)
+```
+"""Utilities for extracting and cleaning answers from LLM API responses."""
+
+from __future__ import annotations
+
+import re
+
+from fastapi.responses import JSONResponse
+
+_LONE_END = re.compile(r"^[ \t]*</think>[ \t]*$", re.MULTILINE)
+
+
+def _without_thinking(text: str) -> str:
+    """Strip <think>…</think> blocks and stray closing tags from text."""
+    if text.lstrip().startswith("<think>"):
+        return text.partition("</think>")[2].lstrip()
+    match = _LONE_END.search(text)
+    if match is None:
+        return text
+    before = text[: match.start()]
+    if "<think>" in before:
+        return text
+    return text[match.end() :].lstrip()
+
+
+def clean_answer(data: dict[str, object]) -> str | None:
+    """Clean choice contents in *data* in place.
+
+    Returns ``None`` when a usable answer exists, ``"cut_off"`` when the
+    model hit the length limit, or ``"blank"`` otherwise.
+    """
+    choices_raw = data.get("choices")
+    has_length_finish = False
+
+    if not isinstance(choices_raw, list):
+        return "blank"
+
+    found_answer = False
+
+    for item in choices_raw:
+        if not isinstance(item, dict):
+            continue
+
+        finish_reason = item.get("finish_reason")
+        if isinstance(finish_reason, str) and finish_reason == "length":
+            has_length_finish = True
+
+        message = item.get("message")
+        if not isinstance(message, dict):
+            continue
+
+        reasoning = message.get("reasoning_content") or message.get("reasoning")
+        content = message.get("content")
+        if isinstance(content, str) and not reasoning:
+            cleaned = _without_thinking(content)
+            message["content"] = cleaned
+            content = cleaned
+
+        if isinstance(content, str) and content.strip():
+            found_answer = True
+        elif isinstance(content, list) and len(content) > 0:
+            found_answer = True
+        elif message.get("tool_calls") or message.get("function_call") or message.get("refusal"):
+            found_answer = True
+
+    if found_answer:
+        return None
+    if has_length_finish:
+        return "cut_off"
+    return "blank"
+
+
+def failure(
+    status: int, code: str, message: str, detail: str
+) -> JSONResponse:
+    """Build a structured error ``JSONResponse``."""
+    return JSONResponse(
+        status_code=status,
+        content={
+            "detail": detail,
+            "error": {
+                "message": message,
+                "type": "vortex_error",
+                "code": code,
+            },
+        },
+    )
+```
+Create `src/vortex/answers.py` with a one-line module docstring. Imports:
+`from __future__ import annotations`, then `import re`, then
+`from fastapi.responses import JSONResponse`.
+
+1. Module constant `_LONE_END = re.compile(r"^[ \t]*</think>[ \t]*$", re.MULTILINE)`.
+2. `_without_thinking(text: str) -> str`. When `text.lstrip()` starts with
+   "<think>", return `text.partition("</think>")[2].lstrip()` (this is "" when
+   the block never ends). Otherwise search `_LONE_END` in `text`; when nothing
+   is found, or "<think>" occurs in `text` before the match, return `text`
+   unchanged. Otherwise return the text after the match, with `.lstrip()`.
+3. `clean_answer(data: dict[str, object]) -> str | None` changes `data` in place
+   and returns None when it holds an answer, else "cut_off" or "blank".
+   - `data.get("choices")` counts only when it is a list; skip an item that is
+     not a dict. Remember whether any choice has "finish_reason" equal to
+     "length", also when its message is missing.
+   - A choice's "message" counts only when it is a dict. When its "content" is a
+     str and neither message.get("reasoning_content") nor
+     message.get("reasoning") is truthy, store `_without_thinking(content)` back
+     as "content". Go through every choice; do not stop at the first good one.
+   - A message is an answer when its content is a str that is not empty after
+     `.strip()`, or a non-empty list, or when "tool_calls", "function_call" or
+     "refusal" is truthy.
+   - Return None when any message is an answer; else "cut_off" when a choice
+     ended with "length"; else "blank".
+4. `failure(status: int, code: str, message: str, detail: str) -> JSONResponse`
+   returns `JSONResponse(status_code=status, content=...)` where the content is
+   a dict with "detail": detail and "error": a dict with "message": message,
+   "type": "vortex_error", "code": code.
+
+Narrow JSON values with `isinstance`. Self-verify: content "<think>a</think>b"
+becomes "b"; content None with finish_reason "length" gives "cut_off"; ruff and
+mypy are clean.
+
+Write EXACTLY one file: src/vortex/answers.py — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+The previous attempt failed with: lint failed (D-74): /home/lima.guest/swbp-runs/vortex-answers/20261227T101147Z-efd5a0/ws/src/vortex/answers.py:58:9: SIM114 Combine `if` branches using logical `or` operator /home/lima.guest/swbp-runs/vortex-answers/20261227T101147Z-efd5a0/ws/src/vortex/answers.py:60:9: SIM114 Combine `if` branches using logical `or` operator.
+
+That attempt changed the file like this (unified diff) — do not repeat a change that did not fix the failure:
+diff --git a/src/vortex/answers.py b/src/vortex/answers.py
+new file mode 100644
+index 0000000..78e5607
+--- /dev/null
++++ b/src/vortex/answers.py
+@@ -0,0 +1,86 @@
++"""Utilities for extracting and cleaning answers from LLM API responses."""
++
++from __future__ import annotations
++
++import re
++
++from fastapi.responses import JSONResponse
++
++_LONE_END = re.compile(r"^[ \t]*</think>[ \t]*$", re.MULTILINE)
++
++
++def _without_thinking(text: str) -> str:
++    """Strip <think>…</think> blocks and stray closing tags from text."""
++    if text.lstrip().startswith("<think>"):
++        return text.partition("</think>")[2].lstrip()
++    match = _LONE_END.search(text)
++    if match is None:
++        return text
++    before = text[: match.start()]
++    if "<think>" in before:
++        return text
++    return text[match.end() :].lstrip()
++
++
++def clean_answer(data: dict[str, object]) -> str | None:
++    """Clean choice contents in *data* in place.
++
++    Returns ``None`` when a usable answer exists, ``"cut_off"`` when the
++    model hit the length limit, or ``"blank"`` otherwise.
++    """
++    choices_raw = data.get("choices")
++    has_length_finish = False
++
++    if not isinstance(choices_raw, list):
++        return "blank"
++
++    found_answer = False
++
++    for item in choices_raw:
++        if not isinstance(item, dict):
++            continue
++
++        finish_reason = item.get("finish_reason")
++        if isinstance(finish_reason, str) and finish_reason == "length":
++            has_length_finish = True
++
++        message = item.get("message")
++        if not isinstance(message, dict):
++            continue
++
++        reasoning = message.get("reasoning_content") or message.get("reasoning")
++        content = message.get("content")
++        if isinstance(content, str) and not reasoning:
++            cleaned = _without_thinking(content)
++            message["content"] = cleaned
++            content = cleaned
++
++        if isinstance(content, str) and content.strip():
++            found_answer = True
++        elif isinstance(content, list) and len(content) > 0:
++            found_answer = True
++        elif message.get("tool_calls") or message.get("function_call") or message.get("refusal"):
++            found_answer = True
++
++    if found_answer:
++        return None
++    if has_length_finish:
++        return "cut_off"
++    return "blank"
++
++
++def failure(
++    status: int, code: str, message: str, detail: str
++) -> JSONResponse:
++    """Build a structured error ``JSONResponse``."""
++    return JSONResponse(
++        status_code=status,
++        content={
++            "detail": detail,
++            "error": {
++                "message": message,
++                "type": "vortex_error",
++                "code": code,
++            },
++        },
++    )
+\ No newline at end of file Fix the cause, do not just retry the same content. NOTE: the file may already contain a previous attempt's partial work — its CURRENT content is the file block already in this message (you have no tools; do not try to read or open anything), so find the SMALLEST remaining delta that satisfies the brief, and emit only that; if the file already satisfies the brief, reply === NO CHANGES ===. Do not re-describe or re-apply work that is already present.
+
+Conventions for this Python file: type hints on every signature, never Any; stdlib logging for diagnostics (never print() as application logging; deliberate stdout/stderr at a CLI boundary is fine); pydantic for data shapes; domain errors get their own exception types, mapped to a transport error (e.g. HTTPException) only at the boundary; never a bare except; configuration from the environment, never a hardcoded secret.
+
+This file already defines and wires: function _without_thinking; function clean_answer; function failure. Keep every one of them working unless the brief says to remove or change it.
+
+Reply with ONLY edit blocks in this exact format, nothing else:
+<<<<<<< SEARCH
+(an EXACT, character-for-character copy of a short existing section — 3 to 10 lines)
+=======
+(that same section with the change applied)
+>>>>>>> REPLACE
+Rules:
+- Each SEARCH must appear EXACTLY ONCE in the file. Copy it verbatim — same spaces, same quotes.
+- Several small blocks, not one big one. Do not touch code outside your blocks. Do not reformat or reorder anything.
+- Never include any line containing a think tag in a SEARCH section — anchor on nearby tag-free lines instead.
+- In new code, never write the think tag as one literal string — construct it by concatenation, e.g. '<' + 'think>'.
+- If the file already satisfies the brief, reply with exactly this line and nothing else: === NO CHANGES ===
+- If the brief cannot be done as written (it contradicts the file or itself, names something that does not exist, or could only pass by faking a result), reply with exactly one line and nothing else: === SPEC PROBLEM: <one sentence naming the problem> === — reporting is always better than working around the brief, and is never counted against you.
+- Verify each SEARCH against the file one more time before answering.
+- Your reply's VERY FIRST line must be '<<<<<<< SEARCH' (or the NO CHANGES or SPEC PROBLEM line). Do not analyze, plan, or explain anything — every design decision is already made in the brief. Prose before the blocks burns your output budget and truncates the edit mid-block.
+- Every block must be COMPLETE working code — never a stub, placeholder, or '...' body. If the brief needs a new function, write its full body in the block.

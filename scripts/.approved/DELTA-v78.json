@@ -1,0 +1,23 @@
+{
+  "changed_contract_ids": [],
+  "changed_tests": [],
+  "retired_tests": [],
+  "verdict_only_tests": [],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/vortex/app.py"
+  ],
+  "inventory_files": [
+    "src/vortex/answers.py",
+    "src/vortex/app.py"
+  ],
+  "file_rules": {
+    "smoke_checks": {},
+    "no_edit_files": [
+      "src/vortex/answers.py"
+    ],
+    "prototype_refs": {},
+    "modules": {}
+  }
+}

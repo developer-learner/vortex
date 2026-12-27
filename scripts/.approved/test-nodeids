@@ -14,6 +14,51 @@ tests/test_anneal_retry.py::test_anneal_still_rejects_a_completion_without_choic
 tests/test_anneal_retry.py::test_anneal_probe_sends_the_real_model_id
 tests/test_anneal_retry.py::test_harmonic_ready_probes_with_alias_then_public_id
 tests/test_anneal_retry.py::test_anneal_bounds_are_bounded
+tests/test_answers.py::test_thinking_is_taken_out_of_the_answer[<think>secret plan</think>\n\nblue-blue]
+tests/test_answers.py::test_thinking_is_taken_out_of_the_answer[\n <think>\nsecret\n</think>\nblue\n-blue\n]
+tests/test_answers.py::test_thinking_is_taken_out_of_the_answer[secret plan\n</think>\n\nblue-blue]
+tests/test_answers.py::test_thinking_is_taken_out_of_the_answer[<think></think>blue-blue]
+tests/test_answers.py::test_an_ordinary_answer_is_not_changed[blue]
+tests/test_answers.py::test_an_ordinary_answer_is_not_changed[  blue\n]
+tests/test_answers.py::test_an_ordinary_answer_is_not_changed[End the block with `</think>` and go on.]
+tests/test_answers.py::test_an_ordinary_answer_is_not_changed[Models write <think> first, then\n</think>\nafter it.]
+tests/test_answers.py::test_an_answer_with_separate_thinking_is_not_changed
+tests/test_answers.py::test_no_answer_is_reported_with_its_cause[None]
+tests/test_answers.py::test_no_answer_is_reported_with_its_cause[]
+tests/test_answers.py::test_no_answer_is_reported_with_its_cause[ \n]
+tests/test_answers.py::test_no_answer_is_reported_with_its_cause[<think>only thinking</think>\n]
+tests/test_answers.py::test_no_answer_is_reported_with_its_cause[<think>never ended]
+tests/test_answers.py::test_a_reply_without_a_message_is_blank[data0]
+tests/test_answers.py::test_a_reply_without_a_message_is_blank[data1]
+tests/test_answers.py::test_a_reply_without_a_message_is_blank[data2]
+tests/test_answers.py::test_a_reply_without_a_message_is_blank[data3]
+tests/test_answers.py::test_a_reply_without_a_message_is_blank[data4]
+tests/test_answers.py::test_a_tool_call_a_refusal_and_parts_are_answers[message0]
+tests/test_answers.py::test_a_tool_call_a_refusal_and_parts_are_answers[message1]
+tests/test_answers.py::test_a_tool_call_a_refusal_and_parts_are_answers[message2]
+tests/test_answers.py::test_a_tool_call_a_refusal_and_parts_are_answers[message3]
+tests/test_answers.py::test_one_good_choice_is_enough_and_every_choice_is_cleaned
+tests/test_answers.py::test_a_failure_has_one_shape
+tests/test_answers_api.py::test_auto_takes_the_thinking_out_of_the_answer
+tests/test_answers_api.py::test_auto_asks_the_next_model_when_one_gives_no_answer[{"model": "up", "choices": [{"message": {"role": "assistant", "content": null}, "finish_reason": "stop"}]}]
+tests/test_answers_api.py::test_auto_asks_the_next_model_when_one_gives_no_answer[{"model": "up", "choices": [{"message": {"role": "assistant", "content": "<think>only this</think>"}, "finish_reason": "stop"}]}]
+tests/test_answers_api.py::test_auto_asks_the_next_model_when_one_gives_no_answer[not json]
+tests/test_answers_api.py::test_auto_asks_the_next_model_when_one_gives_no_answer[[]]
+tests/test_answers_api.py::test_auto_says_so_when_no_model_gives_an_answer
+tests/test_answers_api.py::test_auto_does_not_ask_again_when_the_length_limit_left_no_answer
+tests/test_answers_api.py::test_a_refusal_with_a_status_is_told_before_a_missing_answer
+tests/test_answers_api.py::test_nothing_loaded_has_the_common_shape
+tests/test_answers_api.py::test_a_model_that_drops_every_connection_has_the_common_shape
+tests/test_answers_api.py::test_a_slow_model_has_the_common_shape[False]
+tests/test_answers_api.py::test_a_slow_model_has_the_common_shape[True]
+tests/test_answers_api.py::test_a_named_model_that_is_not_loaded_is_never_replaced[False]
+tests/test_answers_api.py::test_a_named_model_that_is_not_loaded_is_never_replaced[True]
+tests/test_answers_api.py::test_a_named_model_that_changed_has_the_common_shape
+tests/test_answers_api.py::test_a_named_model_that_fails_midway_is_reported_and_closed[False]
+tests/test_answers_api.py::test_a_named_model_that_fails_midway_is_reported_and_closed[True]
+tests/test_answers_api.py::test_a_named_models_own_reply_is_passed_on_untouched
+tests/test_answers_api.py::test_a_malformed_request_keeps_its_own_error[{not json]
+tests/test_answers_api.py::test_a_malformed_request_keeps_its_own_error[[1, 2]]
 tests/test_auto_model.py::test_auto_picks_single_loaded_model_non_streaming
 tests/test_auto_model.py::test_auto_picks_single_loaded_model_streaming
 tests/test_auto_model.py::test_auto_picks_randomly_among_several_loaded_models

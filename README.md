@@ -22,6 +22,25 @@ families, estimate RAM, evict, or own processes.
 
 ## Surfaces
 
+### Use any loaded model (the default for a new app)
+
+`POST http://127.0.0.1:9000/v1/chat/completions` in the usual OpenAI chat format,
+with `"model": "auto"`. Say in the messages how the answer should look. Vortex
+picks a loaded model, tries another if it fails, and names the one that answered
+in the `X-Vortex-Model` header. An app that needs one special model sends its id.
+
+| `error.code` | Status | What the app does |
+|---|---|---|
+| `no_model_loaded` | 503 | try again later |
+| `model_not_available` | 404 | stop: the named model is not loaded |
+| `model_too_slow` | 504 | try again later, or ask for less |
+| `no_answer` | 502 | raise `max_tokens`, or try again |
+| `model_failed` | 502 | try again later |
+
+A model's own refusal (such as a request that is too long) comes back with its
+own status and text. The app still handles Vortex being off, and still checks
+that an answer is what it asked for.
+
 ### Keep a client's chosen model
 
 1. Discover ready models with `GET /v1/models`. Show the user `display_name`,
