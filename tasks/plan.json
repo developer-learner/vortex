@@ -1,15 +1,33 @@
 {
-  "version": 2,
-  "erd_version": 87,
+  "version": 3,
+  "erd_version": 88,
   "tasks": [
+    {
+      "id": "T1",
+      "file": "src/vortex/engine_cells.py",
+      "depends_on": [],
+      "brief": "Create `src/vortex/engine_cells.py` with exactly this content:\n```python\n\"\"\"What an engine shows in the Engine wrappers table: version, latest, tick box, status.\"\"\"\n\n__all__ = [\"ENGINE_CELLS_JS\"]\n\nENGINE_CELLS_JS: str = r\"\"\"  function engineOf(w) {\n    var name = w.name === \"llama-server\" ? \"llama.cpp\" : w.name;\n    return engineView.engines.filter(function(e) { return e.name === name; })[0];\n  }\n\n  function listedEngines() {\n    return wrapperList.map(engineOf).filter(Boolean);\n  }\n\n  function canChoose() {\n    return engineChoosing && listedEngines().some(function(e) { return e.newer; });\n  }\n\n  function engineStatus(e) {\n    if (e.status === \"queued\") return \"next in line\";\n    if (e.status === \"waiting\") return \"<span class=\\\"waiting\\\">waiting: \" + esc(e.message) + \". Unload it to go on.</span>\";\n    if (e.status === \"updating\") return \"updating\u2026\";\n    if (e.status === \"updated\") return \"<span class=\\\"updated\\\">updated</span>\";\n    if (e.status === \"failed\") return \"<span class=\\\"failed\\\">failed: \" + esc(e.message) + \"</span>\";\n    return e.newer ? \"newer version\" : \"up to date\";\n  }\n\n  function engineCells(w) {\n    var e = engineOf(w), box = \"\";\n    if (!engineShown) return \"<td class=\\\"words\\\">\" + nm(w.version) + \"</td>\";\n    if (e && canChoose()) {\n      box = \"<input type=\\\"checkbox\\\" data-engine=\\\"\" + esc(e.name) + \"\\\" aria-label=\\\"Update \" + esc(e.title) + \"\\\"\"\n        + (e.newer && engineTicks[e.name] ? \" checked\" : \"\")\n        + (e.newer && engineView.activity === \"\" ? \"\" : \" disabled\") + \">\";\n    }\n    return \"<td class=\\\"words\\\">\" + (e ? esc(e.current) : nm(w.version)) + \"</td>\"\n      + \"<td\" + (e && e.newer ? \" class=\\\"newer\\\"\" : \"\") + \">\" + (e ? esc(e.latest) : nm(null)) + \"</td>\"\n      + (canChoose() ? \"<td class=\\\"tick\\\">\" + box + \"</td>\" : \"\")\n      + \"<td class=\\\"words\\\">\" + (e ? engineStatus(e) : \"\") + \"</td>\";\n  }\n\"\"\"\n```",
+      "contracts": [
+        "src.vortex.engine_cells",
+        "src.vortex.engine_cells:ENGINE_CELLS_JS"
+      ],
+      "tests": [
+        "tests/test_engine_cells.py::test_the_cells_say_what_an_engine_does_and_escape_it"
+      ]
+    },
     {
       "id": "T5",
       "file": "src/vortex/engine_ui.py",
-      "depends_on": [],
-      "brief": "`src/vortex/engine_ui.py` exists and is right. Make only these 1 edits, each a literal\nreplacement of text that occurs once; change nothing else.\n\n1. Replace\n```\n<button id=\"engineupdate\" disabled>\n```\nwith\n```\n<button id=\"engineupdate\" hidden disabled>\n```",
-      "contracts": [],
+      "depends_on": [
+        "T1"
+      ],
+      "brief": "Replace the whole content of `src/vortex/engine_ui.py` with exactly this:\n```python\n\"\"\"The engine-update columns and buttons of the Engine wrappers table.\"\"\"\n\n__all__ = [\"ENGINE_BUTTONS\", \"ENGINE_CSS\", \"ENGINE_HEAD\"]\n\nENGINE_CSS: str = \"\"\"\\\n#enginewrappers .words { white-space: normal; min-width: 16ch; max-width: 30ch; }\n#enginewrappers .tick { width: 36px; text-align: center; }\n#enginewrappers .newer, #enginewrappers .updated { color: var(--ok); }\n#enginewrappers .waiting { color: var(--warn); }\n#enginewrappers .failed { color: var(--danger); }\n\"\"\"\n\nENGINE_HEAD: str = \"\"\"\\\n          <th id=\"enginelatest\" hidden>Latest</th>\n          <th id=\"enginetick\" class=\"tick\" hidden><input type=\"checkbox\" id=\"engineall\" aria-label=\"Select all newer versions\" disabled></th>\n          <th id=\"enginestatus\" hidden>Status</th>\n\"\"\"\n\nENGINE_BUTTONS: str = \"\"\"\\\n      <button id=\"enginescan\">Scan for updates</button>\n      <button id=\"engineupdate\" hidden disabled>Update</button>\n      <button id=\"enginecancel\" hidden>Stop waiting</button>\n      <span id=\"enginenote\"></span>\n\"\"\"\n```",
+      "contracts": [
+        "src.vortex.engine_ui:ENGINE_BUTTONS",
+        "src.vortex.engine_ui:ENGINE_HEAD"
+      ],
       "tests": [
-        "tests/test_engine_ui.py::test_the_panel_has_its_parts"
+        "tests/test_engine_ui.py::test_the_columns_and_buttons_are_there_and_wait_for_a_scan"
       ]
     },
     {
@@ -18,18 +36,51 @@
       "depends_on": [
         "T5"
       ],
-      "brief": "`src/vortex/engine_script.py` exists and is right. Make only these 6 edits, each a literal\nreplacement of text that occurs once; change nothing else.\n\n1. Replace\n```\n  var engineTicks = {};\n```\nwith\n```\n  var engineTicks = {};\n  var engineFresh = false, engineChoosing = false;\n\n  function canChoose() {\n    return engineChoosing && engineView.engines.some(function(e) { return e.newer; });\n  }\n```\n\n2. Replace\n```\n        + \"<td class=\\\"tick\\\"><input type\n```\nwith\n```\n        + (!canChoose() ? \"\" : \"<td class=\\\"tick\\\"><input type\n```\n\n3. Replace\n```\n        + cbChecked + cbDisabled + \"></td>\"\n```\nwith\n```\n        + cbChecked + cbDisabled + \"></td>\")\n```\n\n4. Replace\n```\n    document.getElementById(\"enginetick\").hidden = !engineView.engines.length;\n```\nwith\n```\n    document.getElementById(\"enginetick\").hidden = !canChoose();\n    document.getElementById(\"engineupdate\").hidden = !canChoose();\n```\n\n5. Replace\n```\n    engineView = view;\n```\nwith\n```\n    engineView = view;\n    if (view.activity === \"scan\") engineFresh = true;\n    if (engineFresh && view.activity === \"\") {\n      engineFresh = false;\n      if (!view.error) {\n        engineChoosing = true;\n        view.engines.forEach(function(e) { engineTicks[e.name] = e.newer; });\n      }\n    }\n```\n\n6. Replace\n```\n      .then(showEngineView)\n```\nwith\n```\n      .then(function(view) {\n        if (path === \"/scan\") engineFresh = true;\n        showEngineView(view);\n      })\n```",
+      "brief": "`src/vortex/engine_script.py` exists and is right. First delete the whole function `canChoose`\nand make the body of `renderEngines` this one line:\n`if (wrapperList.length) renderWrappers(wrapperList);`\nThen: Make only these 8 edits, each a\nliteral replacement of text that occurs once; change nothing else.\n\n1. Replace\n```\n  var engineFresh = false, engineChoosing = false;\n```\nwith\n```\n  var engineFresh = false, engineChoosing = false, engineShown = false;\n```\n\n2. Replace\n```\n    var hasWaiting = false;\n    for (var i = 0; i < engineView.engines.length; i++) {\n      var e = engineView.engines[i];\n```\nwith\n```\n    var hasWaiting = false;\n    var listed = listedEngines();\n    for (var i = 0; i < listed.length; i++) {\n      var e = listed[i];\n```\n\n3. Replace\n```\n    var nothingNewer = newerList.length === 0;\n```\nwith\n```\n    var nothingNewer = newerList.length === 0;\n    document.getElementById(\"enginelatest\").hidden = !engineShown;\n    document.getElementById(\"enginestatus\").hidden = !engineShown;\n```\n\n4. Replace\n```\n    engineView = view;\n```\nwith\n```\n    var ended = engineView.activity === \"update\" && view.activity === \"\";\n    engineView = view;\n    if (view.activity === \"update\") engineShown = true;\n```\n\n5. Replace\n```\n        engineChoosing = true;\n```\nwith\n```\n        engineChoosing = engineShown = true;\n```\n\n6. Replace\n```\n        delete engineTicks[view.engines[i].name];\n      }\n    }\n    renderEngines();\n    updateEngineControls();\n```\nwith\n```\n        delete engineTicks[view.engines[i].name];\n      }\n    }\n    renderEngines();\n    updateEngineControls();\n    if (ended) fetch(\"/api/engine-wrappers/discover\", {method: \"POST\"}).then(pollWrappers).catch(pollWrappers);\n```\n\n7. Replace\n```\n  document.getElementById(\"enginerows\").addEventListener(\"change\", function(e) {\n```\nwith\n```\n  document.getElementById(\"wrapperrows\").addEventListener(\"change\", function(e) {\n```\n\n8. Replace\n```\n    var names = [];\n    for (var i = 0; i < engineView.engines.length; i++) {\n      var e = engineView.engines[i];\n      if (e.newer && engineTicks[e.name]) names.push(e.name);\n    }\n    askEngines(\"/run\", {engines: names});\n```\nwith\n```\n    var chosen = listedEngines().filter(function(e) { return e.newer && engineTicks[e.name]; });\n    askEngines(\"/run\", {engines: chosen.map(function(e) { return e.name; })});\n```",
+      "contracts": [],
+      "tests": [
+        "tests/test_engine_script.py::test_the_script_uses_the_panel_and_keeps_itself_current"
+      ]
+    },
+    {
+      "id": "T4",
+      "file": "src/vortex/discovery.py",
+      "depends_on": [
+        "T6"
+      ],
+      "brief": "`src/vortex/discovery.py` exists and is right. Make only these 1 edits, each a\nliteral replacement of text that occurs once; change nothing else.\n\n1. Replace\n```\n        port=8001,\n```\nwith\n```\n        port=8001,\n    ),\n    WrapperSpec(\n        name=\"splash\",\n        kind=\"cli\",\n        bin_names=(\"splash\",),\n        known_paths=(\"/opt/homebrew/bin/splash\",),\n        port=8301,\n```",
+      "contracts": [],
+      "tests": [
+        "tests/test_discovery.py::test_registry_entries_are_sane_and_ordered"
+      ]
+    },
+    {
+      "id": "T2",
+      "file": "src/vortex/ui.py",
+      "depends_on": [
+        "T1",
+        "T4",
+        "T5",
+        "T6"
+      ],
+      "brief": "`src/vortex/ui.py` exists and is right. Make only these 7 edits, each a\nliteral replacement of text that occurs once; change nothing else.\n\n1. Replace\n```\nfrom .engine_script import ENGINE_JS\nfrom .engine_ui import ENGINE_CSS, ENGINE_SECTION\n```\nwith\n```\nfrom .engine_cells import ENGINE_CELLS_JS\nfrom .engine_script import ENGINE_JS\nfrom .engine_ui import ENGINE_BUTTONS, ENGINE_CSS, ENGINE_HEAD\n```\n\n2. Replace\n```\n  <!-- engine updates -->\n```\nwith\n```\n\n```\n\n3. Replace\n```\n          <th>Version</th>\n```\nwith\n```\n          <th>Version</th>\n          <!-- engine head -->\n```\n\n4. Replace\n```\n      <button data-act=\"discover\">Discover</button>\n```\nwith\n```\n      <button data-act=\"discover\">Discover</button>\n      <!-- engine buttons -->\n```\n\n5. Replace\n```\n  function renderWrappers(wrappers) {\n```\nwith\n```\n  var wrapperList = [];\n\n  function renderWrappers(wrappers) {\n    wrapperList = wrappers || [];\n```\n\n6. Replace\n```\n      html += \"<td>\" + nm(w.version) + \"</td>\";\n```\nwith\n```\n      html += engineCells(w);\n```\n\n7. Replace\n```\n    .replace(\"  <!-- engine updates -->\\n\", ENGINE_SECTION)\n    .replace(\"  // engine updates\\n\", ENGINE_JS)\n```\nwith\n```\n    .replace(\"          <!-- engine head -->\\n\", ENGINE_HEAD)\n    .replace(\"      <!-- engine buttons -->\\n\", ENGINE_BUTTONS)\n    .replace(\"  // engine updates\\n\", ENGINE_CELLS_JS + ENGINE_JS)\n```",
       "contracts": [],
       "tests": [
         "tests/test_ui_engine_updates.py::test_a_new_scan_ticks_again_and_a_failed_one_changes_no_tick",
+        "tests/test_ui_engine_updates.py::test_a_page_opened_during_an_update_shows_how_it_goes",
         "tests/test_ui_engine_updates.py::test_a_scan_seen_running_ticks_when_it_ends",
         "tests/test_ui_engine_updates.py::test_a_scan_shows_both_versions_and_ticks_what_is_newer",
-        "tests/test_ui_engine_updates.py::test_after_a_page_refresh_the_list_stays_and_choosing_waits_for_a_scan",
+        "tests/test_ui_engine_updates.py::test_after_a_page_refresh_only_the_version_is_left_until_a_scan",
+        "tests/test_ui_engine_updates.py::test_an_engine_without_a_row_is_never_updated",
+        "tests/test_ui_engine_updates.py::test_before_a_scan_the_table_is_as_it_was",
         "tests/test_ui_engine_updates.py::test_only_the_ticked_engine_is_sent",
         "tests/test_ui_engine_updates.py::test_progress_and_reasons_are_shown",
         "tests/test_ui_engine_updates.py::test_select_all_ticks_every_newer_version_and_unticks_them",
+        "tests/test_ui_engine_updates.py::test_the_table_is_not_called_empty_while_it_loads",
         "tests/test_ui_engine_updates.py::test_the_tick_boxes_wait_for_a_scan",
         "tests/test_ui_engine_updates.py::test_ticks_stay_when_the_page_refreshes_itself",
+        "tests/test_ui_engine_updates.py::test_updates_are_part_of_the_engine_wrappers_table",
+        "tests/test_ui_engine_updates.py::test_when_all_is_updated_the_boxes_go_and_the_result_stays",
         "tests/test_ui_engine_updates.py::test_with_nothing_newer_there_is_nothing_to_choose"
       ]
     }
