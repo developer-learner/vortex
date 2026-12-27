@@ -1,5 +1,5 @@
 {
-  "erd_version": 72,
+  "erd_version": 73,
   "files": [
     "src/vortex/app.py"
   ],

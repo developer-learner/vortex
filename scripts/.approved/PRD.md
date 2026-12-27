@@ -897,3 +897,11 @@ unloading models on demand.
   record usage for that model.
 - **AC-107:** Exact model IDs and `X-Vortex-Model-Identity` checks SHALL
   continue to behave identically to v71.
+- **AC-108:** (Supersedes AC-105) IF a picked model fails before answering starts
+  with a connection/transport error (other than a read timeout) or a non-200
+  upstream HTTP status, THEN THE SYSTEM SHALL try another loaded, verified
+  model. If a read timeout (`httpx.ReadTimeout`) occurs, THE SYSTEM SHALL NOT try
+  another model and SHALL return HTTP 504. If every loaded model fails and any
+  returned a non-200 HTTP status, THE SYSTEM SHALL return the last such HTTP
+  status and body; otherwise, if all failed with transport errors, THE SYSTEM
+  SHALL return HTTP 502.

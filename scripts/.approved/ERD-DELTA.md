@@ -1,20 +1,18 @@
-# ERD-DELTA v72 — model="auto" routing in chat completions
+# ERD-DELTA v73 — AC-105: last HTTP error & 504 on read timeout
 
 ## Changed acceptance criteria
 
-- AC-103: `model="auto"` picks at random from `manager.client_ready()` without loading or unloading.
-- AC-104: `model="auto"` with no loaded, verified models returns 503 `detail="no_model_loaded"`.
-- AC-105: `model="auto"` retries another loaded model on `httpx.RequestError` or non-200 status before answering starts, returning 502 if all fail.
-- AC-106: `model="auto"` returns `X-Vortex-Model: <public_id>` header on streaming and non-streaming 200 responses, sets `"model": <public_id>` in non-streaming JSON responses, and calls `history.used(entry.public_id)`.
-- AC-107: Exact model IDs and `X-Vortex-Model-Identity` work identically to v71.
+- AC-108:
+  1. If every candidate fails and any returned a non-200 HTTP error, return the last such HTTP status and body (with its content-type), after trying all other candidates. Return 502 only when all candidates failed with transport/connection errors.
+  2. Do not try another model after `httpx.ReadTimeout`: return HTTP 504 immediately (both streaming and non-streaming). Still move on to the next candidate for other `httpx.RequestError` (e.g. `ConnectError`) and non-200 HTTP replies.
 
 ## Superseded acceptance criteria
 
-None.
+- AC-105 (replaced by AC-108).
 
 ## Changed files
 
-- `src/vortex/app.py` — EDIT: `chat_completions` handles `model == "auto"`.
+- `src/vortex/app.py` — EDIT: update `model == "auto"` error/retry handling in `chat_completions`.
 
 ## Standing invariants these files carry (restated, unchanged)
 
@@ -38,6 +36,14 @@ None.
     -> `src/vortex/app.py`
 * `tests/test_auto_model.py::test_auto_returns_502_when_all_loaded_models_fail`
     -> `src/vortex/app.py`
+* `tests/test_auto_model.py::test_auto_returns_last_http_error_when_all_candidates_fail_non_streaming`
+    -> `src/vortex/app.py`
+* `tests/test_auto_model.py::test_auto_returns_last_http_error_when_all_candidates_fail_streaming`
+    -> `src/vortex/app.py`
+* `tests/test_auto_model.py::test_auto_returns_504_on_read_timeout_without_retrying_non_streaming`
+    -> `src/vortex/app.py`
+* `tests/test_auto_model.py::test_auto_returns_504_on_read_timeout_without_retrying_streaming`
+    -> `src/vortex/app.py`
 * `tests/test_auto_model.py::test_exact_id_and_identity_unchanged_alongside_auto`
     -> `src/vortex/app.py`
 
@@ -47,19 +53,18 @@ Task order: T1 (app.py)
 
 ## Coder briefs (verbatim)
 
-### T1 — src/vortex/app.py (add model="auto" routing)
+### T1 — src/vortex/app.py (update model="auto" error handling for AC-105)
 
-In `src/vortex/app.py`:
-1. Import `random` from stdlib.
-2. In `chat_completions`, after parsing `body` and reading `model = body.get("model")`:
-   - If `model != "auto"`, keep the exact existing behavior (catalog lookup, `entry_state` check -> 404, `X-Vortex-Model-Identity` check -> 409, forwarding, streaming/non-streaming response, `history.used`).
-   - If `model == "auto"`:
-     - Read `candidates = list(manager.client_ready())`. Never call `manager.load` or `manager.unload`.
-     - If `not candidates`: `raise HTTPException(status_code=503, detail="no_model_loaded")`.
-     - Shuffle `candidates` in place with `random.shuffle(candidates)`.
-     - Try each `entry` in `candidates` in order with `forwarded = {**body, "model": entry.upstream_alias or entry.public_id}` (never log `body` or prompts):
-       - For `stream`: open stream via `client.send(client.build_request("POST", entry.chat_endpoint, json=forwarded), stream=True)`. On `httpx.RequestError`, close `client` and continue to the next candidate. On `upstream.status_code != 200`, read and close `upstream` and `client`, then continue to the next candidate. On 200, call `history.used(entry.public_id)` and return `StreamingResponse` with `headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no", "X-Vortex-Model": entry.public_id}`.
-       - For non-streaming: `client.post(entry.chat_endpoint, json=forwarded, headers={"Content-Type": "application/json"})`. On `httpx.RequestError` or `upstream.status_code != 200`, continue to the next candidate. On 200, call `history.used(entry.public_id)`, parse `upstream.content` as JSON and if it is a `dict` set `"model"` to `entry.public_id` and re-encode as UTF-8 JSON, and return `Response(..., status_code=200, media_type=upstream.headers.get("content-type", "application/json"), headers={"X-Vortex-Model": entry.public_id})`.
-     - If all candidates fail before answering starts, `raise HTTPException(status_code=502, detail="all loaded models failed")` (or include the last transport error detail).
+In `src/vortex/app.py`, inside `chat_completions` for the `model == "auto"` branch:
+
+1. Keep the existing `httpx.AsyncClient` lifecycle: each candidate creates its own `client = httpx.AsyncClient(timeout=httpx.Timeout(300.0))` and closes it in `passthrough()`'s `finally:` on streaming 200, or immediately on error/non-200/non-streaming completion.
+2. Catch `httpx.ReadTimeout` BEFORE `httpx.RequestError` in both the streaming and non-streaming branches of `_try_candidate`:
+   - Close `client` and immediately `raise HTTPException(status_code=504, detail=f"upstream read timeout: {exc}") from exc` so no further candidates are tried.
+   - Other `httpx.RequestError` exceptions (e.g. `ConnectError`) still return `None` so the loop tries the next candidate.
+3. Track the last non-200 HTTP response across candidates (`last_http_error: Response | None = None`, or `(status_code, content, media_type)`):
+   - When a candidate returns `upstream.status_code != 200` (both streaming and non-streaming), read/close `upstream` and `client`, record `(upstream.status_code, upstream.content, upstream.headers.get("content-type", "application/json"))` as the latest HTTP error, and continue trying the remaining candidates.
+   - If the candidate loop finishes without any 200 response:
+     - If an HTTP error was recorded, return `Response(content=last_content, status_code=last_status, media_type=last_media)`.
+     - Otherwise (all candidates failed with transport/connection errors), `raise HTTPException(status_code=502, detail="all loaded models failed")`.
 
 Self-verify: all tests in `tests/test_auto_model.py` and `tests/test_client_identity.py` pass; `ruff` and `mypy` are clean.
