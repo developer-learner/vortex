@@ -55,11 +55,12 @@ def clean_answer(data: dict[str, object]) -> str | None:
             message["content"] = cleaned
             content = cleaned
 
-        if isinstance(content, str) and content.strip():
-            found_answer = True
-        elif isinstance(content, list) and len(content) > 0:
-            found_answer = True
-        elif message.get("tool_calls") or message.get("function_call") or message.get("refusal"):
+        is_text_answer = isinstance(content, str) and bool(content.strip())
+        is_list_answer = isinstance(content, list) and len(content) > 0
+        has_tool_or_refusal = bool(
+            message.get("tool_calls") or message.get("function_call") or message.get("refusal")
+        )
+        if is_text_answer or is_list_answer or has_tool_or_refusal:
             found_answer = True
 
     if found_answer:
