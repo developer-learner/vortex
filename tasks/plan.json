@@ -1,129 +1,13 @@
 {
-  "version": 6,
-  "erd_version": 85,
+  "version": 1,
+  "erd_version": 86,
   "tasks": [
-    {
-      "id": "T1",
-      "file": "src/vortex/engine_versions.py",
-      "depends_on": [],
-      "brief": "`src/vortex/engine_versions.py` exists and is nearly right. Make only these\nfour edits; change nothing else.\n\n1. In `run_command` replace\n```python\n    program = argv[0] if argv else \"\"\n```\n   with\n```python\n    program = Path(argv[0]).name\n```\n2. Replace the whole body of `_version_tuple` with\n```python\n    return tuple(int(number) for number in re.findall(r\"\\d+\", version))\n```\n3. In `read_versions` replace the lines from `current = \"\"` up to and including\n   `current = last_installed.get(\"version\", \"\")` with\n```python\n            current = linked_keg or (installed[-1][\"version\"] if installed else \"\")\n            if not current:\n                continue\n```\n4. Put the statement `versions_by_name[\"omlx\"] = EngineVersion(...)` under\n   `if omlx_current:`, indented by four more spaces.\n\nSelf-verify: an app folder that does not exist gives no \"omlx\" in the result; a\nformula with \"linked_keg\" null and \"installed\" empty is left out; ruff is clean.",
-      "contracts": [
-        "src.vortex.engine_versions",
-        "src.vortex.engine_versions:BREW",
-        "src.vortex.engine_versions:ENGINES",
-        "src.vortex.engine_versions:Engine",
-        "src.vortex.engine_versions:EngineError",
-        "src.vortex.engine_versions:EngineVersion",
-        "src.vortex.engine_versions:read_versions",
-        "src.vortex.engine_versions:run_command"
-      ],
-      "tests": [
-        "tests/test_engine_versions.py::test_a_command_returns_its_output_and_keeps_old_versions",
-        "tests/test_engine_versions.py::test_a_failing_command_says_its_last_line",
-        "tests/test_engine_versions.py::test_an_engine_that_is_not_installed_is_left_out",
-        "tests/test_engine_versions.py::test_an_unreadable_answer_is_an_engine_error[[]]",
-        "tests/test_engine_versions.py::test_an_unreadable_answer_is_an_engine_error[]",
-        "tests/test_engine_versions.py::test_an_unreadable_answer_is_an_engine_error[{\"formulae\": [{}], \"casks\": [{}]}]",
-        "tests/test_engine_versions.py::test_an_unreadable_answer_is_an_engine_error[{}]",
-        "tests/test_engine_versions.py::test_each_engine_knows_its_title_runtime_and_folder",
-        "tests/test_engine_versions.py::test_homebrew_is_refreshed_first_only_when_asked",
-        "tests/test_engine_versions.py::test_the_five_engines_and_their_versions",
-        "tests/test_engine_versions.py::test_versions_are_compared_as_numbers"
-      ]
-    },
-    {
-      "id": "T2",
-      "file": "src/vortex/engine_install.py",
-      "depends_on": [
-        "T1"
-      ],
-      "brief": "`src/vortex/engine_install.py` exists and is right except for one line. Make\nonly this edit; change nothing else. In `install_engine` replace\n```python\n        package = ENGINES[version.name].package\n```\nwith\n```python\n        package = next(engine.package for engine in ENGINES if engine.name == version.name)\n```\nSelf-verify: `ENGINES` is a tuple of `Engine`; ruff and mypy are clean.",
-      "contracts": [
-        "src.vortex.engine_install",
-        "src.vortex.engine_install:install_engine",
-        "src.vortex.engine_install:install_omlx"
-      ],
-      "tests": [
-        "tests/test_engine_install.py::test_a_changed_download_is_never_opened",
-        "tests/test_engine_install.py::test_a_failure_leaves_the_old_app_and_closes_the_image[mac0-ditto went wrong]",
-        "tests/test_engine_install.py::test_a_failure_leaves_the_old_app_and_closes_the_image[mac1-no such file]",
-        "tests/test_engine_install.py::test_a_failure_leaves_the_old_app_and_closes_the_image[mac2-0.8.8]",
-        "tests/test_engine_install.py::test_an_older_copy_is_never_overwritten",
-        "tests/test_engine_install.py::test_the_new_app_is_in_place_and_the_old_one_is_kept",
-        "tests/test_engine_install.py::test_the_old_app_comes_back_when_the_new_one_cannot_be_placed",
-        "tests/test_engine_install.py::test_the_other_engines_are_upgraded_by_homebrew_one_at_a_time[llama.cpp-llama.cpp]",
-        "tests/test_engine_install.py::test_the_other_engines_are_upgraded_by_homebrew_one_at_a_time[mlx-serve-ddalcu/mlx-serve/mlx-serve]",
-        "tests/test_engine_install.py::test_the_other_engines_are_upgraded_by_homebrew_one_at_a_time[mtplx-youssofal/mtplx/mtplx]",
-        "tests/test_engine_install.py::test_the_other_engines_are_upgraded_by_homebrew_one_at_a_time[splash-incoai/tap/splash]"
-      ]
-    },
-    {
-      "id": "T3",
-      "file": "src/vortex/engine_updates.py",
-      "depends_on": [
-        "T1",
-        "T2"
-      ],
-      "brief": "`src/vortex/engine_updates.py` exists and is nearly right. Make only these 9 edits, each a literal\nreplacement of lines that occur once; change nothing else.\n\n1. Replace\n```python\nfrom .engine_versions import Engine,\n```\nwith\n```python\nfrom .engine_versions import ENGINES, Engine,\n```\n2. Replace\n```python\nENGINES: tuple[Engine, ...] = (\n    Engine(\n        name=\"llama.cpp\",\n        title=\"llama.cpp\",\n        runtime=\"llama\",\n        package=\"llama.cpp\",\n        folder=\"llama.cpp\",\n    ),\n    Engine(\n        name=\"whisper.cpp\",\n        title=\"whisper.cpp\",\n        runtime=\"whisper\",\n        package=\"whisper.cpp\",\n        folder=\"whisper.cpp\",\n    ),\n)\n```\nwith\n```python\n\n```\n3. Replace\n```python\n        self._error: str | None = None\n```\nwith\n```python\n        self._error: str = \"\"\n```\n4. Replace\n```python\n            self._activity = \"scan\"\n            self._error = None\n```\nwith\n```python\n            if self._activity != \"\":\n                raise EngineBusy(\"a scan is running\" if self._activity == \"scan\" else \"an update is running\")\n            self._activity = \"scan\"\n            self._error = \"\"\n            self._status.clear()\n            self._message.clear()\n```\n5. Replace\n```python\n            self._activity = \"update\"\n            self._error = None\n            for name in ENGINES:\n                self._status[name.name] = \"\"\n                self._message[name.name] = \"\"\n```\nwith\n```python\n            self._activity = \"update\"\n            self._error = \"\"\n            self._status.clear()\n            self._message.clear()\n```\n6. Replace\n```python\n            remaining = list(names)\n```\nwith\n```python\n            remaining = list(dict.fromkeys(names))\n```\n7. Replace\n```python\n                while remaining:\n```\nwith\n```python\n                while remaining and not self._event.is_set():\n```\n8. Replace\n```python\n                            break\n```\nwith\n```python\n                            still_waiting.append(name)\n                            continue\n```\n9. Replace\n```python\n                                self._status[name] = \"updating\"\n```\nwith\n```python\n                                self._status[name] = \"updating\"\n                                self._message[name] = \"\"\n```",
-      "contracts": [
-        "src.vortex.engine_updates",
-        "src.vortex.engine_updates:EngineBusy",
-        "src.vortex.engine_updates:EngineUpdates"
-      ],
-      "tests": [
-        "tests/test_engine_updates.py::test_a_failed_scan_says_why_and_keeps_the_last_list",
-        "tests/test_engine_updates.py::test_a_failure_is_told_and_the_next_engine_goes_on",
-        "tests/test_engine_updates.py::test_a_scan_lists_current_and_latest",
-        "tests/test_engine_updates.py::test_an_engine_in_use_waits_while_the_others_go_on",
-        "tests/test_engine_updates.py::test_an_update_that_changed_nothing_is_a_failure",
-        "tests/test_engine_updates.py::test_giving_up_does_not_break_off_an_update",
-        "tests/test_engine_updates.py::test_nothing_is_shown_before_the_first_scan",
-        "tests/test_engine_updates.py::test_one_thing_at_a_time",
-        "tests/test_engine_updates.py::test_only_engines_with_a_newer_version_can_be_updated[names0]",
-        "tests/test_engine_updates.py::test_only_engines_with_a_newer_version_can_be_updated[names1]",
-        "tests/test_engine_updates.py::test_only_engines_with_a_newer_version_can_be_updated[names2]",
-        "tests/test_engine_updates.py::test_only_engines_with_a_newer_version_can_be_updated[names3]",
-        "tests/test_engine_updates.py::test_only_the_chosen_engine_is_updated",
-        "tests/test_engine_updates.py::test_the_engine_being_replaced_is_held",
-        "tests/test_engine_updates.py::test_the_engine_is_held_before_looking_who_uses_it",
-        "tests/test_engine_updates.py::test_waiting_can_be_given_up"
-      ]
-    },
-    {
-      "id": "T4",
-      "file": "src/vortex/engine_routes.py",
-      "depends_on": [
-        "T1",
-        "T3"
-      ],
-      "brief": "Create `src/vortex/engine_routes.py`: docstring, `__all__ = [\"engine_users\", \"register_engine_routes\"]`. `import psutil  # type: ignore[import-untyped]`. `Manager` is in `src/vortex/manager.py`.\n1. `_other_programs(folder: str) -> bool`: for each `psutil.process_iter([\"exe\", \"cmdline\"])`, take `process.info[\"exe\"]` and the first three of `process.info[\"cmdline\"]` (either may be None); True when one of these texts starts with folder.\n2. `engine_users(manager: Manager, others: Callable[[str], bool] = _other_programs)` returns a function (type it as a Callable) from an `Engine` to list[str]. Held ids: public_id of every `manager.occupied_entries()`, plus `manager.ops.active().public_id` when that is not None. Result: `display_name or public_id` of the entries in `manager.catalog.entries` (in that order) whose runtime is `engine.runtime` and whose id is held. When there are none: `[\"another program\"]` if `others(engine.folder)`, else `[]`.\n3. `register_engine_routes(app: FastAPI, manager: Manager, updates: EngineUpdates) -> None`:\n   - An `@app.middleware(\"http\")`, written like the one in `src/vortex/speed_routes.py`: for a POST while `updates.installing()` is an engine, answer `JSONResponse(status_code=409, content={\"detail\": {\"message\": f\"{engine.title} is being updated\", \"busy\": True}})` when the path is \"/api/restart\" or \"/api/shutdown\", or matches `/api/models/([^/]+)/load` in full and `manager.catalog.by_public_id(id)` has runtime `engine.runtime`. Everything else goes to `call_next`.\n   - `GET /api/engine-updates` returns `updates.view()`.\n   - `POST /api/engine-updates/scan`, status 202: `updates.scan()`, then the view.\n   - `POST /api/engine-updates/run`, status 202, `body: dict`: `body.get(\"engines\")` must be a list of str, else HTTPException 400 with detail `{\"message\": \"engines must be a list of names\"}`. `updates.start(names)`, then the view. ValueError: 400 with detail `{\"message\": str(exc)}`.\n   - `POST /api/engine-updates/cancel`: `updates.cancel()`, then the view.\n   - EngineBusy in scan and run: 409 with detail `{\"message\": str(exc), \"busy\": True}`.\nRoute functions are plain `def`. Chain errors with `from exc`. Self-verify: ruff and mypy are clean.",
-      "contracts": [
-        "route:GET /api/engine-updates",
-        "route:POST /api/engine-updates/cancel",
-        "route:POST /api/engine-updates/run",
-        "route:POST /api/engine-updates/scan",
-        "src.vortex.engine_routes",
-        "src.vortex.engine_routes:engine_users",
-        "src.vortex.engine_routes:register_engine_routes"
-      ],
-      "tests": [
-        "tests/test_engine_routes.py::test_a_program_outside_vortex_also_uses_an_engine",
-        "tests/test_engine_routes.py::test_a_running_program_is_found_by_its_folder",
-        "tests/test_engine_routes.py::test_loaded_and_starting_models_use_their_engine"
-      ]
-    },
     {
       "id": "T5",
       "file": "src/vortex/engine_ui.py",
-      "depends_on": [
-        "T4"
-      ],
-      "brief": "Create `src/vortex/engine_ui.py`: docstring, `__all__ = [\"ENGINE_CSS\", \"ENGINE_SECTION\"]` and two str constants with exactly this text, each ending in a newline. Engine in the markup is a column title, not the class in `src/vortex/engine_versions.py`.\n`ENGINE_CSS`:\n```css\n#engineupdates .bar { display: flex; align-items: center; gap: 10px; margin-top: 10px; }\n#engineupdates .tick { width: 36px; text-align: center; }\n#engineupdates .newer, #engineupdates .updated { color: var(--ok); }\n#engineupdates .waiting { color: var(--warn); }\n#engineupdates .failed { color: var(--danger); }\n```\n`ENGINE_SECTION`, keeping the two leading spaces of its first line:\n```html\n  <section id=\"engineupdates\">\n    <h2>Engine updates</h2>\n    <table>\n      <thead>\n        <tr>\n          <th class=\"tick\"><input type=\"checkbox\" id=\"engineall\" aria-label=\"Select all newer versions\" disabled></th>\n          <th>Engine</th>\n          <th>Current</th>\n          <th>Latest</th>\n          <th>Status</th>\n        </tr>\n      </thead>\n      <tbody id=\"enginerows\">\n        <tr class=\"empty\"><td colspan=\"5\">press Scan to look for newer versions</td></tr>\n      </tbody>\n    </table>\n    <div class=\"bar\">\n      <button id=\"enginescan\">Scan</button>\n      <button id=\"engineupdate\" disabled>Update selected</button>\n      <button id=\"enginecancel\" hidden>Stop waiting</button>\n      <span id=\"enginenote\"></span>\n    </div>\n  </section>\n```",
-      "contracts": [
-        "src.vortex.engine_ui",
-        "src.vortex.engine_ui:ENGINE_CSS",
-        "src.vortex.engine_ui:ENGINE_SECTION"
-      ],
+      "depends_on": [],
+      "brief": "`src/vortex/engine_ui.py` exists and is right. Make only these 2 edits, each a literal\nreplacement of lines that occur once; change nothing else.\n\n1. Replace\n```\n          <th class=\"tick\"><input type=\"checkbox\" id=\"engineall\" aria-label=\"Select all newer versions\" disabled></th>\n          <th>Engine</th>\n          <th>Current</th>\n          <th>Latest</th>\n```\nwith\n```\n          <th>Engine</th>\n          <th>Current</th>\n          <th>Latest</th>\n          <th id=\"enginetick\" class=\"tick\" hidden><input type=\"checkbox\" id=\"engineall\" aria-label=\"Select all newer versions\" disabled></th>\n```\n\n2. Replace\n```\n<td colspan=\"5\">\n```\nwith\n```\n<td colspan=\"4\">\n```",
+      "contracts": [],
       "tests": [
         "tests/test_engine_ui.py::test_the_panel_has_its_parts"
       ]
@@ -134,56 +18,11 @@
       "depends_on": [
         "T5"
       ],
-      "brief": "`src/vortex/engine_script.py` exists and is nearly right. Make only these 9 edits, each a literal\nreplacement of lines that occur once; change nothing else.\n\n1. Replace\n```python\nENGINE_JS: str = \"\"\"\\\n  var engineView\n```\nwith\n```python\nENGINE_JS: str = r\"\"\"  var engineView\n```\n2. Replace\n```python\n        status = \"updating\\\\u2026\";\n```\nwith\n```python\n        status = \"updating\u2026\";\n```\n3. Replace\n```python\n      note.textContent = \"scanning\\\\u2026\";\n```\nwith\n```python\n      note.textContent = \"scanning\u2026\";\n```\n4. Replace\n```python\n        cls = \"waiting\";\n        status = \"waiting: \" + esc(e.message) + \". Unload it to go on.\";\n```\nwith\n```python\n        status = \"<span class=\\\"waiting\\\">waiting: \" + esc(e.message) + \". Unload it to go on.</span>\";\n```\n5. Replace\n```python\n      var cls = \"\";\n```\nwith\n```python\n\n```\n6. Replace\n```python\n        cls = \"updated\";\n```\nwith\n```python\n\n```\n7. Replace\n```python\n        cls = \"failed\";\n```\nwith\n```python\n\n```\n8. Replace\n```python\n      html += \"<tr><td>\"\n```\nwith\n```python\n      html += \"<tr><td class=\\\"tick\\\">\"\n```\n9. Replace\n```python\n        + \" aria-label=\\\"Select \" + esc(e.name) + \"\\\" class=\\\"\" + cls + \"\\\"\"\n```\nwith\n```python\n        + \" aria-label=\\\"Update \" + esc(e.title) + \"\\\"\"\n```",
-      "contracts": [
-        "src.vortex.engine_script",
-        "src.vortex.engine_script:ENGINE_JS"
-      ],
-      "tests": [
-        "tests/test_engine_script.py::test_the_script_uses_the_panel_and_keeps_itself_current"
-      ]
-    },
-    {
-      "id": "T7",
-      "file": "src/vortex/ui.py",
-      "depends_on": [
-        "T5",
-        "T6"
-      ],
-      "brief": "Edit `src/vortex/ui.py` in four places; change nothing else.\n1. Directly before `from .tab_icon import ICON_LINK` add `from .engine_script import ENGINE_JS` and `from .engine_ui import ENGINE_CSS, ENGINE_SECTION`.\n2. Directly before the line `  <section id=\"enginewrappers\">` add the line `  <!-- engine updates -->`.\n3. Near the end of the script, directly before the line `  pollStatus();` that is followed by `  pollCatalog();` and `  pollWrappers();`, add the line `  // engine updates`.\n4. Replace the last statement, `UI_PAGE: str = ...`, with\n```python\nUI_PAGE: str = (\n    _PAGE.replace(\"/* model cells */\\n\", MODEL_CELLS_CSS + ENGINE_CSS)\n    .replace(\"  // model cells\\n\", MODEL_CELLS_JS)\n    .replace(\"  <!-- engine updates -->\\n\", ENGINE_SECTION)\n    .replace(\"  // engine updates\\n\", ENGINE_JS)\n)\n```\nSelf-verify: each of the three engine texts is in `UI_PAGE` once.",
+      "brief": "`src/vortex/engine_script.py` exists and is right. Make only these 2 edits, each a literal\nreplacement of lines that occur once; change nothing else.\n\n1. Replace\n```\n      html += \"<tr><td class=\\\"tick\\\">\"\n        + \"<input type=\\\"checkbox\\\" data-engine=\\\"\" + esc(e.name) + \"\\\"\"\n        + \" aria-label=\\\"Update \" + esc(e.title) + \"\\\"\"\n        + cbChecked + cbDisabled + \">\"\n        + \"</td><td>\" + esc(e.title) + \"</td>\"\n        + \"<td>\" + esc(e.current) + \"</td>\"\n        + \"<td\" + latestCls + \">\" + esc(e.latest) + \"</td>\"\n```\nwith\n```\n      html += \"<tr><td>\" + esc(e.title) + \"</td>\"\n        + \"<td>\" + esc(e.current) + \"</td>\"\n        + \"<td\" + latestCls + \">\" + esc(e.latest) + \"</td>\"\n        + \"<td class=\\\"tick\\\"><input type=\\\"checkbox\\\" data-engine=\\\"\" + esc(e.name) + \"\\\"\"\n        + \" aria-label=\\\"Update \" + esc(e.title) + \"\\\"\"\n        + cbChecked + cbDisabled + \"></td>\"\n```\n\n2. Replace\n```\n    var ea = document.getElementById(\"engineall\");\n```\nwith\n```\n    document.getElementById(\"enginetick\").hidden = !engineView.engines.length;\n    var ea = document.getElementById(\"engineall\");\n```",
       "contracts": [],
       "tests": [
-        "tests/test_ui_engine_updates.py::test_a_refused_update_shows_the_reason",
-        "tests/test_ui_engine_updates.py::test_a_scan_in_progress_and_a_failed_scan_are_told",
         "tests/test_ui_engine_updates.py::test_a_scan_shows_both_versions_and_ticks_nothing",
-        "tests/test_ui_engine_updates.py::test_only_the_ticked_engine_is_sent",
-        "tests/test_ui_engine_updates.py::test_progress_and_reasons_are_shown",
-        "tests/test_ui_engine_updates.py::test_select_all_ticks_every_newer_version_and_unticks_them",
-        "tests/test_ui_engine_updates.py::test_stop_waiting_is_sent",
-        "tests/test_ui_engine_updates.py::test_the_panel_is_on_the_page_above_the_wrappers",
-        "tests/test_ui_engine_updates.py::test_ticks_stay_when_the_page_refreshes_itself"
-      ]
-    },
-    {
-      "id": "T8",
-      "file": "src/vortex/app.py",
-      "depends_on": [
-        "T3",
-        "T4",
-        "T6",
-        "T7"
-      ],
-      "brief": "`src/vortex/app.py` already connects the engine routes and is right. Make only\nthis one edit; change nothing else. Replace\n```python\n    limits = ContextLimits()\n    def _ready(entry: CatalogEntry) -> None:\n```\nwith\n```python\n    limits = ContextLimits()\n\n    def _ready(entry: CatalogEntry) -> None:\n```",
-      "contracts": [],
-      "tests": [
-        "tests/test_engine_routes.py::test_a_wrong_choice_is_refused_with_a_reason[body0]",
-        "tests/test_engine_routes.py::test_a_wrong_choice_is_refused_with_a_reason[body1]",
-        "tests/test_engine_routes.py::test_a_wrong_choice_is_refused_with_a_reason[body2]",
-        "tests/test_engine_routes.py::test_a_wrong_choice_is_refused_with_a_reason[body3]",
-        "tests/test_engine_routes.py::test_a_wrong_choice_is_refused_with_a_reason[body4]",
-        "tests/test_engine_routes.py::test_nothing_starts_on_an_engine_while_it_is_replaced",
-        "tests/test_engine_routes.py::test_scan_then_update_the_ticked_engine",
-        "tests/test_engine_routes.py::test_waiting_can_be_given_up_from_the_page"
+        "tests/test_ui_engine_updates.py::test_the_tick_boxes_wait_for_a_scan"
       ]
     }
   ]
