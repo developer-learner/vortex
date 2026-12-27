@@ -912,3 +912,8 @@ unloading models on demand.
   error body fails with a transport error (such as a cut-off reply) close both
   connections and try the next candidate, or return HTTP 504 immediately without
   retrying if that read times out (`httpx.ReadTimeout`).
+- **AC-110:** (Refines AC-103) WHEN `model: "auto"`, THE SYSTEM SHALL skip
+  models whose `in_memory` residency (`residency.view`) is `False`, keep models
+  whose `in_memory` is `True` or `None`, and return HTTP 503 with
+  `detail: "no_model_loaded"` if no eligible models remain. Exact-model requests
+  SHALL remain unchanged (AC-93).

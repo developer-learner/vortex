@@ -1,4 +1,4 @@
-"""AC-103 through AC-109: automatic model selection for model="auto"."""
+"""AC-103 through AC-110: automatic model selection for model="auto"."""
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ from vortex.app import build_app
 from vortex.catalog import Catalog, CatalogEntry
 from vortex.manager import Manager
 from vortex.operations import OperationStore
+from vortex.residency import Residency
 
 
 class _RealChatServer:
@@ -167,6 +168,8 @@ def _setup_gateway(
     *,
     active_ops: dict[str, str] | None = None,
     timeout_override: float | None = None,
+    in_memory: dict[str, bool | None] | None = None,
+    occupants: dict[str, int] | None = None,
 ) -> tuple[
     TestClient,
     list[str],
@@ -177,9 +180,19 @@ def _setup_gateway(
     clients: list[httpx.AsyncClient] = []
     responses: list[httpx.Response] = []
     ops_map = active_ops or {}
+    occupant_map = occupants or {}
 
     monkeypatch.setattr(Manager, "client_ready", lambda self: list(ready_entries))
-    monkeypatch.setattr(Manager, "occupants", lambda self: {})
+    monkeypatch.setattr(Manager, "occupants", lambda self: dict(occupant_map))
+    if in_memory is not None:
+        in_mem_map = dict(in_memory)
+
+        def _fake_view(self: Residency, entry: CatalogEntry, pid: object) -> bool | None:
+            if entry.public_id in occupant_map:
+                assert pid == occupant_map[entry.public_id]
+            return in_mem_map.get(entry.public_id)
+
+        monkeypatch.setattr(Residency, "view", _fake_view)
     monkeypatch.setattr(
         Manager,
         "entry_state",
@@ -386,6 +399,121 @@ def test_auto_skips_models_with_active_operation(
         _assert_all_closed(clients_only, responses_only, expect_clients=False)
     finally:
         _close_all([s1.close, s2.close])
+
+
+def test_auto_skips_dropped_model_and_picks_in_memory_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """AC-110, AC-93: auto skips in_memory=False and picks in_memory=True; exact id still works."""
+    s1 = _RealChatServer()
+    s2 = _RealChatServer()
+    try:
+        e1 = _make_entry("m1", s1.port, "upstream/m1")
+        e2 = _make_entry("m2", s2.port, "upstream/m2")
+        monkeypatch.setattr("vortex.app.random.shuffle", lambda seq: None)
+        client, _, clients, responses = _setup_gateway(
+            tmp_path,
+            monkeypatch,
+            [e1, e2],
+            [e1, e2],
+            in_memory={"m1": False, "m2": True},
+            occupants={"m1": 1001, "m2": 1002},
+        )
+
+        for stream in (False, True):
+            resp = client.post(
+                "/v1/chat/completions",
+                json={
+                    "model": "auto",
+                    "stream": stream,
+                    "messages": [{"role": "user", "content": "hi"}],
+                },
+            )
+            assert resp.status_code == 200
+            assert resp.headers["X-Vortex-Model"] == "m2"
+        assert not s1.requests
+        assert len(s2.requests) == 2
+
+        exact = client.post(
+            "/v1/chat/completions",
+            json={"model": "m1", "messages": [{"role": "user", "content": "hi"}]},
+        )
+        assert exact.status_code == 200
+        assert len(s1.requests) == 1
+        _assert_all_closed(clients, responses)
+    finally:
+        _close_all([s1.close, s2.close])
+
+
+def test_auto_returns_503_when_only_dropped_models_are_loaded(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """AC-110, AC-93: only dropped models loaded returns 503 no_model_loaded; exact id still works."""
+    s1 = _RealChatServer()
+    try:
+        e1 = _make_entry("m1", s1.port, "upstream/m1")
+        client, loaded, clients, responses = _setup_gateway(
+            tmp_path,
+            monkeypatch,
+            [e1],
+            [e1],
+            in_memory={"m1": False},
+            occupants={"m1": 1001},
+        )
+
+        for stream in (False, True):
+            resp = client.post(
+                "/v1/chat/completions",
+                json={"model": "auto", "stream": stream, "messages": []},
+            )
+            assert resp.status_code == 503
+            assert resp.json()["detail"] == "no_model_loaded"
+        assert not s1.requests
+        assert not loaded
+        assert not clients
+
+        exact = client.post(
+            "/v1/chat/completions",
+            json={"model": "m1", "messages": [{"role": "user", "content": "hi"}]},
+        )
+        assert exact.status_code == 200
+        assert len(s1.requests) == 1
+        _assert_all_closed(clients, responses)
+    finally:
+        s1.close()
+
+
+def test_auto_keeps_models_with_null_in_memory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """AC-110: auto keeps models whose in_memory residency is None."""
+    s1 = _RealChatServer()
+    try:
+        e1 = _make_entry("m1", s1.port, "upstream/m1")
+        client, _, clients, responses = _setup_gateway(
+            tmp_path,
+            monkeypatch,
+            [e1],
+            [e1],
+            in_memory={"m1": None},
+            occupants={"m1": 1001},
+        )
+
+        for stream in (False, True):
+            resp = client.post(
+                "/v1/chat/completions",
+                json={
+                    "model": "auto",
+                    "stream": stream,
+                    "messages": [{"role": "user", "content": "hi"}],
+                },
+            )
+            assert resp.status_code == 200
+            assert resp.headers["X-Vortex-Model"] == "m1"
+        assert len(s1.requests) == 2
+        _assert_all_closed(clients, responses)
+    finally:
+        s1.close()
 
 
 def test_auto_retries_next_model_on_error_non_streaming(
