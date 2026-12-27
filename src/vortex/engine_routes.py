@@ -10,9 +10,9 @@ import psutil  # type: ignore[import-untyped]
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 
-from vortex.engine_updates import EngineBusy, EngineUpdates
-from vortex.engine_versions import Engine
-from vortex.manager import Manager
+from vortex.engine_updates import EngineBusy, EngineUpdates  # type: ignore[import-untyped]
+from vortex.engine_versions import Engine  # type: ignore[import-untyped]
+from vortex.manager import Manager  # type: ignore[import-untyped]
 
 __all__ = ["engine_users", "register_engine_routes"]
 
