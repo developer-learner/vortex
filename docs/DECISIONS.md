@@ -21,6 +21,13 @@
 
 ## Decisions
 
+## 2026-12-27 — Automatic model routing for `model="auto"` (v72–v74)
+
+**Decision:** `POST /v1/chat/completions` accepts `model: "auto"`, picks at random among loaded, verified models with no active load/unload operation (`manager.client_ready()` filtered by `ops.active_for(e.public_id) is None`), and never loads or unloads models. When none are available, it returns `503` with `detail: "no_model_loaded"`. Before answering starts, connection/transport errors (other than `httpx.ReadTimeout`), non-200 HTTP replies, and cut-off streaming error bodies close upstream connections and fail over to another loaded model. On `httpx.ReadTimeout` (waiting for headers or reading a streaming error body), Vortex stops immediately and returns `504` without retrying another model. If every candidate fails and any returned a non-200 HTTP reply, Vortex returns the last such status and body; if all failed with transport errors, it returns `502`. Successful responses carry `X-Vortex-Model: <public_id>` (streaming and non-streaming), set JSON `"model": <public_id>` on non-streaming 200s, and record `history.used`. Exact model IDs and `X-Vortex-Model-Identity` remain unchanged.
+**Alternatives considered:** Returning a generic `502` when all candidates return HTTP errors; retrying another model after `ReadTimeout`; routing by capability (images, long context, speed).
+**Reason:** Apps should depend on Vortex rather than hardcoded model names. Preserving the last upstream HTTP error lets callers diagnose upstream rejections instead of masking them as `502`, while stopping on `ReadTimeout` avoids duplicating slow generation work across multiple models.
+**Do not suggest:** Auto-loading or unloading models for `model="auto"`, retrying another model after a read timeout, logging request prompts, or adding capability-based routing without asking the owner first.
+
 ## 2026-12-12 — Bind requests to the selected catalog model (v51–v53)
 
 Discovery returns a digest of the public id, engine, runtime, quantization,

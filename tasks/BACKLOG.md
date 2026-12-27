@@ -2,6 +2,20 @@
 
 ## Canonical pending-work register
 
+- [ ] **Exact-model streaming error-body read (found in v74 review).** In
+  `src/vortex/app.py`'s exact-model streaming path (`POST /v1/chat/completions`
+  with `stream=True`), `await upstream.aread()` on a non-200 upstream status
+  runs outside `try/except/finally`: if the upstream drops or times out while
+  sending the error body, `upstream` and `client` leak and an unhandled
+  `httpx.RequestError`/`ReadTimeout` escapes as a 500.
+- [x] **Automatic model selection (`model: "auto"`, v72–v74).** Random routing
+  across loaded, verified models without active ops, `503 no_model_loaded`,
+  failover on connection errors and non-200 replies (returning the last HTTP
+  error if all fail, `502` if all transport errors), `504` without retry on
+  read timeouts, `X-Vortex-Model` header + non-streaming JSON `"model"`
+  rewrite, and full client/response cleanup. Capability-based routing (images,
+  long text, speed) remains deferred pending owner decision.
+
 - [ ] **Context limits, known gaps (v67).** vMLX enforces a memory-based prompt
   cap it does not publish, so its estimate can be too high; an estimate for
   llama.cpp ignores `--parallel`; testchat reads `ctx_size` only and shows an
