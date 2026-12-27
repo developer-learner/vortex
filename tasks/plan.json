@@ -1,12 +1,12 @@
 {
-  "version": 1,
-  "erd_version": 72,
+  "version": 2,
+  "erd_version": 73,
   "tasks": [
     {
       "id": "T1",
       "file": "src/vortex/app.py",
       "depends_on": [],
-      "brief": "In `src/vortex/app.py`:\n1. Import `random` from stdlib.\n2. In `chat_completions`, after parsing `body` and reading `model = body.get(\"model\")`:\n   - If `model != \"auto\"`, keep the exact existing behavior (catalog lookup, `entry_state` check -> 404, `X-Vortex-Model-Identity` check -> 409, forwarding, streaming/non-streaming response, `history.used`).\n   - If `model == \"auto\"`:\n     - Read `candidates = list(manager.client_ready())`. Never call `manager.load` or `manager.unload`.\n     - If `not candidates`: `raise HTTPException(status_code=503, detail=\"no_model_loaded\")`.\n     - Shuffle `candidates` in place with `random.shuffle(candidates)`.\n     - Try each `entry` in `candidates` in order with `forwarded = {**body, \"model\": entry.upstream_alias or entry.public_id}` (never log `body` or prompts):\n       - For `stream`: open stream via `client.send(client.build_request(\"POST\", entry.chat_endpoint, json=forwarded), stream=True)`. On `httpx.RequestError`, close `client` and continue to the next candidate. On `upstream.status_code != 200`, read and close `upstream` and `client`, then continue to the next candidate. On 200, call `history.used(entry.public_id)` and return `StreamingResponse` with `headers={\"Cache-Control\": \"no-cache\", \"X-Accel-Buffering\": \"no\", \"X-Vortex-Model\": entry.public_id}`.\n       - For non-streaming: `client.post(entry.chat_endpoint, json=forwarded, headers={\"Content-Type\": \"application/json\"})`. On `httpx.RequestError` or `upstream.status_code != 200`, continue to the next candidate. On 200, call `history.used(entry.public_id)`, parse `upstream.content` as JSON and if it is a `dict` set `\"model\"` to `entry.public_id` and re-encode as UTF-8 JSON, and return `Response(..., status_code=200, media_type=upstream.headers.get(\"content-type\", \"application/json\"), headers={\"X-Vortex-Model\": entry.public_id})`.\n     - If all candidates fail before answering starts, `raise HTTPException(status_code=502, detail=\"all loaded models failed\")` (or include the last transport error detail).\n\nSelf-verify: all tests in `tests/test_auto_model.py` and `tests/test_client_identity.py` pass; `ruff` and `mypy` are clean.",
+      "brief": "In `src/vortex/app.py`, inside `chat_completions` for the `model == \"auto\"` branch:\n\n1. Keep the existing `httpx.AsyncClient` lifecycle: each candidate creates its own `client = httpx.AsyncClient(timeout=httpx.Timeout(300.0))` and closes it in `passthrough()`'s `finally:` on streaming 200, or immediately on error/non-200/non-streaming completion.\n2. Catch `httpx.ReadTimeout` BEFORE `httpx.RequestError` in both the streaming and non-streaming branches of `_try_candidate`:\n   - Close `client` and immediately `raise HTTPException(status_code=504, detail=f\"upstream read timeout: {exc}\") from exc` so no further candidates are tried.\n   - Other `httpx.RequestError` exceptions (e.g. `ConnectError`) still return `None` so the loop tries the next candidate.\n3. Track the last non-200 HTTP response across candidates (`last_http_error: Response | None = None`, or `(status_code, content, media_type)`):\n   - When a candidate returns `upstream.status_code != 200` (both streaming and non-streaming), read/close `upstream` and `client`, record `(upstream.status_code, upstream.content, upstream.headers.get(\"content-type\", \"application/json\"))` as the latest HTTP error, and continue trying the remaining candidates.\n   - If the candidate loop finishes without any 200 response:\n     - If an HTTP error was recorded, return `Response(content=last_content, status_code=last_status, media_type=last_media)`.\n     - Otherwise (all candidates failed with transport/connection errors), `raise HTTPException(status_code=502, detail=\"all loaded models failed\")`.\n\nSelf-verify: all tests in `tests/test_auto_model.py` and `tests/test_client_identity.py` pass; `ruff` and `mypy` are clean.",
       "contracts": [],
       "tests": [
         "tests/test_auto_model.py::test_auto_picks_randomly_among_several_loaded_models",
@@ -16,6 +16,10 @@
         "tests/test_auto_model.py::test_auto_retries_next_model_on_error_streaming",
         "tests/test_auto_model.py::test_auto_returns_502_when_all_loaded_models_fail",
         "tests/test_auto_model.py::test_auto_returns_503_when_no_models_loaded_and_never_loads",
+        "tests/test_auto_model.py::test_auto_returns_504_on_read_timeout_without_retrying_non_streaming",
+        "tests/test_auto_model.py::test_auto_returns_504_on_read_timeout_without_retrying_streaming",
+        "tests/test_auto_model.py::test_auto_returns_last_http_error_when_all_candidates_fail_non_streaming",
+        "tests/test_auto_model.py::test_auto_returns_last_http_error_when_all_candidates_fail_streaming",
         "tests/test_auto_model.py::test_exact_id_and_identity_unchanged_alongside_auto"
       ]
     }
