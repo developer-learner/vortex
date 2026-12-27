@@ -2,7 +2,7 @@
 
 __all__ = ["ENGINE_JS"]
 
-ENGINE_JS: str = r"""
+ENGINE_JS: str = r"""\
   var engineView = {activity: "", scanned: false, error: "", engines: []};
   var engineTicks = {};
 
