@@ -29,7 +29,7 @@ ENGINE_SECTION: str = """\
     </table>
     <div class="bar">
       <button id="enginescan">Scan</button>
-      <button id="engineupdate" disabled>Update selected</button>
+      <button id="engineupdate" hidden disabled>Update selected</button>
       <button id="enginecancel" hidden>Stop waiting</button>
       <span id="enginenote"></span>
     </div>
