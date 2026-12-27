@@ -168,7 +168,16 @@ def build_app(
         stream = bool(body.get("stream", False))
 
         if model == "auto":
-            candidates = [e for e in manager.client_ready() if ops.active_for(e.public_id) is None]
+            ready = [e for e in manager.client_ready() if ops.active_for(e.public_id) is None]
+            if ready:
+                occupants = manager.occupants()
+                candidates = [
+                    e
+                    for e in ready
+                    if residency.view(e, occupants.get(e.public_id, SCAN_UNKNOWN)) is not False
+                ]
+            else:
+                candidates = []
             if not candidates:
                 raise HTTPException(status_code=503, detail="no_model_loaded")
             random.shuffle(candidates)
