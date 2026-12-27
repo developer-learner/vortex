@@ -61,7 +61,7 @@ ENGINES: tuple[Engine, ...] = (
 
 
 def run_command(argv: list[str], timeout: float = 1800.0) -> str:
-    program = argv[0] if argv else ""
+    program = Path(argv[0]).name
     env = dict(os.environ)
     env.update({
         "HOMEBREW_NO_AUTO_UPDATE": "1",
@@ -99,18 +99,7 @@ def run_command(argv: list[str], timeout: float = 1800.0) -> str:
 
 
 def _version_tuple(version: str) -> tuple[int, ...]:
-    parts = re.split(r"[._]", version)
-    result: list[int] = []
-    for part in parts:
-        digits = ""
-        for ch in part:
-            if ch.isdigit():
-                digits += ch
-            else:
-                break
-        if digits:
-            result.append(int(digits))
-    return tuple(result)
+    return tuple(int(number) for number in re.findall(r"\d+", version))
 
 
 def read_versions(
@@ -148,16 +137,9 @@ def read_versions(
             linked_keg = formula_data.get("linked_keg", "")
             installed = formula_data.get("installed", [])
 
-            current = ""
-            if linked_keg:
-                keg_parts = linked_keg.rsplit("-", 1)
-                if len(keg_parts) == 2 and keg_parts[1].isdigit():
-                    current = keg_parts[0]
-                else:
-                    current = linked_keg
-            elif installed:
-                last_installed = max(installed, key=lambda i: i.get("version", ""))
-                current = last_installed.get("version", "")
+            current = linked_keg or (installed[-1]["version"] if installed else "")
+            if not current:
+                continue
 
             versions_stable = formula_data["versions"]["stable"]
             revision = formula_data.get("revision", 0)
@@ -194,14 +176,15 @@ def read_versions(
 
         omlx_newer = _version_tuple(omlx_latest) > _version_tuple(omlx_current)
 
-        versions_by_name["omlx"] = EngineVersion(
-            name="omlx",
-            current=omlx_current,
-            latest=omlx_latest,
-            newer=omlx_newer,
-            url=omlx_url,
-            sha256=omlx_sha256,
-        )
+        if omlx_current:
+            versions_by_name["omlx"] = EngineVersion(
+                name="omlx",
+                current=omlx_current,
+                latest=omlx_latest,
+                newer=omlx_newer,
+                url=omlx_url,
+                sha256=omlx_sha256,
+            )
     except (ValueError, KeyError, IndexError, TypeError) as exc:
         raise EngineError("Homebrew's answer could not be read") from exc
 

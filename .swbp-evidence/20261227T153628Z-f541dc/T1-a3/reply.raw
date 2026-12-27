@@ -1,0 +1,66 @@
+<<<<<<< SEARCH
+    program = argv[0] if argv else ""
+=======
+    program = Path(argv[0]).name
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+def _version_tuple(version: str) -> tuple[int, ...]:
+    parts = re.split(r"[._]", version)
+    result: list[int] = []
+    for part in parts:
+        digits = ""
+        for ch in part:
+            if ch.isdigit():
+                digits += ch
+            else:
+                break
+        if digits:
+            result.append(int(digits))
+    return tuple(result)
+=======
+def _version_tuple(version: str) -> tuple[int, ...]:
+    return tuple(int(number) for number in re.findall(r"\d+", version))
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+            current = ""
+            if linked_keg:
+                keg_parts = linked_keg.rsplit("-", 1)
+                if len(keg_parts) == 2 and keg_parts[1].isdigit():
+                    current = keg_parts[0]
+                else:
+                    current = linked_keg
+            elif installed:
+                last_installed = max(installed, key=lambda i: i.get("version", ""))
+                current = last_installed.get("version", "")
+=======
+            current = linked_keg or (installed[-1]["version"] if installed else "")
+            if not current:
+                continue
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        omlx_newer = _version_tuple(omlx_latest) > _version_tuple(omlx_current)
+
+        versions_by_name["omlx"] = EngineVersion(
+            name="omlx",
+            current=omlx_current,
+            latest=omlx_latest,
+            newer=omlx_newer,
+            url=omlx_url,
+            sha256=omlx_sha256,
+        )
+=======
+        omlx_newer = _version_tuple(omlx_latest) > _version_tuple(omlx_current)
+
+        if omlx_current:
+            versions_by_name["omlx"] = EngineVersion(
+                name="omlx",
+                current=omlx_current,
+                latest=omlx_latest,
+                newer=omlx_newer,
+                url=omlx_url,
+                sha256=omlx_sha256,
+            )
+>>>>>>> REPLACE

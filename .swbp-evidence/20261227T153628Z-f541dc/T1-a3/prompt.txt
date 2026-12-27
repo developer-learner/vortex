@@ -1,0 +1,269 @@
+
+### existing (src/vortex/engine_versions.py)
+```
+"""Engine version scanning and update helpers for Vortex."""
+
+from __future__ import annotations
+
+import dataclasses
+import json
+import logging
+import os
+import plistlib
+import re
+import subprocess
+from pathlib import Path
+
+logger = logging.getLogger(__name__)
+
+BREW = "/opt/homebrew/bin/brew"
+OMLX_APP = Path("/Applications/oMLX.app")
+
+__all__ = [
+    "BREW",
+    "ENGINES",
+    "OMLX_APP",
+    "Engine",
+    "EngineError",
+    "EngineVersion",
+    "read_versions",
+    "run_command",
+]
+
+
+class EngineError(RuntimeError):
+    """A failed scan or update, in words for the page."""
+
+
+@dataclasses.dataclass(frozen=True)
+class Engine:
+    name: str
+    title: str
+    runtime: str
+    package: str
+    folder: str
+
+
+@dataclasses.dataclass(frozen=True)
+class EngineVersion:
+    name: str
+    current: str
+    latest: str
+    newer: bool
+    url: str = ""
+    sha256: str = ""
+
+
+ENGINES: tuple[Engine, ...] = (
+    Engine("omlx", "oMLX", "omlx", "omlx", "/Applications/oMLX.app/"),
+    Engine("splash", "Splash", "splash", "incoai/tap/splash", "/opt/homebrew/Cellar/splash/"),
+    Engine("mlx-serve", "mlx-serve", "mlx-serve", "ddalcu/mlx-serve/mlx-serve", "/opt/homebrew/Cellar/mlx-serve/"),
+    Engine("mtplx", "MTPLX", "mtplx", "youssofal/mtplx/mtplx", "/opt/homebrew/Cellar/mtplx/"),
+    Engine("llama.cpp", "llama.cpp", "llama-server", "llama.cpp", "/opt/homebrew/Cellar/llama.cpp/"),
+)
+
+
+def run_command(argv: list[str], timeout: float = 1800.0) -> str:
+    program = argv[0] if argv else ""
+    env = dict(os.environ)
+    env.update({
+        "HOMEBREW_NO_AUTO_UPDATE": "1",
+        "HOMEBREW_NO_INSTALL_CLEANUP": "1",
+        "HOMEBREW_NO_ASK": "1",
+        "NONINTERACTIVE": "1",
+    })
+    try:
+        result = subprocess.run(
+            argv,
+            capture_output=True,
+            text=True,
+            check=False,
+            stdin=subprocess.DEVNULL,
+            env=env,
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise EngineError(f"{program} took too long") from exc
+    except OSError as exc:
+        raise EngineError(f"{program} could not be started: {exc}") from exc
+
+    if result.returncode != 0:
+        stderr_lines = result.stderr.strip().splitlines() if result.stderr.strip() else []
+        stdout_lines = result.stdout.strip().splitlines() if result.stdout.strip() else []
+        if stderr_lines:
+            message = stderr_lines[-1].strip()
+        elif stdout_lines:
+            message = stdout_lines[-1].strip()
+        else:
+            message = f"{program} failed"
+        raise EngineError(message)
+
+    return result.stdout
+
+
+def _version_tuple(version: str) -> tuple[int, ...]:
+    parts = re.split(r"[._]", version)
+    result: list[int] = []
+    for part in parts:
+        digits = ""
+        for ch in part:
+            if ch.isdigit():
+                digits += ch
+            else:
+                break
+        if digits:
+            result.append(int(digits))
+    return tuple(result)
+
+
+def read_versions(
+    run=run_command,
+    app: Path = OMLX_APP,
+    refresh: bool = True,
+) -> list[EngineVersion]:
+    if refresh:
+        run([BREW, "update", "--quiet"])
+
+    formula_engines = [e for e in ENGINES if e.name != "omlx"]
+    packages = [e.package for e in formula_engines]
+
+    versions_by_name: dict[str, EngineVersion] = {}
+
+    try:
+        raw = run([BREW, "info", "--json=v2", "--formula", *packages])
+        data = json.loads(raw)
+        formulae_list = data["formulae"]
+
+        for formula_data in formulae_list:
+            matched_engine = None
+            formula_name = formula_data.get("name", "")
+            formula_full_name = formula_data.get("full_name", "")
+            for engine in formula_engines:
+                if (
+                    engine.package == formula_name
+                    or engine.package == formula_full_name
+                ):
+                    matched_engine = engine
+                    break
+            if matched_engine is None:
+                continue
+
+            linked_keg = formula_data.get("linked_keg", "")
+            installed = formula_data.get("installed", [])
+
+            current = ""
+            if linked_keg:
+                keg_parts = linked_keg.rsplit("-", 1)
+                if len(keg_parts) == 2 and keg_parts[1].isdigit():
+                    current = keg_parts[0]
+                else:
+                    current = linked_keg
+            elif installed:
+                last_installed = max(installed, key=lambda i: i.get("version", ""))
+                current = last_installed.get("version", "")
+
+            versions_stable = formula_data["versions"]["stable"]
+            revision = formula_data.get("revision", 0)
+            latest = versions_stable
+            if revision != 0:
+                latest = f"{versions_stable}_{revision}"
+
+            newer = _version_tuple(latest) > _version_tuple(current)
+
+            versions_by_name[matched_engine.name] = EngineVersion(
+                name=matched_engine.name,
+                current=current,
+                latest=latest,
+                newer=newer,
+            )
+
+        raw_cask = run([BREW, "info", "--json=v2", "--cask", "omlx"])
+        cask_data = json.loads(raw_cask)
+        casks = cask_data["casks"]
+        first_cask = casks[0]
+
+        omlx_latest = first_cask["version"]
+        omlx_url = first_cask["url"]
+        omlx_sha256 = first_cask["sha256"]
+
+        omlx_current = ""
+        try:
+            info_plist_path = app / "Contents" / "Info.plist"
+            with open(info_plist_path, "rb") as fh:
+                plist_data = plistlib.load(fh)
+            omlx_current = plist_data["CFBundleShortVersionString"]
+        except (OSError, plistlib.InvalidFileException, KeyError):
+            logger.debug("Could not read oMLX Info.plist at %s", app / "Contents" / "Info.plist")
+
+        omlx_newer = _version_tuple(omlx_latest) > _version_tuple(omlx_current)
+
+        versions_by_name["omlx"] = EngineVersion(
+            name="omlx",
+            current=omlx_current,
+            latest=omlx_latest,
+            newer=omlx_newer,
+            url=omlx_url,
+            sha256=omlx_sha256,
+        )
+    except (ValueError, KeyError, IndexError, TypeError) as exc:
+        raise EngineError("Homebrew's answer could not be read") from exc
+
+    result: list[EngineVersion] = []
+    for engine in ENGINES:
+        ev = versions_by_name.get(engine.name)
+        if ev is not None:
+            result.append(ev)
+    return result
+```
+Repair diagnosis for `src/vortex/engine_versions.py`: an engine without an installed version is returned with an empty `current` | no other module is at fault: the other files are not built yet and the test calls `read_versions` directly | tests/test_engine_versions.py passes after the four edits in the brief
+Repair strategy for `src/vortex/engine_versions.py`: do not write the file again; keep the landed file and apply only the four literal replacements in the brief, each anchored on existing lines
+`src/vortex/engine_versions.py` exists and is nearly right. Make only these
+four edits; change nothing else.
+
+1. In `run_command` replace
+```python
+    program = argv[0] if argv else ""
+```
+   with
+```python
+    program = Path(argv[0]).name
+```
+2. Replace the whole body of `_version_tuple` with
+```python
+    return tuple(int(number) for number in re.findall(r"\d+", version))
+```
+3. In `read_versions` replace the lines from `current = ""` up to and including
+   `current = last_installed.get("version", "")` with
+```python
+            current = linked_keg or (installed[-1]["version"] if installed else "")
+            if not current:
+                continue
+```
+4. Put the statement `versions_by_name["omlx"] = EngineVersion(...)` under
+   `if omlx_current:`, indented by four more spaces.
+
+Self-verify: an app folder that does not exist gives no "omlx" in the result; a
+formula with "linked_keg" null and "installed" empty is left out; ruff is clean.
+
+Write EXACTLY one file: src/vortex/engine_versions.py — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+Conventions for this Python file: type hints on every signature, never Any; stdlib logging for diagnostics (never print() as application logging; deliberate stdout/stderr at a CLI boundary is fine); pydantic for data shapes; domain errors get their own exception types, mapped to a transport error (e.g. HTTPException) only at the boundary; never a bare except; configuration from the environment, never a hardcoded secret.
+
+This file already defines and wires: class EngineError; class Engine; class EngineVersion; function run_command; function _version_tuple; function read_versions. Keep every one of them working unless the brief says to remove or change it.
+
+Reply with ONLY edit blocks in this exact format, nothing else:
+<<<<<<< SEARCH
+(an EXACT, character-for-character copy of a short existing section — 3 to 10 lines)
+=======
+(that same section with the change applied)
+>>>>>>> REPLACE
+Rules:
+- Each SEARCH must appear EXACTLY ONCE in the file. Copy it verbatim — same spaces, same quotes.
+- Several small blocks, not one big one. Do not touch code outside your blocks. Do not reformat or reorder anything.
+- Never include any line containing a think tag in a SEARCH section — anchor on nearby tag-free lines instead.
+- In new code, never write the think tag as one literal string — construct it by concatenation, e.g. '<' + 'think>'.
+- If the file already satisfies the brief, reply with exactly this line and nothing else: === NO CHANGES ===
+- If the brief cannot be done as written (it contradicts the file or itself, names something that does not exist, or could only pass by faking a result), reply with exactly one line and nothing else: === SPEC PROBLEM: <one sentence naming the problem> === — reporting is always better than working around the brief, and is never counted against you.
+- Verify each SEARCH against the file one more time before answering.
+- Your reply's VERY FIRST line must be '<<<<<<< SEARCH' (or the NO CHANGES or SPEC PROBLEM line). Do not analyze, plan, or explain anything — every design decision is already made in the brief. Prose before the blocks burns your output budget and truncates the edit mid-block.
+- Every block must be COMPLETE working code — never a stub, placeholder, or '...' body. If the brief needs a new function, write its full body in the block.
