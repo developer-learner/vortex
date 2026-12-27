@@ -193,7 +193,7 @@ def build_app(
                         raise HTTPException(status_code=504, detail=f"upstream read timeout: {exc}") from exc
                     except httpx.RequestError:
                         await client.aclose()
-                        return None
+                        return None  # type: ignore[return-value]
                     if upstream.status_code != 200:
                         await upstream.aread()
                         error_tuple = (upstream.status_code, upstream.content, upstream.headers.get("content-type", "application/json"))
@@ -231,7 +231,7 @@ def build_app(
                         raise HTTPException(status_code=504, detail=f"upstream read timeout: {exc}") from exc
                     except httpx.RequestError:
                         await client.aclose()
-                        return None
+                        return None  # type: ignore[return-value]
                     if upstream.status_code != 200:
                         return (upstream.status_code, upstream.content, upstream.headers.get("content-type", "application/json"))
                     history.used(entry.public_id)
