@@ -16,15 +16,15 @@ ENGINE_SECTION: str = """\
     <table>
       <thead>
         <tr>
-          <th class="tick"><input type="checkbox" id="engineall" aria-label="Select all newer versions" disabled></th>
           <th>Engine</th>
           <th>Current</th>
           <th>Latest</th>
+          <th id="enginetick" class="tick" hidden><input type="checkbox" id="engineall" aria-label="Select all newer versions" disabled></th>
           <th>Status</th>
         </tr>
       </thead>
       <tbody id="enginerows">
-        <tr class="empty"><td colspan="5">press Scan to look for newer versions</td></tr>
+        <tr class="empty"><td colspan="4">press Scan to look for newer versions</td></tr>
       </tbody>
     </table>
     <div class="bar">
