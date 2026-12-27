@@ -905,3 +905,10 @@ unloading models on demand.
   returned a non-200 HTTP status, THE SYSTEM SHALL return the last such HTTP
   status and body; otherwise, if all failed with transport errors, THE SYSTEM
   SHALL return HTTP 502.
+- **AC-109:** (Refines AC-103 and AC-108) WHEN `model: "auto"`, THE SYSTEM SHALL
+  exclude models with an active load or unload operation (`ops.active_for`),
+  close every upstream HTTP client and response on all outcomes (200, non-200,
+  refusals, cut-off replies, and timeouts), and when reading a streaming non-200
+  error body fails with a transport error (such as a cut-off reply) close both
+  connections and try the next candidate, or return HTTP 504 immediately without
+  retrying if that read times out (`httpx.ReadTimeout`).
