@@ -4,6 +4,11 @@ __all__ = ["ENGINE_JS"]
 
 ENGINE_JS: str = r"""  var engineView = {activity: "", scanned: false, error: "", engines: []};
   var engineTicks = {};
+  var engineFresh = false, engineChoosing = false;
+
+  function canChoose() {
+    return engineChoosing && engineView.engines.some(function(e) { return e.newer; });
+  }
 
   function renderEngines() {
     if (!engineView.engines.length) return;
@@ -33,9 +38,9 @@ ENGINE_JS: str = r"""  var engineView = {activity: "", scanned: false, error: ""
       html += "<tr><td>" + esc(e.title) + "</td>"
         + "<td>" + esc(e.current) + "</td>"
         + "<td" + latestCls + ">" + esc(e.latest) + "</td>"
-        + "<td class=\"tick\"><input type=\"checkbox\" data-engine=\"" + esc(e.name) + "\""
+        + (!canChoose() ? "" : "<td class=\"tick\"><input type=\"checkbox\" data-engine=\"" + esc(e.name) + "\""
         + " aria-label=\"Update " + esc(e.title) + "\""
-        + cbChecked + cbDisabled + "></td>"
+        + cbChecked + cbDisabled + "></td>")
         + "<td>" + status + "</td></tr>";
     }
     tbody.innerHTML = html;
@@ -57,7 +62,8 @@ ENGINE_JS: str = r"""  var engineView = {activity: "", scanned: false, error: ""
       if (e.status === "waiting") hasWaiting = true;
     }
     var nothingNewer = newerList.length === 0;
-    document.getElementById("enginetick").hidden = !engineView.engines.length;
+    document.getElementById("enginetick").hidden = !canChoose();
+    document.getElementById("engineupdate").hidden = !canChoose();
     var ea = document.getElementById("engineall");
     ea.disabled = busy || nothingNewer;
     ea.checked = !nothingNewer && allTicked;
@@ -77,6 +83,14 @@ ENGINE_JS: str = r"""  var engineView = {activity: "", scanned: false, error: ""
   function showEngineView(view) {
     if (!view.engines) return;
     engineView = view;
+    if (view.activity === "scan") engineFresh = true;
+    if (engineFresh && view.activity === "") {
+      engineFresh = false;
+      if (!view.error) {
+        engineChoosing = true;
+        view.engines.forEach(function(e) { engineTicks[e.name] = e.newer; });
+      }
+    }
     for (var i = 0; i < view.engines.length; i++) {
       if (view.engines[i].status === "updated") {
         delete engineTicks[view.engines[i].name];
@@ -103,7 +117,10 @@ ENGINE_JS: str = r"""  var engineView = {activity: "", scanned: false, error: ""
         }
         return res.json();
       })
-      .then(showEngineView)
+      .then(function(view) {
+        if (path === "/scan") engineFresh = true;
+        showEngineView(view);
+      })
       .catch(function(e) {
         setError("Engine updates: " + e.message);
       });

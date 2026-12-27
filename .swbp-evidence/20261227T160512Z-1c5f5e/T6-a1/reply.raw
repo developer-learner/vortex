@@ -1,0 +1,54 @@
+<<<<<<< SEARCH
+  var engineTicks = {};
+=======
+  var engineTicks = {};
+  var engineFresh = false, engineChoosing = false;
+
+  function canChoose() {
+    return engineChoosing && engineView.engines.some(function(e) { return e.newer; });
+  }
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        + "<td class=\"tick\"><input type=\"checkbox\" data-engine=\"" + esc(e.name) + "\""
+=======
+        + (!canChoose() ? "" : "<td class=\"tick\"><input type=\"checkbox\" data-engine=\"" + esc(e.name) + "\""
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        + cbChecked + cbDisabled + "></td>"
+=======
+        + cbChecked + cbDisabled + "></td>")
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    document.getElementById("enginetick").hidden = !engineView.engines.length;
+=======
+    document.getElementById("enginetick").hidden = !canChoose();
+    document.getElementById("engineupdate").hidden = !canChoose();
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    engineView = view;
+    for (var i = 0; i < view.engines.length; i++) {
+=======
+    engineView = view;
+    if (view.activity === "scan") engineFresh = true;
+    if (engineFresh && view.activity === "") {
+      engineFresh = false;
+      if (!view.error) {
+        engineChoosing = true;
+        view.engines.forEach(function(e) { engineTicks[e.name] = e.newer; });
+      }
+    }
+    for (var i = 0; i < view.engines.length; i++) {
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+      .then(showEngineView)
+=======
+      .then(function(view) {
+        if (path === "/scan") engineFresh = true;
+        showEngineView(view);
+      })
+>>>>>>> REPLACE
