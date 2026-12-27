@@ -139,12 +139,12 @@ class EngineUpdates:
                     for name in remaining:
                         if self._event.is_set():
                             break
-                        engine = next(e for e in ENGINES if e.name == name)
+                        matched_engine: Engine = next(e for e in ENGINES if e.name == name)
                         version = self._found[name]
                         try:
                             with self._lock:
                                 self._held = name
-                            users = self._in_use(engine)
+                            users = self._in_use(matched_engine)
                             if users:
                                 with self._lock:
                                     self._status[name] = "waiting"

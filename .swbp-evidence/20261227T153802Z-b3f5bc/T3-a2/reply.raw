@@ -1,0 +1,11 @@
+<<<<<<< SEARCH
+                        engine = next(e for e in ENGINES if e.name == name)
+=======
+                        matched_engine: Engine = next(e for e in ENGINES if e.name == name)
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+                            users = self._in_use(engine)
+=======
+                            users = self._in_use(matched_engine)
+>>>>>>> REPLACE
