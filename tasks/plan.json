@@ -1,12 +1,12 @@
 {
-  "version": 1,
-  "erd_version": 86,
+  "version": 2,
+  "erd_version": 87,
   "tasks": [
     {
       "id": "T5",
       "file": "src/vortex/engine_ui.py",
       "depends_on": [],
-      "brief": "`src/vortex/engine_ui.py` exists and is right. Make only these 2 edits, each a literal\nreplacement of lines that occur once; change nothing else.\n\n1. Replace\n```\n          <th class=\"tick\"><input type=\"checkbox\" id=\"engineall\" aria-label=\"Select all newer versions\" disabled></th>\n          <th>Engine</th>\n          <th>Current</th>\n          <th>Latest</th>\n```\nwith\n```\n          <th>Engine</th>\n          <th>Current</th>\n          <th>Latest</th>\n          <th id=\"enginetick\" class=\"tick\" hidden><input type=\"checkbox\" id=\"engineall\" aria-label=\"Select all newer versions\" disabled></th>\n```\n\n2. Replace\n```\n<td colspan=\"5\">\n```\nwith\n```\n<td colspan=\"4\">\n```",
+      "brief": "`src/vortex/engine_ui.py` exists and is right. Make only these 1 edits, each a literal\nreplacement of text that occurs once; change nothing else.\n\n1. Replace\n```\n<button id=\"engineupdate\" disabled>\n```\nwith\n```\n<button id=\"engineupdate\" hidden disabled>\n```",
       "contracts": [],
       "tests": [
         "tests/test_engine_ui.py::test_the_panel_has_its_parts"
@@ -18,11 +18,19 @@
       "depends_on": [
         "T5"
       ],
-      "brief": "`src/vortex/engine_script.py` exists and is right. Make only these 2 edits, each a literal\nreplacement of lines that occur once; change nothing else.\n\n1. Replace\n```\n      html += \"<tr><td class=\\\"tick\\\">\"\n        + \"<input type=\\\"checkbox\\\" data-engine=\\\"\" + esc(e.name) + \"\\\"\"\n        + \" aria-label=\\\"Update \" + esc(e.title) + \"\\\"\"\n        + cbChecked + cbDisabled + \">\"\n        + \"</td><td>\" + esc(e.title) + \"</td>\"\n        + \"<td>\" + esc(e.current) + \"</td>\"\n        + \"<td\" + latestCls + \">\" + esc(e.latest) + \"</td>\"\n```\nwith\n```\n      html += \"<tr><td>\" + esc(e.title) + \"</td>\"\n        + \"<td>\" + esc(e.current) + \"</td>\"\n        + \"<td\" + latestCls + \">\" + esc(e.latest) + \"</td>\"\n        + \"<td class=\\\"tick\\\"><input type=\\\"checkbox\\\" data-engine=\\\"\" + esc(e.name) + \"\\\"\"\n        + \" aria-label=\\\"Update \" + esc(e.title) + \"\\\"\"\n        + cbChecked + cbDisabled + \"></td>\"\n```\n\n2. Replace\n```\n    var ea = document.getElementById(\"engineall\");\n```\nwith\n```\n    document.getElementById(\"enginetick\").hidden = !engineView.engines.length;\n    var ea = document.getElementById(\"engineall\");\n```",
+      "brief": "`src/vortex/engine_script.py` exists and is right. Make only these 6 edits, each a literal\nreplacement of text that occurs once; change nothing else.\n\n1. Replace\n```\n  var engineTicks = {};\n```\nwith\n```\n  var engineTicks = {};\n  var engineFresh = false, engineChoosing = false;\n\n  function canChoose() {\n    return engineChoosing && engineView.engines.some(function(e) { return e.newer; });\n  }\n```\n\n2. Replace\n```\n        + \"<td class=\\\"tick\\\"><input type\n```\nwith\n```\n        + (!canChoose() ? \"\" : \"<td class=\\\"tick\\\"><input type\n```\n\n3. Replace\n```\n        + cbChecked + cbDisabled + \"></td>\"\n```\nwith\n```\n        + cbChecked + cbDisabled + \"></td>\")\n```\n\n4. Replace\n```\n    document.getElementById(\"enginetick\").hidden = !engineView.engines.length;\n```\nwith\n```\n    document.getElementById(\"enginetick\").hidden = !canChoose();\n    document.getElementById(\"engineupdate\").hidden = !canChoose();\n```\n\n5. Replace\n```\n    engineView = view;\n```\nwith\n```\n    engineView = view;\n    if (view.activity === \"scan\") engineFresh = true;\n    if (engineFresh && view.activity === \"\") {\n      engineFresh = false;\n      if (!view.error) {\n        engineChoosing = true;\n        view.engines.forEach(function(e) { engineTicks[e.name] = e.newer; });\n      }\n    }\n```\n\n6. Replace\n```\n      .then(showEngineView)\n```\nwith\n```\n      .then(function(view) {\n        if (path === \"/scan\") engineFresh = true;\n        showEngineView(view);\n      })\n```",
       "contracts": [],
       "tests": [
-        "tests/test_ui_engine_updates.py::test_a_scan_shows_both_versions_and_ticks_nothing",
-        "tests/test_ui_engine_updates.py::test_the_tick_boxes_wait_for_a_scan"
+        "tests/test_ui_engine_updates.py::test_a_new_scan_ticks_again_and_a_failed_one_changes_no_tick",
+        "tests/test_ui_engine_updates.py::test_a_scan_seen_running_ticks_when_it_ends",
+        "tests/test_ui_engine_updates.py::test_a_scan_shows_both_versions_and_ticks_what_is_newer",
+        "tests/test_ui_engine_updates.py::test_after_a_page_refresh_the_list_stays_and_choosing_waits_for_a_scan",
+        "tests/test_ui_engine_updates.py::test_only_the_ticked_engine_is_sent",
+        "tests/test_ui_engine_updates.py::test_progress_and_reasons_are_shown",
+        "tests/test_ui_engine_updates.py::test_select_all_ticks_every_newer_version_and_unticks_them",
+        "tests/test_ui_engine_updates.py::test_the_tick_boxes_wait_for_a_scan",
+        "tests/test_ui_engine_updates.py::test_ticks_stay_when_the_page_refreshes_itself",
+        "tests/test_ui_engine_updates.py::test_with_nothing_newer_there_is_nothing_to_choose"
       ]
     }
   ]
