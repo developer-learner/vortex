@@ -1,0 +1,23 @@
+<<<<<<< SEARCH
+      html += "<tr><td class=\"tick\">"
+        + "<input type=\"checkbox\" data-engine=\"" + esc(e.name) + "\""
+        + " aria-label=\"Update " + esc(e.title) + "\""
+        + cbChecked + cbDisabled + ">"
+        + "</td><td>" + esc(e.title) + "</td>"
+        + "<td>" + esc(e.current) + "</td>"
+        + "<td" + latestCls + ">" + esc(e.latest) + "</td>"
+=======
+      html += "<tr><td>" + esc(e.title) + "</td>"
+        + "<td>" + esc(e.current) + "</td>"
+        + "<td" + latestCls + ">" + esc(e.latest) + "</td>"
+        + "<td class=\"tick\"><input type=\"checkbox\" data-engine=\"" + esc(e.name) + "\""
+        + " aria-label=\"Update " + esc(e.title) + "\""
+        + cbChecked + cbDisabled + "></td>"
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    var ea = document.getElementById("engineall");
+=======
+    document.getElementById("enginetick").hidden = !engineView.engines.length;
+    var ea = document.getElementById("engineall");
+>>>>>>> REPLACE

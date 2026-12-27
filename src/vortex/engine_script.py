@@ -30,13 +30,12 @@ ENGINE_JS: str = r"""  var engineView = {activity: "", scanned: false, error: ""
       var latestCls = e.newer ? " class=\"newer\"" : "";
       var cbChecked = (e.newer && ticked) ? " checked" : "";
       var cbDisabled = (e.newer && engineView.activity === "") ? "" : " disabled";
-      html += "<tr><td class=\"tick\">"
-        + "<input type=\"checkbox\" data-engine=\"" + esc(e.name) + "\""
-        + " aria-label=\"Update " + esc(e.title) + "\""
-        + cbChecked + cbDisabled + ">"
-        + "</td><td>" + esc(e.title) + "</td>"
+      html += "<tr><td>" + esc(e.title) + "</td>"
         + "<td>" + esc(e.current) + "</td>"
         + "<td" + latestCls + ">" + esc(e.latest) + "</td>"
+        + "<td class=\"tick\"><input type=\"checkbox\" data-engine=\"" + esc(e.name) + "\""
+        + " aria-label=\"Update " + esc(e.title) + "\""
+        + cbChecked + cbDisabled + "></td>"
         + "<td>" + status + "</td></tr>";
     }
     tbody.innerHTML = html;
@@ -58,6 +57,7 @@ ENGINE_JS: str = r"""  var engineView = {activity: "", scanned: false, error: ""
       if (e.status === "waiting") hasWaiting = true;
     }
     var nothingNewer = newerList.length === 0;
+    document.getElementById("enginetick").hidden = !engineView.engines.length;
     var ea = document.getElementById("engineall");
     ea.disabled = busy || nothingNewer;
     ea.checked = !nothingNewer && allTicked;
