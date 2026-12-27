@@ -22,8 +22,7 @@ def download(url: str, target: Path) -> None:
         with httpx.stream("GET", url, follow_redirects=True, timeout=60.0) as response:
             response.raise_for_status()
             with open(target, "wb") as fh:
-                for chunk in response.iter_bytes():
-                    fh.write(chunk)
+                fh.writelines(response.iter_bytes())
     except httpx.HTTPError as exc:
         raise EngineError(f"the download failed: {exc}") from exc
 
@@ -33,9 +32,11 @@ def install_omlx(
     run: Callable[[list[str]], str] = run_command,
     fetch: Callable[[str, Path], None] = download,
     app: Path = OMLX_APP,
-    old_apps: Path = Path.home() / ".omlx/app-backup",
+    old_apps: Path | None = None,
 ) -> None:
     """Install a specific oMLX version."""
+    if old_apps is None:
+        old_apps = Path.home() / ".omlx/app-backup"
     staged = app.with_name(".oMLX-new.app")
 
     with tempfile.TemporaryDirectory() as tmp_dir:
