@@ -17,7 +17,8 @@ def engine(name: str, title: str, newer: bool = True, status: str = "", message:
 THREE = [engine("omlx", "oMLX"), engine("splash", "Splash"), engine("mtplx", "MTPLX", newer=False)]
 
 
-def shown(engines: list[dict], steps: str = "", activity: str = "", error: str = "", refuse: str = "") -> dict | None:
+def shown(engines: list[dict], steps: str = "", activity: str = "", error: str = "", refuse: str = "",
+          first: str = 'await press("enginescan");') -> dict | None:
     """Press Scan so that the page gets *engines*, then do *steps*."""
     view = {"activity": activity, "scanned": True, "error": error, "engines": engines}
     return run([], f"""
@@ -30,11 +31,13 @@ def shown(engines: list[dict], steps: str = "", activity: str = "", error: str =
       }};
       function tick(name, on) {{ part("enginerows").on.change({{target: {{checked: on,
         getAttribute: function (n) {{ return n === "data-engine" ? name : null; }}}}}}); }}
+      async function poll() {{ repeats.forEach(function (act) {{ if (act.name === "pollEngines") act(); }});
+        await settle(); await settle(); await settle(); }}
       function all(on) {{ part("engineall").on.change({{target: {{checked: on}}}}); }}
       async function press(id) {{ part(id).on.click({{target: part(id)}}); await settle(); await settle(); await settle(); }}
-      await press("enginescan");
+      {first}
       {steps}
-      out.column = !part("enginetick").hidden;
+      out.column = !part("enginetick").hidden; out.button = !part("engineupdate").hidden;
       out.sent = sent; out.html = part("enginerows").innerHTML; out.note = part("enginenote").textContent;
       out.all = [part("engineall").checked, part("engineall").disabled];
       out.off = [part("enginescan").disabled, part("engineupdate").disabled]; out.cancel = !part("enginecancel").hidden;
@@ -57,7 +60,7 @@ def test_the_panel_is_on_the_page_above_the_wrappers() -> None:
     assert UI_PAGE.index(ENGINE_JS) < UI_PAGE.index("  pollStatus();\n  pollCatalog();")
 
 
-def test_a_scan_shows_both_versions_and_ticks_nothing() -> None:
+def test_a_scan_shows_both_versions_and_ticks_what_is_newer() -> None:
     page = shown(THREE)
     if page:
         assert page["sent"] == [["/api/engine-updates/scan", {}]]
@@ -65,45 +68,75 @@ def test_a_scan_shows_both_versions_and_ticks_nothing() -> None:
         assert [r[:3] + r[4:] for r in rows(page["html"])] == [
             ["oMLX", "1.4.0", "1.5.2", "newer version"], ["Splash", "1.4.0", "1.5.2", "newer version"],
             ["MTPLX", "1.4.0", "1.4.0", "up to date"]]
-        assert boxes(page["html"]) == [("omlx", False, False), ("splash", False, False), ("mtplx", False, True)]
-        assert page["all"] == [False, False] and page["off"] == [False, True] and not page["cancel"]
+        assert boxes(page["html"]) == [("omlx", True, False), ("splash", True, False), ("mtplx", False, True)]
+        assert page["all"] == [True, False] and page["off"] == [False, False] and not page["cancel"]
+        assert page["button"] is True
 
 
 def test_the_tick_boxes_wait_for_a_scan() -> None:
     page = shown([], activity="scan")
     if page:
-        assert page["column"] is False and boxes(page["html"]) == []
+        assert page["column"] is False and page["button"] is False and boxes(page["html"]) == []
+
+
+def test_after_a_page_refresh_the_list_stays_and_choosing_waits_for_a_scan() -> None:
+    page = shown(THREE, first="await settle(); await poll();")
+    if page:
+        assert page["sent"] == [] and page["column"] is False and page["button"] is False
+        assert rows(page["html"])[0] == ["oMLX", "1.4.0", "1.5.2", "newer version"] and boxes(page["html"]) == []
+
+
+def test_with_nothing_newer_there_is_nothing_to_choose() -> None:
+    page = shown([engine("mtplx", "MTPLX", newer=False)])
+    if page:
+        assert page["column"] is False and page["button"] is False and boxes(page["html"]) == []
+
+
+def test_a_new_scan_ticks_again_and_a_failed_one_changes_no_tick() -> None:
+    page = shown(THREE, 'tick("omlx", false); await press("enginescan");')
+    if page:
+        assert boxes(page["html"])[0] == ("omlx", True, False)
+    page = shown(THREE, 'tick("omlx", false); view.error = "no internet"; await press("enginescan");')
+    if page:
+        assert boxes(page["html"])[0] == ("omlx", False, False) and page["column"] is True
+
+
+def test_a_scan_seen_running_ticks_when_it_ends() -> None:
+    page = shown(THREE, 'view.activity = ""; await poll();', activity="scan", first="await poll();")
+    if page:
+        assert page["sent"] == [] and [b[1] for b in boxes(page["html"])] == [True, True, False]
 
 
 def test_only_the_ticked_engine_is_sent() -> None:
-    page = shown(THREE, 'tick("splash", true); out.ready = part("engineupdate").disabled; await press("engineupdate");')
+    page = shown(THREE, 'tick("omlx", false); out.ready = part("engineupdate").disabled; await press("engineupdate");')
     if page:
         assert page["ready"] is False and page["all"] == [False, False]
         assert page["sent"][1] == ["/api/engine-updates/run", {"engines": ["splash"]}]
 
 
 def test_select_all_ticks_every_newer_version_and_unticks_them() -> None:
-    page = shown(THREE, 'all(true); out.on = part("enginerows").innerHTML; await press("engineupdate"); all(false);')
+    page = shown(THREE, 'all(false); all(true); out.on = part("enginerows").innerHTML; await press("engineupdate"); all(false);')
     if page:
         assert [b[1] for b in boxes(page["on"])] == [True, True, False]
         assert page["sent"][1][1] == {"engines": ["omlx", "splash"]}
         assert [b[1] for b in boxes(page["html"])] == [False, False, False] and page["off"][1] is True
-    page = shown(THREE, 'tick("omlx", true); tick("splash", true);')
+    page = shown(THREE, 'all(false); tick("omlx", true); tick("splash", true);')
     if page:
         assert page["all"] == [True, False]
 
 
 def test_ticks_stay_when_the_page_refreshes_itself() -> None:
-    page = shown(THREE, 'tick("omlx", true); await press("enginescan");')
+    page = shown(THREE, 'tick("omlx", false); await poll();')
     if page:
-        assert boxes(page["html"])[0] == ("omlx", True, False)
+        assert boxes(page["html"])[0] == ("omlx", False, False)
 
 
 def test_progress_and_reasons_are_shown() -> None:
     page = shown([engine("omlx", "oMLX", status="waiting", message="in use by <b>Muse</b>"),
                   engine("splash", "Splash", status="updating"), engine("mlx-serve", "mlx-serve", status="queued"),
                   engine("mtplx", "MTPLX", newer=False, status="updated"),
-                  engine("llama.cpp", "llama.cpp", status="failed", message="the disk is full")], activity="update")
+                  engine("llama.cpp", "llama.cpp", status="failed", message="the disk is full")],
+                 'view.activity = "update"; await poll();')
     if page:
         assert "<b>" not in page["html"]
         assert [r[4] for r in rows(page["html"])] == [

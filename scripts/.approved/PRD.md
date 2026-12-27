@@ -976,3 +976,7 @@ mlx-dspark, LM Studio, Ollama and the llama.cpp built from source.
 ## Engine updates: where the tick boxes are (v86)
 
 - **AC-123:** THE SYSTEM SHALL show the tick boxes, with the one that ticks them all, in a column after Latest. UNTIL a scan has listed the engines, THE SYSTEM SHALL not show that column.
+
+## Engine updates: what a scan ticks (v87)
+
+- **AC-124:** THE SYSTEM SHALL offer a tick box for each engine with a newer version and one box that ticks or unticks them all, and SHALL update only the ticked engines when Update is pressed. Ticks SHALL survive the page's own polling. WHEN a scan ends, THE SYSTEM SHALL tick every engine with a newer version; the user unticks what is not wanted. THE SYSTEM SHALL show the tick boxes and Update selected only after a scan seen by the open page and only WHILE an engine has a newer version. WHEN the page is loaded again, both SHALL stay hidden until the next scan, and the list of versions SHALL stay.

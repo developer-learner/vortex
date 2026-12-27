@@ -1,27 +1,35 @@
-# ERD-DELTA v86 — engine updates, place of the tick boxes
+# ERD-DELTA v87 — engine updates, what a scan ticks
 
 ## Changed acceptance criteria
 
-- AC-123: the tick boxes are after Latest and appear once a scan has listed the engines (page).
+- AC-124: the tick boxes and Update selected follow a scan and what is newer (page).
 
 ## Superseded acceptance criteria
 
-None.
+- AC-117: superseded by AC-124, a scan now ticks what is newer.
 
 ## Changed files
 
-- `src/vortex/engine_ui.py` — EDIT: the column after Latest, hidden at first.
-- `src/vortex/engine_script.py` — EDIT: the box after Latest; show the column with the list.
+- `src/vortex/engine_ui.py` — EDIT: Update selected is hidden at first.
+- `src/vortex/engine_script.py` — EDIT: tick what is newer after a scan; show the choice only then.
 
 ## Test-to-file mapping
 
 * `tests/test_engine_ui.py::test_the_panel_has_its_parts`
     -> `src/vortex/engine_ui.py`
-* `tests/test_ui_engine_updates.py::test_a_scan_shows_both_versions_and_ticks_nothing`
+* `tests/test_ui_engine_updates.py::test_the_panel_is_on_the_page_above_the_wrappers`
+    -> `src/vortex/engine_script.py`
+* `tests/test_ui_engine_updates.py::test_a_scan_shows_both_versions_and_ticks_what_is_newer`
     -> `src/vortex/engine_script.py`
 * `tests/test_ui_engine_updates.py::test_the_tick_boxes_wait_for_a_scan`
     -> `src/vortex/engine_script.py`
-* `tests/test_ui_engine_updates.py::test_the_panel_is_on_the_page_above_the_wrappers`
+* `tests/test_ui_engine_updates.py::test_after_a_page_refresh_the_list_stays_and_choosing_waits_for_a_scan`
+    -> `src/vortex/engine_script.py`
+* `tests/test_ui_engine_updates.py::test_with_nothing_newer_there_is_nothing_to_choose`
+    -> `src/vortex/engine_script.py`
+* `tests/test_ui_engine_updates.py::test_a_new_scan_ticks_again_and_a_failed_one_changes_no_tick`
+    -> `src/vortex/engine_script.py`
+* `tests/test_ui_engine_updates.py::test_a_scan_seen_running_ticks_when_it_ends`
     -> `src/vortex/engine_script.py`
 * `tests/test_ui_engine_updates.py::test_only_the_ticked_engine_is_sent`
     -> `src/vortex/engine_script.py`
@@ -46,64 +54,90 @@ Task order: T5 (src/vortex/engine_ui.py) -> T6 (src/vortex/engine_script.py)
 
 ### T5 — src/vortex/engine_ui.py (replaces)
 
-`src/vortex/engine_ui.py` exists and is right. Make only these 2 edits, each a literal
-replacement of lines that occur once; change nothing else.
+`src/vortex/engine_ui.py` exists and is right. Make only these 1 edits, each a literal
+replacement of text that occurs once; change nothing else.
 
 1. Replace
 ```
-          <th class="tick"><input type="checkbox" id="engineall" aria-label="Select all newer versions" disabled></th>
-          <th>Engine</th>
-          <th>Current</th>
-          <th>Latest</th>
+<button id="engineupdate" disabled>
 ```
 with
 ```
-          <th>Engine</th>
-          <th>Current</th>
-          <th>Latest</th>
-          <th id="enginetick" class="tick" hidden><input type="checkbox" id="engineall" aria-label="Select all newer versions" disabled></th>
-```
-
-2. Replace
-```
-<td colspan="5">
-```
-with
-```
-<td colspan="4">
+<button id="engineupdate" hidden disabled>
 ```
 
 ### T6 — src/vortex/engine_script.py (replaces)
 
-`src/vortex/engine_script.py` exists and is right. Make only these 2 edits, each a literal
-replacement of lines that occur once; change nothing else.
+`src/vortex/engine_script.py` exists and is right. Make only these 6 edits, each a literal
+replacement of text that occurs once; change nothing else.
 
 1. Replace
 ```
-      html += "<tr><td class=\"tick\">"
-        + "<input type=\"checkbox\" data-engine=\"" + esc(e.name) + "\""
-        + " aria-label=\"Update " + esc(e.title) + "\""
-        + cbChecked + cbDisabled + ">"
-        + "</td><td>" + esc(e.title) + "</td>"
-        + "<td>" + esc(e.current) + "</td>"
-        + "<td" + latestCls + ">" + esc(e.latest) + "</td>"
+  var engineTicks = {};
 ```
 with
 ```
-      html += "<tr><td>" + esc(e.title) + "</td>"
-        + "<td>" + esc(e.current) + "</td>"
-        + "<td" + latestCls + ">" + esc(e.latest) + "</td>"
-        + "<td class=\"tick\"><input type=\"checkbox\" data-engine=\"" + esc(e.name) + "\""
-        + " aria-label=\"Update " + esc(e.title) + "\""
-        + cbChecked + cbDisabled + "></td>"
+  var engineTicks = {};
+  var engineFresh = false, engineChoosing = false;
+
+  function canChoose() {
+    return engineChoosing && engineView.engines.some(function(e) { return e.newer; });
+  }
 ```
 
 2. Replace
 ```
-    var ea = document.getElementById("engineall");
+        + "<td class=\"tick\"><input type
 ```
 with
 ```
+        + (!canChoose() ? "" : "<td class=\"tick\"><input type
+```
+
+3. Replace
+```
+        + cbChecked + cbDisabled + "></td>"
+```
+with
+```
+        + cbChecked + cbDisabled + "></td>")
+```
+
+4. Replace
+```
     document.getElementById("enginetick").hidden = !engineView.engines.length;
-    var ea = document.getElementById("engineall");
+```
+with
+```
+    document.getElementById("enginetick").hidden = !canChoose();
+    document.getElementById("engineupdate").hidden = !canChoose();
+```
+
+5. Replace
+```
+    engineView = view;
+```
+with
+```
+    engineView = view;
+    if (view.activity === "scan") engineFresh = true;
+    if (engineFresh && view.activity === "") {
+      engineFresh = false;
+      if (!view.error) {
+        engineChoosing = true;
+        view.engines.forEach(function(e) { engineTicks[e.name] = e.newer; });
+      }
+    }
+```
+
+6. Replace
+```
+      .then(showEngineView)
+```
+with
+```
+      .then(function(view) {
+        if (path === "/scan") engineFresh = true;
+        showEngineView(view);
+      })
 ```

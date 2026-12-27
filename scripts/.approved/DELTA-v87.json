@@ -1,0 +1,53 @@
+{
+  "changed_contract_ids": [],
+  "changed_tests": [
+    "tests/test_engine_ui.py::test_the_panel_has_its_parts",
+    "tests/test_ui_engine_updates.py::test_a_new_scan_ticks_again_and_a_failed_one_changes_no_tick",
+    "tests/test_ui_engine_updates.py::test_a_scan_seen_running_ticks_when_it_ends",
+    "tests/test_ui_engine_updates.py::test_a_scan_shows_both_versions_and_ticks_what_is_newer",
+    "tests/test_ui_engine_updates.py::test_after_a_page_refresh_the_list_stays_and_choosing_waits_for_a_scan",
+    "tests/test_ui_engine_updates.py::test_only_the_ticked_engine_is_sent",
+    "tests/test_ui_engine_updates.py::test_progress_and_reasons_are_shown",
+    "tests/test_ui_engine_updates.py::test_select_all_ticks_every_newer_version_and_unticks_them",
+    "tests/test_ui_engine_updates.py::test_the_tick_boxes_wait_for_a_scan",
+    "tests/test_ui_engine_updates.py::test_ticks_stay_when_the_page_refreshes_itself",
+    "tests/test_ui_engine_updates.py::test_with_nothing_newer_there_is_nothing_to_choose"
+  ],
+  "retired_tests": [
+    "tests/test_ui_engine_updates.py::test_a_scan_shows_both_versions_and_ticks_nothing"
+  ],
+  "verdict_only_tests": [
+    "tests/test_ui_engine_updates.py::test_a_refused_update_shows_the_reason",
+    "tests/test_ui_engine_updates.py::test_a_scan_in_progress_and_a_failed_scan_are_told",
+    "tests/test_ui_engine_updates.py::test_stop_waiting_is_sent",
+    "tests/test_ui_engine_updates.py::test_the_panel_is_on_the_page_above_the_wrappers"
+  ],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/vortex/engine_ui.py",
+    "src/vortex/engine_script.py"
+  ],
+  "inventory_files": [
+    "src/vortex/engine_ui.py",
+    "src/vortex/engine_script.py"
+  ],
+  "file_rules": {
+    "smoke_checks": {},
+    "no_edit_files": {},
+    "prototype_refs": {},
+    "modules": {
+      "src/vortex/engine_ui.py": {
+        "exports": [
+          "ENGINE_CSS",
+          "ENGINE_SECTION"
+        ]
+      },
+      "src/vortex/engine_script.py": {
+        "exports": [
+          "ENGINE_JS"
+        ]
+      }
+    }
+  }
+}

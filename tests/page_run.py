@@ -15,7 +15,7 @@ from vortex.ui import UI_PAGE
 NODE = shutil.which("node")
 
 STAND_IN = r"""
-var parts = {}, copied = [], timers = [];
+var parts = {}, copied = [], timers = [], repeats = [];
 function part(id) {
   if (!parts[id]) parts[id] = {id: id, innerHTML: "", textContent: "", style: {}, dataset: {}, on: {},
     classList: {add: function () {}, remove: function () {}, toggle: function () {}},
@@ -32,7 +32,7 @@ var window = {addEventListener: function () {}, location: {}};
 Object.defineProperty(globalThis, "navigator", {configurable: true, value: {clipboard: {
   writeText: function (t) { copied.push(t); return Promise.resolve(); }}}});
 function confirm() { return true; }
-function setInterval() { return 0; }
+function setInterval(act) { repeats.push(act); return 0; }
 function setTimeout(act) { timers.push(act); return 0; }
 function fetch(url, options) {
   var answer = String(url).indexOf("/api/catalog") === 0 ? {entries: MODELS, rejected: []}

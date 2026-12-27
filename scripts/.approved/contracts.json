@@ -1,5 +1,5 @@
 {
-  "erd_version": 86,
+  "erd_version": 87,
   "files": [
     "src/vortex/engine_ui.py",
     "src/vortex/engine_script.py"
