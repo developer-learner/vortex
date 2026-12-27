@@ -1,12 +1,18 @@
 {
-  "erd_version": 87,
+  "erd_version": 88,
   "files": [
+    "src/vortex/engine_cells.py",
     "src/vortex/engine_ui.py",
-    "src/vortex/engine_script.py"
+    "src/vortex/engine_script.py",
+    "src/vortex/discovery.py",
+    "src/vortex/ui.py"
   ],
   "changed_files": [
+    "src/vortex/engine_cells.py",
     "src/vortex/engine_ui.py",
-    "src/vortex/engine_script.py"
+    "src/vortex/engine_script.py",
+    "src/vortex/discovery.py",
+    "src/vortex/ui.py"
   ],
   "no_edit_files": [],
   "entry_points": [
@@ -114,8 +120,31 @@
     "src.vortex.engine_ui:ENGINE_CSS",
     "src.vortex.engine_ui:ENGINE_SECTION",
     "src.vortex.engine_script",
-    "src.vortex.engine_script:ENGINE_JS"
+    "src.vortex.engine_script:ENGINE_JS",
+    "src.vortex.engine_cells",
+    "src.vortex.engine_cells:ENGINE_CELLS_JS",
+    "src.vortex.engine_ui:ENGINE_BUTTONS",
+    "src.vortex.engine_ui:ENGINE_HEAD"
   ],
+  "modules": {
+    "src/vortex/engine_cells.py": {
+      "exports": [
+        "ENGINE_CELLS_JS"
+      ]
+    },
+    "src/vortex/engine_ui.py": {
+      "exports": [
+        "ENGINE_BUTTONS",
+        "ENGINE_CSS",
+        "ENGINE_HEAD"
+      ]
+    },
+    "src/vortex/engine_script.py": {
+      "exports": [
+        "ENGINE_JS"
+      ]
+    }
+  },
   "externals": [
     {
       "id": "external:brew-info-formulae",
@@ -132,19 +161,6 @@
   ],
   "test_mapping": {},
   "smoke_checks": {},
-  "modules": {
-    "src/vortex/engine_ui.py": {
-      "exports": [
-        "ENGINE_CSS",
-        "ENGINE_SECTION"
-      ]
-    },
-    "src/vortex/engine_script.py": {
-      "exports": [
-        "ENGINE_JS"
-      ]
-    }
-  },
   "routes": [
     {
       "id": "route:GET /",

@@ -1,17 +1,16 @@
-"""The parts of the Engine updates panel (v80)."""
+"""The engine-update parts of the Engine wrappers table (v88)."""
 
-from vortex.engine_ui import ENGINE_CSS, ENGINE_SECTION
+from vortex.engine_ui import ENGINE_BUTTONS, ENGINE_CSS, ENGINE_HEAD
 
 
-def test_the_panel_has_its_parts() -> None:
-    for text in ("Engine updates", "Current", "Latest", "Status", ">Scan<", "Update selected", "Stop waiting"):
-        assert text in ENGINE_SECTION
-    for part in ("engineupdates", "engineall", "enginerows", "enginescan", "engineupdate", "enginecancel", "enginenote"):
-        assert ENGINE_SECTION.count(f'id="{part}"') == 1
-    assert ENGINE_SECTION.startswith('  <section id="engineupdates">') and ENGINE_SECTION.endswith("</section>\n")
-    assert '<th id="enginetick" class="tick" hidden>' in ENGINE_SECTION
-    assert '<button id="engineupdate" hidden disabled>' in ENGINE_SECTION
-    places = [ENGINE_SECTION.index(text) for text in (">Current<", ">Latest<", 'id="engineall"', ">Status<")]
-    assert places == sorted(places)
+def test_the_columns_and_buttons_are_there_and_wait_for_a_scan() -> None:
+    parts = [ENGINE_HEAD.index(text) for text in (
+        '<th id="enginelatest" hidden>Latest<', '<th id="enginetick" class="tick" hidden>', 'id="engineall"',
+        '<th id="enginestatus" hidden>Status<')]
+    assert parts == sorted(parts)
+    for text in ('<button id="enginescan">Scan for updates<', '<button id="engineupdate" hidden disabled>Update<',
+                 '<button id="enginecancel" hidden>Stop waiting<', 'id="enginenote"'):
+        assert ENGINE_BUTTONS.count(text) == 1
+    assert "white-space: normal" in ENGINE_CSS.split(".words", 1)[1].split("}")[0]
     for look in (".newer", ".updated", ".waiting", ".failed"):
-        assert look in ENGINE_CSS
+        assert f"#enginewrappers {look}" in ENGINE_CSS

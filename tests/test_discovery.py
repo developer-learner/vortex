@@ -11,6 +11,7 @@ from vortex.discovery import WRAPPER_SPECS, discover_wrappers
 REGISTRY_ORDER = [
     "omlx",
     "mtplx",
+    "splash",
     "ollama",
     "lmstudio",
     "llama-server",
@@ -99,6 +100,7 @@ def test_registry_entries_are_sane_and_ordered():
     by = {s.name: s for s in WRAPPER_SPECS}
     assert by["omlx"].port == 8000
     assert by["ollama"].port == 11434
+    assert by["splash"].port == 8301 and by["splash"].bin_names == ("splash",)
     assert by["llama-cli"].port is None
     assert by["lmstudio"].kind == "ui"
     assert by["mlx-lm"].kind == "cli"

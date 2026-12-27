@@ -980,3 +980,8 @@ mlx-dspark, LM Studio, Ollama and the llama.cpp built from source.
 ## Engine updates: what a scan ticks (v87)
 
 - **AC-124:** THE SYSTEM SHALL offer a tick box for each engine with a newer version and one box that ticks or unticks them all, and SHALL update only the ticked engines when Update is pressed. Ticks SHALL survive the page's own polling. WHEN a scan ends, THE SYSTEM SHALL tick every engine with a newer version; the user unticks what is not wanted. THE SYSTEM SHALL show the tick boxes and Update selected only after a scan seen by the open page and only WHILE an engine has a newer version. WHEN the page is loaded again, both SHALL stay hidden until the next scan, and the list of versions SHALL stay.
+
+## Engine updates in the Engine wrappers table (v88)
+
+- **AC-125:** THE SYSTEM SHALL offer engine updates in the Engine wrappers table and in no other section. UNTIL a scan has ended in the open page, THE SYSTEM SHALL show that table as it was, with a Scan for updates button. AFTER a scan, THE SYSTEM SHALL add Latest, a tick box and Status after Version, with every newer version ticked. The boxes and Update SHALL show only WHILE an engine in the table has a newer version. WHEN the page is loaded again, the added columns SHALL be hidden until the next scan, unless an update runs. THE SYSTEM SHALL update only ticked engines that have a row.
+- **AC-126:** THE SYSTEM SHALL list Splash among the engine wrappers.
