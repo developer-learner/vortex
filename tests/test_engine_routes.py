@@ -6,12 +6,12 @@ import time
 
 import pytest
 from fastapi.testclient import TestClient
-from vortex.engine_routes import engine_users
-from vortex.engine_updates import EngineUpdates
-from vortex.engine_versions import ENGINES, EngineVersion
 
 from vortex.app import build_app
 from vortex.catalog import Catalog, CatalogEntry
+from vortex.engine_routes import engine_users
+from vortex.engine_updates import EngineUpdates
+from vortex.engine_versions import ENGINES, EngineVersion
 
 ENGINE = {e.name: e for e in ENGINES}
 
@@ -62,62 +62,62 @@ class Page:
 
 
 @pytest.fixture
-def page(tmp_path, monkeypatch) -> Page:
+def desk(tmp_path, monkeypatch) -> Page:
     monkeypatch.chdir(tmp_path)
     return Page()
 
 
-def test_scan_then_update_the_ticked_engine(page) -> None:
-    assert page.client.get("/api/engine-updates").json()["engines"] == []
-    assert page.client.post("/api/engine-updates/scan").status_code == 202
-    assert [e["newer"] for e in page.rest()["engines"]] == [True, False]
-    reply = page.client.post("/api/engine-updates/run", json={"engines": ["omlx"]})
+def test_scan_then_update_the_ticked_engine(desk) -> None:
+    assert desk.client.get("/api/engine-updates").json()["engines"] == []
+    assert desk.client.post("/api/engine-updates/scan").status_code == 202
+    assert [e["newer"] for e in desk.rest()["engines"]] == [True, False]
+    reply = desk.client.post("/api/engine-updates/run", json={"engines": ["omlx"]})
     assert reply.status_code == 202 and set(reply.json()) == {"activity", "scanned", "error", "engines"}
-    row = page.rest()["engines"][0]
-    assert (row["current"], row["status"]) == ("0.9.1", "updated") and page.installed == ["omlx"]
+    row = desk.rest()["engines"][0]
+    assert (row["current"], row["status"]) == ("0.9.1", "updated") and desk.installed == ["omlx"]
 
 
 @pytest.mark.parametrize("body", [{}, {"engines": "omlx"}, {"engines": [1]}, {"engines": []}, {"engines": ["splash"]}])
-def test_a_wrong_choice_is_refused_with_a_reason(page, body) -> None:
-    page.client.post("/api/engine-updates/scan")
-    page.rest()
-    reply = page.client.post("/api/engine-updates/run", json=body)
+def test_a_wrong_choice_is_refused_with_a_reason(desk, body) -> None:
+    desk.client.post("/api/engine-updates/scan")
+    desk.rest()
+    reply = desk.client.post("/api/engine-updates/run", json=body)
     assert reply.status_code == 400 and reply.json()["detail"]["message"]
-    assert page.installed == []
+    assert desk.installed == []
 
 
-def test_nothing_starts_on_an_engine_while_it_is_replaced(page) -> None:
-    page.client.post("/api/engine-updates/scan")
-    page.rest()
-    page.gate.clear()
-    page.client.post("/api/engine-updates/run", json={"engines": ["omlx"]})
-    page.until(lambda v: v["engines"][0]["status"] == "updating")
+def test_nothing_starts_on_an_engine_while_it_is_replaced(desk) -> None:
+    desk.client.post("/api/engine-updates/scan")
+    desk.rest()
+    desk.gate.clear()
+    desk.client.post("/api/engine-updates/run", json={"engines": ["omlx"]})
+    desk.until(lambda v: v["engines"][0]["status"] == "updating")
     for path in ("/api/models/muse/load", "/api/restart", "/api/shutdown"):
-        reply = page.client.post(path)
+        reply = desk.client.post(path)
         assert reply.status_code == 409, path
         assert reply.json()["detail"] == {"message": "oMLX is being updated", "busy": True}
-    assert page.client.post("/api/models/qwen/load").status_code == 202
+    assert desk.client.post("/api/models/qwen/load").status_code == 202
     for path in ("/api/engine-updates/scan", "/api/engine-updates/run"):
-        reply = page.client.post(path, json={"engines": ["omlx"]})
+        reply = desk.client.post(path, json={"engines": ["omlx"]})
         assert reply.status_code == 409 and reply.json()["detail"]["busy"] is True
-    page.gate.set()
-    page.rest()
-    assert page.stopped == [] and page.installed == ["omlx"]
-    assert page.client.post("/api/models/muse/load").json().get("detail") != {
+    desk.gate.set()
+    desk.rest()
+    assert desk.stopped == [] and desk.installed == ["omlx"]
+    assert desk.client.post("/api/models/muse/load").json().get("detail") != {
         "message": "oMLX is being updated", "busy": True}
 
 
 def test_waiting_can_be_given_up_from_the_page(tmp_path, monkeypatch) -> None:
     monkeypatch.chdir(tmp_path)
-    page = Page()
-    page.updates = EngineUpdates(lambda _e: ["Muse"], page.versions, page.install, 0.01)
-    page.client = TestClient(build_app(catalog=Catalog(), engine_updates=page.updates))
-    page.client.post("/api/engine-updates/scan")
-    page.rest()
-    page.client.post("/api/engine-updates/run", json={"engines": ["omlx"]})
-    page.until(lambda v: v["engines"][0]["status"] == "waiting")
-    assert page.client.post("/api/engine-updates/cancel").status_code == 200
-    assert page.rest()["engines"][0]["status"] == "" and page.installed == []
+    desk = Page()
+    desk.updates = EngineUpdates(lambda _e: ["Muse"], desk.versions, desk.install, 0.01)
+    desk.client = TestClient(build_app(catalog=Catalog(), engine_updates=desk.updates))
+    desk.client.post("/api/engine-updates/scan")
+    desk.rest()
+    desk.client.post("/api/engine-updates/run", json={"engines": ["omlx"]})
+    desk.until(lambda v: v["engines"][0]["status"] == "waiting")
+    assert desk.client.post("/api/engine-updates/cancel").status_code == 200
+    assert desk.rest()["engines"][0]["status"] == "" and desk.installed == []
 
 
 class Ops:

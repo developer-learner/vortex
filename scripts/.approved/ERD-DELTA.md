@@ -1,8 +1,8 @@
-# ERD-DELTA v83 — engine updates, correct engine_updates.py
+# ERD-DELTA v84 — engine updates, correct engine_script.py
 
 ## Changed acceptance criteria
 
-- AC-122: one scan or update at a time (updates).
+- AC-118: an engine in use waits and says why (routes, page).
 
 ## Superseded acceptance criteria
 
@@ -10,136 +10,133 @@ None.
 
 ## Changed files
 
-- `src/vortex/engine_updates.py` — EDIT: small corrections.
+- `src/vortex/engine_script.py` — EDIT: small corrections.
 - `src/vortex/engine_versions.py` — as in the standing briefs.
 - `src/vortex/engine_install.py` — as in the standing briefs.
+- `src/vortex/engine_updates.py` — as in the standing briefs.
 - `src/vortex/engine_routes.py` — as in the standing briefs.
 - `src/vortex/engine_ui.py` — as in the standing briefs.
-- `src/vortex/engine_script.py` — as in the standing briefs.
 - `src/vortex/ui.py` — as in the standing briefs.
-- `src/vortex/app.py` — as in the standing briefs.
+- `src/vortex/app.py` — EDIT: one blank line; the routes are already connected.
 
-Repair diagnosis for `src/vortex/engine_updates.py`: it declares its own `ENGINES` instead of importing the real one, a scan ignores a running activity, and giving up leaves engines queued for ever | no other module is at fault: the finished files pass all their tests and the later ones are not built yet | mypy is clean and tests/test_engine_updates.py passes after the replacements in the brief
+Repair diagnosis for `src/vortex/engine_script.py`: the text is not a raw string, so every escaped quote is lost and the browser cannot read the script; the waiting colour is on the tick box instead of the words | no other module is at fault: the finished files pass all their tests and the later ones are not built yet | mypy is clean and tests/test_engine_script.py passes after the replacements in the brief
 
-Repair strategy for `src/vortex/engine_updates.py`: do not write the file again; keep the landed file and apply only the literal replacements in the brief
+Repair strategy for `src/vortex/engine_script.py`: do not write the file again; keep the landed file and apply only the literal replacements in the brief
+
+Repair diagnosis for `src/vortex/app.py`: the file is right; the test named its fixture `page`, the name the browser plugin of the build machine takes for a real browser page | no other module is at fault: the same code passes all its tests where that plugin is absent | tests/test_engine_routes.py passes with the fixture renamed to `desk`
+
+Repair strategy for `src/vortex/app.py`: the test is corrected in this version; the file only gets one blank line and no other change
 
 ## Test-to-file mapping
 
-* `tests/test_engine_updates.py::test_one_thing_at_a_time`
-    -> `src/vortex/engine_updates.py`
+* `tests/test_engine_script.py::test_the_script_uses_the_panel_and_keeps_itself_current`
+    -> `src/vortex/engine_script.py`
+* `tests/test_engine_routes.py::test_scan_then_update_the_ticked_engine`
+    -> `src/vortex/app.py`
+* `tests/test_engine_routes.py::test_a_wrong_choice_is_refused_with_a_reason`
+    -> `src/vortex/app.py`
+* `tests/test_engine_routes.py::test_nothing_starts_on_an_engine_while_it_is_replaced`
+    -> `src/vortex/app.py`
+* `tests/test_engine_routes.py::test_waiting_can_be_given_up_from_the_page`
+    -> `src/vortex/app.py`
 
 ## Task DAG
 
-Task order: T3 (src/vortex/engine_updates.py)
-
-`src/vortex/engine_updates.py` depends on `src/vortex/engine_versions.py`, `src/vortex/engine_install.py`
+Task order: T6 (src/vortex/engine_script.py) -> T8 (src/vortex/app.py)
 
 ## Coder briefs (verbatim)
 
-### T3 — src/vortex/engine_updates.py (replaces)
+### T6 — src/vortex/engine_script.py (replaces)
 
-`src/vortex/engine_updates.py` exists and is nearly right. Make only these 9 edits, each a literal
+`src/vortex/engine_script.py` exists and is nearly right. Make only these 9 edits, each a literal
 replacement of lines that occur once; change nothing else.
 
 1. Replace
 ```python
-from .engine_versions import Engine,
+ENGINE_JS: str = """\
+  var engineView
 ```
 with
 ```python
-from .engine_versions import ENGINES, Engine,
+ENGINE_JS: str = r"""  var engineView
 ```
 2. Replace
 ```python
-ENGINES: tuple[Engine, ...] = (
-    Engine(
-        name="llama.cpp",
-        title="llama.cpp",
-        runtime="llama",
-        package="llama.cpp",
-        folder="llama.cpp",
-    ),
-    Engine(
-        name="whisper.cpp",
-        title="whisper.cpp",
-        runtime="whisper",
-        package="whisper.cpp",
-        folder="whisper.cpp",
-    ),
-)
+        status = "updating\\u2026";
+```
+with
+```python
+        status = "updating…";
+```
+3. Replace
+```python
+      note.textContent = "scanning\\u2026";
+```
+with
+```python
+      note.textContent = "scanning…";
+```
+4. Replace
+```python
+        cls = "waiting";
+        status = "waiting: " + esc(e.message) + ". Unload it to go on.";
+```
+with
+```python
+        status = "<span class=\"waiting\">waiting: " + esc(e.message) + ". Unload it to go on.</span>";
+```
+5. Replace
+```python
+      var cls = "";
 ```
 with
 ```python
 
 ```
-3. Replace
-```python
-        self._error: str | None = None
-```
-with
-```python
-        self._error: str = ""
-```
-4. Replace
-```python
-            self._activity = "scan"
-            self._error = None
-```
-with
-```python
-            if self._activity != "":
-                raise EngineBusy("a scan is running" if self._activity == "scan" else "an update is running")
-            self._activity = "scan"
-            self._error = ""
-            self._status.clear()
-            self._message.clear()
-```
-5. Replace
-```python
-            self._activity = "update"
-            self._error = None
-            for name in ENGINES:
-                self._status[name.name] = ""
-                self._message[name.name] = ""
-```
-with
-```python
-            self._activity = "update"
-            self._error = ""
-            self._status.clear()
-            self._message.clear()
-```
 6. Replace
 ```python
-            remaining = list(names)
+        cls = "updated";
 ```
 with
 ```python
-            remaining = list(dict.fromkeys(names))
+
 ```
 7. Replace
 ```python
-                while remaining:
+        cls = "failed";
 ```
 with
 ```python
-                while remaining and not self._event.is_set():
+
 ```
 8. Replace
 ```python
-                            break
+      html += "<tr><td>"
 ```
 with
 ```python
-                            still_waiting.append(name)
-                            continue
+      html += "<tr><td class=\"tick\">"
 ```
 9. Replace
 ```python
-                                self._status[name] = "updating"
+        + " aria-label=\"Select " + esc(e.name) + "\" class=\"" + cls + "\""
 ```
 with
 ```python
-                                self._status[name] = "updating"
-                                self._message[name] = ""
+        + " aria-label=\"Update " + esc(e.title) + "\""
+```
+
+### T8 — src/vortex/app.py (replaces)
+
+`src/vortex/app.py` already connects the engine routes and is right. Make only
+this one edit; change nothing else. Replace
+```python
+    limits = ContextLimits()
+    def _ready(entry: CatalogEntry) -> None:
+```
+with
+```python
+    limits = ContextLimits()
+
+    def _ready(entry: CatalogEntry) -> None:
 ```
