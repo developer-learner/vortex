@@ -771,3 +771,7 @@
 ## Results
 
   Delta-mapped frozen tests green against spec v88 — feature done (verdict scope: mapped tests only, D-112). Feature built and validated. Existing tests: no regressions — 38 passed, 0 skipped, 0 known failing.
+
+## Results
+
+  Delta-mapped frozen tests green against spec v89 — feature done (verdict scope: mapped tests only, D-112). Feature built and validated. Existing tests: no regressions — 38 passed, 0 skipped, 0 known failing.
