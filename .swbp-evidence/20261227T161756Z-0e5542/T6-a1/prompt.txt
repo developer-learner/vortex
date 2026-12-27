@@ -1,0 +1,324 @@
+
+### existing (src/vortex/engine_script.py)
+```
+"""Static ES5 JavaScript for the engine updates UI section."""
+
+__all__ = ["ENGINE_JS"]
+
+ENGINE_JS: str = r"""  var engineView = {activity: "", scanned: false, error: "", engines: []};
+  var engineTicks = {};
+  var engineFresh = false, engineChoosing = false;
+
+  function canChoose() {
+    return engineChoosing && engineView.engines.some(function(e) { return e.newer; });
+  }
+
+  function renderEngines() {
+    if (!engineView.engines.length) return;
+    var tbody = document.getElementById("enginerows");
+    var html = "";
+    for (var i = 0; i < engineView.engines.length; i++) {
+      var e = engineView.engines[i];
+      var ticked = !!engineTicks[e.name];
+      var status = "";
+      if (e.status === "waiting") {
+        status = "<span class=\"waiting\">waiting: " + esc(e.message) + ". Unload it to go on.</span>";
+      } else if (e.status === "updating") {
+        status = "updating…";
+      } else if (e.status === "updated") {
+        status = "<span class=\"updated\">updated</span>";
+      } else if (e.status === "failed") {
+        status = "<span class=\"failed\">failed: " + esc(e.message) + "</span>";
+      } else if (e.newer) {
+        status = "newer version";
+      } else {
+        status = "up to date";
+      }
+      if (e.status === "queued") status = "next in line";
+      var latestCls = e.newer ? " class=\"newer\"" : "";
+      var cbChecked = (e.newer && ticked) ? " checked" : "";
+      var cbDisabled = (e.newer && engineView.activity === "") ? "" : " disabled";
+      html += "<tr><td>" + esc(e.title) + "</td>"
+        + "<td>" + esc(e.current) + "</td>"
+        + "<td" + latestCls + ">" + esc(e.latest) + "</td>"
+        + (!canChoose() ? "" : "<td class=\"tick\"><input type=\"checkbox\" data-engine=\"" + esc(e.name) + "\""
+        + " aria-label=\"Update " + esc(e.title) + "\""
+        + cbChecked + cbDisabled + "></td>")
+        + "<td>" + status + "</td></tr>";
+    }
+    tbody.innerHTML = html;
+  }
+
+  function updateEngineControls() {
+    var busy = engineView.activity !== "";
+    var newerList = [];
+    var allTicked = true;
+    var anyTicked = false;
+    var hasWaiting = false;
+    for (var i = 0; i < engineView.engines.length; i++) {
+      var e = engineView.engines[i];
+      if (e.newer) {
+        newerList.push(e);
+        if (!engineTicks[e.name]) allTicked = false;
+        else anyTicked = true;
+      }
+      if (e.status === "waiting") hasWaiting = true;
+    }
+    var nothingNewer = newerList.length === 0;
+    document.getElementById("enginetick").hidden = !canChoose();
+    document.getElementById("engineupdate").hidden = !canChoose();
+    var ea = document.getElementById("engineall");
+    ea.disabled = busy || nothingNewer;
+    ea.checked = !nothingNewer && allTicked;
+    document.getElementById("enginescan").disabled = busy;
+    document.getElementById("engineupdate").disabled = busy || !anyTicked;
+    document.getElementById("enginecancel").hidden = !hasWaiting;
+    var note = document.getElementById("enginenote");
+    if (engineView.activity === "scan") {
+      note.textContent = "scanning…";
+    } else if (engineView.error) {
+      note.textContent = "Scan failed: " + engineView.error;
+    } else {
+      note.textContent = "";
+    }
+  }
+
+  function showEngineView(view) {
+    if (!view.engines) return;
+    engineView = view;
+    if (view.activity === "scan") engineFresh = true;
+    if (engineFresh && view.activity === "") {
+      engineFresh = false;
+      if (!view.error) {
+        engineChoosing = true;
+        view.engines.forEach(function(e) { engineTicks[e.name] = e.newer; });
+      }
+    }
+    for (var i = 0; i < view.engines.length; i++) {
+      if (view.engines[i].status === "updated") {
+        delete engineTicks[view.engines[i].name];
+      }
+    }
+    renderEngines();
+    updateEngineControls();
+  }
+
+  function askEngines(path, body) {
+    var url = "/api/engine-updates" + path;
+    var opts = {};
+    if (path) {
+      opts.method = "POST";
+      opts.headers = {"Content-Type": "application/json"};
+      opts.body = JSON.stringify(body || {});
+    }
+    fetch(url, opts)
+      .then(function(res) {
+        if (!res.ok) {
+          return res.json().then(function(d) {
+            throw new Error((d.detail && d.detail.message) || res.statusText);
+          });
+        }
+        return res.json();
+      })
+      .then(function(view) {
+        if (path === "/scan") engineFresh = true;
+        showEngineView(view);
+      })
+      .catch(function(e) {
+        setError("Engine updates: " + e.message);
+      });
+  }
+
+  document.getElementById("enginerows").addEventListener("change", function(e) {
+    var name = e.target.getAttribute("data-engine");
+    if (name) engineTicks[name] = e.target.checked;
+    renderEngines();
+    updateEngineControls();
+  });
+
+  document.getElementById("engineall").addEventListener("change", function(e) {
+    for (var i = 0; i < engineView.engines.length; i++) {
+      if (engineView.engines[i].newer) {
+        engineTicks[engineView.engines[i].name] = e.target.checked;
+      }
+    }
+    renderEngines();
+    updateEngineControls();
+  });
+
+  document.getElementById("enginescan").addEventListener("click", function() {
+    askEngines("/scan");
+  });
+
+  document.getElementById("enginecancel").addEventListener("click", function() {
+    askEngines("/cancel");
+  });
+
+  document.getElementById("engineupdate").addEventListener("click", function() {
+    var names = [];
+    for (var i = 0; i < engineView.engines.length; i++) {
+      var e = engineView.engines[i];
+      if (e.newer && engineTicks[e.name]) names.push(e.name);
+    }
+    askEngines("/run", {engines: names});
+  });
+
+  function pollEngines() {
+    askEngines("");
+  }
+
+  pollEngines();
+  setInterval(pollEngines, POLL_MS);
+
+"""
+```
+
+### interface (src/vortex/engine_ui.py) — the whole file; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+"""The engine-update columns and buttons of the Engine wrappers table."""
+
+__all__ = ["ENGINE_BUTTONS", "ENGINE_CSS", "ENGINE_HEAD"]
+
+ENGINE_CSS: str = """\
+#enginewrappers .words { white-space: normal; min-width: 16ch; max-width: 30ch; }
+#enginewrappers .tick { width: 36px; text-align: center; }
+#enginewrappers .newer, #enginewrappers .updated { color: var(--ok); }
+#enginewrappers .waiting { color: var(--warn); }
+#enginewrappers .failed { color: var(--danger); }
+"""
+
+ENGINE_HEAD: str = """\
+          <th id="enginelatest" hidden>Latest</th>
+          <th id="enginetick" class="tick" hidden><input type="checkbox" id="engineall" aria-label="Select all newer versions" disabled></th>
+          <th id="enginestatus" hidden>Status</th>
+"""
+
+ENGINE_BUTTONS: str = """\
+      <button id="enginescan">Scan for updates</button>
+      <button id="engineupdate" hidden disabled>Update</button>
+      <button id="enginecancel" hidden>Stop waiting</button>
+      <span id="enginenote"></span>
+"""
+```
+`src/vortex/engine_script.py` exists and is right. First delete the whole function `canChoose`
+and make the body of `renderEngines` this one line:
+`if (wrapperList.length) renderWrappers(wrapperList);`
+Then: Make only these 8 edits, each a
+literal replacement of text that occurs once; change nothing else.
+
+1. Replace
+```
+  var engineFresh = false, engineChoosing = false;
+```
+with
+```
+  var engineFresh = false, engineChoosing = false, engineShown = false;
+```
+
+2. Replace
+```
+    var hasWaiting = false;
+    for (var i = 0; i < engineView.engines.length; i++) {
+      var e = engineView.engines[i];
+```
+with
+```
+    var hasWaiting = false;
+    var listed = listedEngines();
+    for (var i = 0; i < listed.length; i++) {
+      var e = listed[i];
+```
+
+3. Replace
+```
+    var nothingNewer = newerList.length === 0;
+```
+with
+```
+    var nothingNewer = newerList.length === 0;
+    document.getElementById("enginelatest").hidden = !engineShown;
+    document.getElementById("enginestatus").hidden = !engineShown;
+```
+
+4. Replace
+```
+    engineView = view;
+```
+with
+```
+    var ended = engineView.activity === "update" && view.activity === "";
+    engineView = view;
+    if (view.activity === "update") engineShown = true;
+```
+
+5. Replace
+```
+        engineChoosing = true;
+```
+with
+```
+        engineChoosing = engineShown = true;
+```
+
+6. Replace
+```
+        delete engineTicks[view.engines[i].name];
+      }
+    }
+    renderEngines();
+    updateEngineControls();
+```
+with
+```
+        delete engineTicks[view.engines[i].name];
+      }
+    }
+    renderEngines();
+    updateEngineControls();
+    if (ended) fetch("/api/engine-wrappers/discover", {method: "POST"}).then(pollWrappers).catch(pollWrappers);
+```
+
+7. Replace
+```
+  document.getElementById("enginerows").addEventListener("change", function(e) {
+```
+with
+```
+  document.getElementById("wrapperrows").addEventListener("change", function(e) {
+```
+
+8. Replace
+```
+    var names = [];
+    for (var i = 0; i < engineView.engines.length; i++) {
+      var e = engineView.engines[i];
+      if (e.newer && engineTicks[e.name]) names.push(e.name);
+    }
+    askEngines("/run", {engines: names});
+```
+with
+```
+    var chosen = listedEngines().filter(function(e) { return e.newer && engineTicks[e.name]; });
+    askEngines("/run", {engines: chosen.map(function(e) { return e.name; })});
+```
+
+Write EXACTLY one file: src/vortex/engine_script.py — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+Conventions for this Python file: type hints on every signature, never Any; stdlib logging for diagnostics (never print() as application logging; deliberate stdout/stderr at a CLI boundary is fine); pydantic for data shapes; domain errors get their own exception types, mapped to a transport error (e.g. HTTPException) only at the boundary; never a bare except; configuration from the environment, never a hardcoded secret.
+
+Reply with ONLY edit blocks in this exact format, nothing else:
+<<<<<<< SEARCH
+(an EXACT, character-for-character copy of a short existing section — 3 to 10 lines)
+=======
+(that same section with the change applied)
+>>>>>>> REPLACE
+Rules:
+- Each SEARCH must appear EXACTLY ONCE in the file. Copy it verbatim — same spaces, same quotes.
+- Several small blocks, not one big one. Do not touch code outside your blocks. Do not reformat or reorder anything.
+- Never include any line containing a think tag in a SEARCH section — anchor on nearby tag-free lines instead.
+- In new code, never write the think tag as one literal string — construct it by concatenation, e.g. '<' + 'think>'.
+- If the file already satisfies the brief, reply with exactly this line and nothing else: === NO CHANGES ===
+- If the brief cannot be done as written (it contradicts the file or itself, names something that does not exist, or could only pass by faking a result), reply with exactly one line and nothing else: === SPEC PROBLEM: <one sentence naming the problem> === — reporting is always better than working around the brief, and is never counted against you.
+- Verify each SEARCH against the file one more time before answering.
+- Your reply's VERY FIRST line must be '<<<<<<< SEARCH' (or the NO CHANGES or SPEC PROBLEM line). Do not analyze, plan, or explain anything — every design decision is already made in the brief. Prose before the blocks burns your output budget and truncates the edit mid-block.
+- Every block must be COMPLETE working code — never a stub, placeholder, or '...' body. If the brief needs a new function, write its full body in the block.

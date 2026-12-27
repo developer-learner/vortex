@@ -4,14 +4,10 @@ __all__ = ["ENGINE_JS"]
 
 ENGINE_JS: str = r"""  var engineView = {activity: "", scanned: false, error: "", engines: []};
   var engineTicks = {};
-  var engineFresh = false, engineChoosing = false;
-
-  function canChoose() {
-    return engineChoosing && engineView.engines.some(function(e) { return e.newer; });
-  }
+  var engineFresh = false, engineChoosing = false, engineShown = false;
 
   function renderEngines() {
-    if (!engineView.engines.length) return;
+    if (wrapperList.length) renderWrappers(wrapperList);
     var tbody = document.getElementById("enginerows");
     var html = "";
     for (var i = 0; i < engineView.engines.length; i++) {
@@ -52,8 +48,9 @@ ENGINE_JS: str = r"""  var engineView = {activity: "", scanned: false, error: ""
     var allTicked = true;
     var anyTicked = false;
     var hasWaiting = false;
-    for (var i = 0; i < engineView.engines.length; i++) {
-      var e = engineView.engines[i];
+    var listed = listedEngines();
+    for (var i = 0; i < listed.length; i++) {
+      var e = listed[i];
       if (e.newer) {
         newerList.push(e);
         if (!engineTicks[e.name]) allTicked = false;
@@ -62,6 +59,8 @@ ENGINE_JS: str = r"""  var engineView = {activity: "", scanned: false, error: ""
       if (e.status === "waiting") hasWaiting = true;
     }
     var nothingNewer = newerList.length === 0;
+    document.getElementById("enginelatest").hidden = !engineShown;
+    document.getElementById("enginestatus").hidden = !engineShown;
     document.getElementById("enginetick").hidden = !canChoose();
     document.getElementById("engineupdate").hidden = !canChoose();
     var ea = document.getElementById("engineall");
@@ -82,12 +81,14 @@ ENGINE_JS: str = r"""  var engineView = {activity: "", scanned: false, error: ""
 
   function showEngineView(view) {
     if (!view.engines) return;
+    var ended = engineView.activity === "update" && view.activity === "";
     engineView = view;
+    if (view.activity === "update") engineShown = true;
     if (view.activity === "scan") engineFresh = true;
     if (engineFresh && view.activity === "") {
       engineFresh = false;
       if (!view.error) {
-        engineChoosing = true;
+        engineChoosing = engineShown = true;
         view.engines.forEach(function(e) { engineTicks[e.name] = e.newer; });
       }
     }
@@ -98,6 +99,7 @@ ENGINE_JS: str = r"""  var engineView = {activity: "", scanned: false, error: ""
     }
     renderEngines();
     updateEngineControls();
+    if (ended) fetch("/api/engine-wrappers/discover", {method: "POST"}).then(pollWrappers).catch(pollWrappers);
   }
 
   function askEngines(path, body) {
@@ -126,7 +128,7 @@ ENGINE_JS: str = r"""  var engineView = {activity: "", scanned: false, error: ""
       });
   }
 
-  document.getElementById("enginerows").addEventListener("change", function(e) {
+  document.getElementById("wrapperrows").addEventListener("change", function(e) {
     var name = e.target.getAttribute("data-engine");
     if (name) engineTicks[name] = e.target.checked;
     renderEngines();
@@ -152,12 +154,8 @@ ENGINE_JS: str = r"""  var engineView = {activity: "", scanned: false, error: ""
   });
 
   document.getElementById("engineupdate").addEventListener("click", function() {
-    var names = [];
-    for (var i = 0; i < engineView.engines.length; i++) {
-      var e = engineView.engines[i];
-      if (e.newer && engineTicks[e.name]) names.push(e.name);
-    }
-    askEngines("/run", {engines: names});
+    var chosen = listedEngines().filter(function(e) { return e.newer && engineTicks[e.name]; });
+    askEngines("/run", {engines: chosen.map(function(e) { return e.name; })});
   });
 
   function pollEngines() {
