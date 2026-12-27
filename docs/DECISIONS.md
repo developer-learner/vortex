@@ -21,6 +21,13 @@
 
 ## Decisions
 
+## 2026-12-27 — Vortex is the one AI provider for local apps (v76–v79)
+
+**Decision:** An app sends a standard chat request to Vortex with `model: "auto"` and says in the request how it wants the answer. Vortex removes a model's thinking from non-streaming automatic answers, treats an empty reply as a failure (next model, or `no_answer`), and reports its own failures in one shape: `detail` as before plus `error` with `message`, `type` "vortex_error" and `code`. An app that needs one special model names it and gets `model_not_available` when it is not loaded; another model is never used instead.
+**Alternatives considered:** A connector library per app (every app would carry and update it); one thinking switch, stall detection and choosing by ability (not needed yet).
+**Reason:** Five apps each had their own code for the same problems. Seen live: Qwen4 spent its whole length limit thinking and returned an empty message with status 200.
+**Do not suggest:** A separate connector, replacing a named model with another, or changing what a model answered beyond its thinking. Streamed answers are passed on as written.
+
 ## 2026-12-27 — Automatic model routing for `model="auto"` (v72–v75)
 
 **Decision:** `POST /v1/chat/completions` accepts `model: "auto"`, picks at random among loaded, verified models with no active load/unload operation (`manager.client_ready()` filtered by `ops.active_for(e.public_id) is None`) whose residency (`residency.view(e, occupant)`) is not `False` (keeping `True` and `None`, skipping dropped models), and never loads or unloads models. When none are available, it returns `503` with `detail: "no_model_loaded"`. Before answering starts, connection/transport errors (other than `httpx.ReadTimeout`), non-200 HTTP replies, and cut-off streaming error bodies close upstream connections and fail over to another loaded model. On `httpx.ReadTimeout` (waiting for headers or reading a streaming error body), Vortex stops immediately and returns `504` without retrying another model. If every candidate fails and any returned a non-200 HTTP reply, Vortex returns the last such status and body; if all failed with transport errors, it returns `502`. Successful responses carry `X-Vortex-Model: <public_id>` (streaming and non-streaming), set JSON `"model": <public_id>` on non-streaming 200s, and record `history.used`. Exact model IDs (including dropped models, AC-93) and `X-Vortex-Model-Identity` remain unchanged.

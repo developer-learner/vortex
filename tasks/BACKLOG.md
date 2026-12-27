@@ -2,7 +2,9 @@
 
 ## Canonical pending-work register
 
-- [ ] **Exact-model streaming error-body read (found in v74 review).** In
+- [x] **Clean answers and clear failures (v76–v79).** See DECISIONS.md. Not
+  covered: thinking inside streamed answers, a model that stalls mid-answer.
+- [x] **Exact-model streaming error-body read (found in v74 review; fixed v76).** In
   `src/vortex/app.py`'s exact-model streaming path (`POST /v1/chat/completions`
   with `stream=True`), `await upstream.aread()` on a non-200 upstream status
   runs outside `try/except/finally`: if the upstream drops or times out while
