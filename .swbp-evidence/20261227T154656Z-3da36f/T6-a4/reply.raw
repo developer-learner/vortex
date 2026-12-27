@@ -1,0 +1,64 @@
+<<<<<<< SEARCH
+ENGINE_JS: str = """\
+  var engineView = {activity: "", scanned: false, error: "", engines: []};
+=======
+ENGINE_JS: str = r"""  var engineView = {activity: "", scanned: false, error: "", engines: []};
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        status = "updating\\u2026";
+=======
+        status = "updating…";
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+      note.textContent = "scanning\\u2026";
+=======
+      note.textContent = "scanning…";
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+      if (e.status === "waiting") {
+        cls = "waiting";
+        status = "waiting: " + esc(e.message) + ". Unload it to go on.";
+=======
+      if (e.status === "waiting") {
+        status = "<span class=\"waiting\">waiting: " + esc(e.message) + ". Unload it to go on.</span>";
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+      var ticked = !!engineTicks[e.name];
+      var cls = "";
+      var status = "";
+=======
+      var ticked = !!engineTicks[e.name];
+      var status = "";
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+      } else if (e.status === "updated") {
+        cls = "updated";
+        status = "<span class=\"updated\">updated</span>";
+=======
+      } else if (e.status === "updated") {
+        status = "<span class=\"updated\">updated</span>";
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+      } else if (e.status === "failed") {
+        cls = "failed";
+        status = "<span class=\"failed\">failed: " + esc(e.message) + "</span>";
+=======
+      } else if (e.status === "failed") {
+        status = "<span class=\"failed\">failed: " + esc(e.message) + "</span>";
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+      html += "<tr><td>"
+        + "<input type=\"checkbox\" data-engine=\"" + esc(e.name) + "\""
+        + " aria-label=\"Select " + esc(e.name) + "\" class=\"" + cls + "\""
+=======
+      html += "<tr><td class=\"tick\">"
+        + "<input type=\"checkbox\" data-engine=\"" + esc(e.name) + "\""
+        + " aria-label=\"Update " + esc(e.title) + "\""
+>>>>>>> REPLACE

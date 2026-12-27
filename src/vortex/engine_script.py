@@ -2,8 +2,7 @@
 
 __all__ = ["ENGINE_JS"]
 
-ENGINE_JS: str = """\
-  var engineView = {activity: "", scanned: false, error: "", engines: []};
+ENGINE_JS: str = r"""  var engineView = {activity: "", scanned: false, error: "", engines: []};
   var engineTicks = {};
 
   function renderEngines() {
@@ -13,18 +12,14 @@ ENGINE_JS: str = """\
     for (var i = 0; i < engineView.engines.length; i++) {
       var e = engineView.engines[i];
       var ticked = !!engineTicks[e.name];
-      var cls = "";
       var status = "";
       if (e.status === "waiting") {
-        cls = "waiting";
-        status = "waiting: " + esc(e.message) + ". Unload it to go on.";
+        status = "<span class=\"waiting\">waiting: " + esc(e.message) + ". Unload it to go on.</span>";
       } else if (e.status === "updating") {
-        status = "updating\\u2026";
+        status = "updating…";
       } else if (e.status === "updated") {
-        cls = "updated";
         status = "<span class=\"updated\">updated</span>";
       } else if (e.status === "failed") {
-        cls = "failed";
         status = "<span class=\"failed\">failed: " + esc(e.message) + "</span>";
       } else if (e.newer) {
         status = "newer version";
@@ -35,9 +30,9 @@ ENGINE_JS: str = """\
       var latestCls = e.newer ? " class=\"newer\"" : "";
       var cbChecked = (e.newer && ticked) ? " checked" : "";
       var cbDisabled = (e.newer && engineView.activity === "") ? "" : " disabled";
-      html += "<tr><td>"
+      html += "<tr><td class=\"tick\">"
         + "<input type=\"checkbox\" data-engine=\"" + esc(e.name) + "\""
-        + " aria-label=\"Select " + esc(e.name) + "\" class=\"" + cls + "\""
+        + " aria-label=\"Update " + esc(e.title) + "\""
         + cbChecked + cbDisabled + ">"
         + "</td><td>" + esc(e.title) + "</td>"
         + "<td>" + esc(e.current) + "</td>"
@@ -71,7 +66,7 @@ ENGINE_JS: str = """\
     document.getElementById("enginecancel").hidden = !hasWaiting;
     var note = document.getElementById("enginenote");
     if (engineView.activity === "scan") {
-      note.textContent = "scanning\\u2026";
+      note.textContent = "scanning…";
     } else if (engineView.error) {
       note.textContent = "Scan failed: " + engineView.error;
     } else {
