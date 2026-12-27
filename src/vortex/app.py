@@ -173,11 +173,13 @@ def build_app(
                 raise HTTPException(status_code=503, detail="no_model_loaded")
             random.shuffle(candidates)
 
+            last_http_error: tuple[int, bytes, str] | None = None
+
             async def _try_candidate(
                 entry: CatalogEntry,
                 stream_flag: bool,
                 request_body: dict[str, object],
-            ) -> Response | None:
+            ) -> Response | tuple[int, bytes, str]:
                 forwarded = {**request_body, "model": entry.upstream_alias or entry.public_id}
                 client = httpx.AsyncClient(timeout=httpx.Timeout(300.0))
                 if stream_flag:
@@ -186,14 +188,18 @@ def build_app(
                             "POST", entry.chat_endpoint, json=forwarded
                         )
                         upstream = await client.send(upstream_request, stream=True)
+                    except httpx.ReadTimeout as exc:
+                        await client.aclose()
+                        raise HTTPException(status_code=504, detail=f"upstream read timeout: {exc}") from exc
                     except httpx.RequestError:
                         await client.aclose()
                         return None
                     if upstream.status_code != 200:
                         await upstream.aread()
+                        error_tuple = (upstream.status_code, upstream.content, upstream.headers.get("content-type", "application/json"))
                         await upstream.aclose()
                         await client.aclose()
-                        return None
+                        return error_tuple
                     history.used(entry.public_id)
 
                     async def passthrough() -> AsyncIterator[bytes]:
@@ -220,12 +226,15 @@ def build_app(
                             json=forwarded,
                             headers={"Content-Type": "application/json"},
                         )
+                    except httpx.ReadTimeout as exc:
+                        await client.aclose()
+                        raise HTTPException(status_code=504, detail=f"upstream read timeout: {exc}") from exc
                     except httpx.RequestError:
                         return None
                     finally:
                         await client.aclose()
                     if upstream.status_code != 200:
-                        return None
+                        return (upstream.status_code, upstream.content, upstream.headers.get("content-type", "application/json"))
                     history.used(entry.public_id)
                     try:
                         response_data: object = json.loads(upstream.content)
@@ -245,8 +254,12 @@ def build_app(
 
             for candidate_entry in candidates:
                 result = await _try_candidate(candidate_entry, stream, body)
-                if result is not None:
+                if isinstance(result, tuple):
+                    last_http_error = result
+                elif result is not None:
                     return result
+            if last_http_error is not None:
+                return Response(content=last_http_error[1], status_code=last_http_error[0], media_type=last_http_error[2])
             raise HTTPException(
                 status_code=502,
                 detail="all loaded models failed",
