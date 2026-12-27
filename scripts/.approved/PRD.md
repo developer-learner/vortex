@@ -952,3 +952,6 @@ Out of scope: checking or changing the content of an answer, streamed answers
   A changed model (409, `model_changed`) and a model that cannot be reached or
   breaks off its reply (502, `model_failed`) SHALL have the same shape, with
   every connection closed. A named model's own reply is passed on unchanged.
+- **AC-115:** (Refines AC-113) A request body that is not a JSON object SHALL
+  keep its 400 reply with only `error`, of type "invalid_request_error". A
+  streamed automatic answer SHALL still record usage for its model (AC-106).

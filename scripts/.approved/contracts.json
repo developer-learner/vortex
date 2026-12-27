@@ -1,11 +1,9 @@
 {
-  "erd_version": 76,
+  "erd_version": 77,
   "files": [
-    "src/vortex/answers.py",
     "src/vortex/app.py"
   ],
   "changed_files": [
-    "src/vortex/answers.py",
     "src/vortex/app.py"
   ],
   "entry_points": [
@@ -93,14 +91,6 @@
     "src.vortex.answers:clean_answer",
     "src.vortex.answers:failure"
   ],
-  "modules": {
-    "src/vortex/answers.py": {
-      "exports": [
-        "clean_answer",
-        "failure"
-      ]
-    }
-  },
   "no_edit_files": [],
   "externals": [
     {
@@ -142,6 +132,7 @@
   ],
   "test_mapping": {},
   "smoke_checks": {},
+  "modules": {},
   "routes": [
     {
       "id": "route:GET /",

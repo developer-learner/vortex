@@ -229,3 +229,12 @@ def test_a_named_models_own_reply_is_passed_on_untouched(gateway: _Gateway) -> N
     client = gateway.start(_Model(raw))
     assert client.post(URL, json={"model": "m1", "messages": ASK}).content == raw
     assert client.post(URL, json={"model": "auto", "messages": ASK}).status_code == 502
+
+
+@pytest.mark.parametrize("body", [b"{not json", b"[1, 2]"])
+def test_a_malformed_request_keeps_its_own_error(gateway: _Gateway, body: bytes) -> None:
+    """AC-115"""
+    resp = gateway.start().post(URL, content=body)
+    assert resp.status_code == 400
+    assert set(resp.json()) == {"error"}
+    assert resp.json()["error"]["type"] == "invalid_request_error"
