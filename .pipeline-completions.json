@@ -531,6 +531,20 @@
           "fingerprint": "931732e0b3bcd10f014de89e217955c20b7fcf83bb7d778752a401b69e5e7c55"
         }
       }
+    },
+    "87": {
+      "tasks": {
+        "T5": {
+          "file": "src/vortex/engine_ui.py",
+          "file_sha256": "9c269c979fcecda2cfd0ef4e4dc2501b92b20dd2bd9b942a1b18d2e36a627e58",
+          "fingerprint": "f48ee731dd47a09e77b8e06e863c60999d51fb948f52c3a6f9509731c82858c9"
+        },
+        "T6": {
+          "file": "src/vortex/engine_script.py",
+          "file_sha256": "b4867b2f466915ce124c8ecd6c914933175c86b0fbeef5cbd93d4c332fa42289",
+          "fingerprint": "fed91ed7c53c6297d6a04be61e59cb88b64c78ad2e90921c95c5f81d5d30d927"
+        }
+      }
     }
   }
 }
