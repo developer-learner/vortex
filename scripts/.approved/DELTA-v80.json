@@ -1,0 +1,148 @@
+{
+  "changed_contract_ids": [
+    "route:GET /api/engine-updates",
+    "route:POST /api/engine-updates/cancel",
+    "route:POST /api/engine-updates/run",
+    "route:POST /api/engine-updates/scan",
+    "src.vortex.engine_install",
+    "src.vortex.engine_install:install_engine",
+    "src.vortex.engine_install:install_omlx",
+    "src.vortex.engine_routes",
+    "src.vortex.engine_routes:engine_users",
+    "src.vortex.engine_routes:register_engine_routes",
+    "src.vortex.engine_script",
+    "src.vortex.engine_script:ENGINE_JS",
+    "src.vortex.engine_ui",
+    "src.vortex.engine_ui:ENGINE_CSS",
+    "src.vortex.engine_ui:ENGINE_SECTION",
+    "src.vortex.engine_updates",
+    "src.vortex.engine_updates:EngineBusy",
+    "src.vortex.engine_updates:EngineUpdates",
+    "src.vortex.engine_versions",
+    "src.vortex.engine_versions:BREW",
+    "src.vortex.engine_versions:ENGINES",
+    "src.vortex.engine_versions:Engine",
+    "src.vortex.engine_versions:EngineError",
+    "src.vortex.engine_versions:EngineVersion",
+    "src.vortex.engine_versions:read_versions",
+    "src.vortex.engine_versions:run_command"
+  ],
+  "changed_tests": [
+    "tests/test_engine_install.py::test_a_changed_download_is_never_opened",
+    "tests/test_engine_install.py::test_a_failure_leaves_the_old_app_and_closes_the_image",
+    "tests/test_engine_install.py::test_an_older_copy_is_never_overwritten",
+    "tests/test_engine_install.py::test_the_new_app_is_in_place_and_the_old_one_is_kept",
+    "tests/test_engine_install.py::test_the_old_app_comes_back_when_the_new_one_cannot_be_placed",
+    "tests/test_engine_install.py::test_the_other_engines_are_upgraded_by_homebrew_one_at_a_time",
+    "tests/test_engine_routes.py::test_a_program_outside_vortex_also_uses_an_engine",
+    "tests/test_engine_routes.py::test_a_running_program_is_found_by_its_folder",
+    "tests/test_engine_routes.py::test_a_wrong_choice_is_refused_with_a_reason",
+    "tests/test_engine_routes.py::test_loaded_and_starting_models_use_their_engine",
+    "tests/test_engine_routes.py::test_nothing_starts_on_an_engine_while_it_is_replaced",
+    "tests/test_engine_routes.py::test_scan_then_update_the_ticked_engine",
+    "tests/test_engine_routes.py::test_waiting_can_be_given_up_from_the_page",
+    "tests/test_engine_script.py::test_the_script_uses_the_panel_and_keeps_itself_current",
+    "tests/test_engine_ui.py::test_the_panel_has_its_parts",
+    "tests/test_engine_updates.py::test_a_failed_scan_says_why_and_keeps_the_last_list",
+    "tests/test_engine_updates.py::test_a_failure_is_told_and_the_next_engine_goes_on",
+    "tests/test_engine_updates.py::test_a_scan_lists_current_and_latest",
+    "tests/test_engine_updates.py::test_an_engine_in_use_waits_while_the_others_go_on",
+    "tests/test_engine_updates.py::test_an_update_that_changed_nothing_is_a_failure",
+    "tests/test_engine_updates.py::test_giving_up_does_not_break_off_an_update",
+    "tests/test_engine_updates.py::test_nothing_is_shown_before_the_first_scan",
+    "tests/test_engine_updates.py::test_one_thing_at_a_time",
+    "tests/test_engine_updates.py::test_only_engines_with_a_newer_version_can_be_updated",
+    "tests/test_engine_updates.py::test_only_the_chosen_engine_is_updated",
+    "tests/test_engine_updates.py::test_the_engine_being_replaced_is_held",
+    "tests/test_engine_updates.py::test_the_engine_is_held_before_looking_who_uses_it",
+    "tests/test_engine_updates.py::test_waiting_can_be_given_up",
+    "tests/test_engine_versions.py::test_a_command_returns_its_output_and_keeps_old_versions",
+    "tests/test_engine_versions.py::test_a_failing_command_says_its_last_line",
+    "tests/test_engine_versions.py::test_an_engine_that_is_not_installed_is_left_out",
+    "tests/test_engine_versions.py::test_an_unreadable_answer_is_an_engine_error",
+    "tests/test_engine_versions.py::test_each_engine_knows_its_title_runtime_and_folder",
+    "tests/test_engine_versions.py::test_homebrew_is_refreshed_first_only_when_asked",
+    "tests/test_engine_versions.py::test_the_five_engines_and_their_versions",
+    "tests/test_engine_versions.py::test_versions_are_compared_as_numbers",
+    "tests/test_ui_engine_updates.py::test_a_refused_update_shows_the_reason",
+    "tests/test_ui_engine_updates.py::test_a_scan_in_progress_and_a_failed_scan_are_told",
+    "tests/test_ui_engine_updates.py::test_a_scan_shows_both_versions_and_ticks_nothing",
+    "tests/test_ui_engine_updates.py::test_only_the_ticked_engine_is_sent",
+    "tests/test_ui_engine_updates.py::test_progress_and_reasons_are_shown",
+    "tests/test_ui_engine_updates.py::test_select_all_ticks_every_newer_version_and_unticks_them",
+    "tests/test_ui_engine_updates.py::test_stop_waiting_is_sent",
+    "tests/test_ui_engine_updates.py::test_the_panel_is_on_the_page_above_the_wrappers",
+    "tests/test_ui_engine_updates.py::test_ticks_stay_when_the_page_refreshes_itself"
+  ],
+  "retired_tests": [],
+  "verdict_only_tests": [],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/vortex/engine_versions.py",
+    "src/vortex/engine_install.py",
+    "src/vortex/engine_updates.py",
+    "src/vortex/engine_routes.py",
+    "src/vortex/engine_ui.py",
+    "src/vortex/engine_script.py",
+    "src/vortex/ui.py",
+    "src/vortex/app.py"
+  ],
+  "inventory_files": [
+    "src/vortex/engine_versions.py",
+    "src/vortex/engine_install.py",
+    "src/vortex/engine_updates.py",
+    "src/vortex/engine_routes.py",
+    "src/vortex/engine_ui.py",
+    "src/vortex/engine_script.py",
+    "src/vortex/ui.py",
+    "src/vortex/app.py"
+  ],
+  "file_rules": {
+    "smoke_checks": {},
+    "no_edit_files": {},
+    "prototype_refs": {},
+    "modules": {
+      "src/vortex/engine_versions.py": {
+        "exports": [
+          "BREW",
+          "ENGINES",
+          "Engine",
+          "EngineError",
+          "EngineVersion",
+          "read_versions",
+          "run_command"
+        ]
+      },
+      "src/vortex/engine_install.py": {
+        "exports": [
+          "install_engine",
+          "install_omlx"
+        ]
+      },
+      "src/vortex/engine_updates.py": {
+        "exports": [
+          "EngineBusy",
+          "EngineUpdates"
+        ]
+      },
+      "src/vortex/engine_routes.py": {
+        "exports": [
+          "engine_users",
+          "register_engine_routes"
+        ]
+      },
+      "src/vortex/engine_ui.py": {
+        "exports": [
+          "ENGINE_CSS",
+          "ENGINE_SECTION"
+        ]
+      },
+      "src/vortex/engine_script.py": {
+        "exports": [
+          "ENGINE_JS"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,73 @@
+{
+ "formulae": [
+  {
+   "name": "splash",
+   "full_name": "incoai/tap/splash",
+   "tap": "incoai/tap",
+   "outdated": true,
+   "pinned": false,
+   "linked_keg": "1.7.6",
+   "versions": {
+    "stable": "1.9.2"
+   },
+   "revision": 0,
+   "installed": [
+    {
+     "version": "1.7.6"
+    }
+   ]
+  },
+  {
+   "name": "mlx-serve",
+   "full_name": "ddalcu/mlx-serve/mlx-serve",
+   "tap": "ddalcu/mlx-serve",
+   "outdated": true,
+   "pinned": false,
+   "linked_keg": "26.9.6",
+   "versions": {
+    "stable": "26.12.6"
+   },
+   "revision": 0,
+   "installed": [
+    {
+     "version": "26.9.6"
+    }
+   ]
+  },
+  {
+   "name": "mtplx",
+   "full_name": "youssofal/mtplx/mtplx",
+   "tap": "youssofal/mtplx",
+   "outdated": true,
+   "pinned": false,
+   "linked_keg": "2.13.3",
+   "versions": {
+    "stable": "3.2.0"
+   },
+   "revision": 0,
+   "installed": [
+    {
+     "version": "2.13.3"
+    }
+   ]
+  },
+  {
+   "name": "llama.cpp",
+   "full_name": "llama.cpp",
+   "tap": "homebrew/core",
+   "outdated": true,
+   "pinned": false,
+   "linked_keg": "1.1.0",
+   "versions": {
+    "stable": "1.2.0"
+   },
+   "revision": 0,
+   "installed": [
+    {
+     "version": "1.1.0"
+    }
+   ]
+  }
+ ],
+ "casks": []
+}
