@@ -5,28 +5,13 @@ import threading
 from collections.abc import Callable
 
 from .engine_install import install_engine
-from .engine_versions import Engine, EngineVersion, read_versions
+from .engine_versions import ENGINES, Engine, EngineVersion, read_versions
 
 __all__ = ["EngineBusy", "EngineUpdates"]
 
 log = logging.getLogger(__name__)
 
-ENGINES: tuple[Engine, ...] = (
-    Engine(
-        name="llama.cpp",
-        title="llama.cpp",
-        runtime="llama",
-        package="llama.cpp",
-        folder="llama.cpp",
-    ),
-    Engine(
-        name="whisper.cpp",
-        title="whisper.cpp",
-        runtime="whisper",
-        package="whisper.cpp",
-        folder="whisper.cpp",
-    ),
-)
+
 
 
 class EngineBusy(RuntimeError):
@@ -50,7 +35,7 @@ class EngineUpdates:
 
         self._lock = threading.Lock()
         self._activity: str = ""
-        self._error: str | None = None
+        self._error: str = ""
         self._scanned: bool = False
         self._found: dict[str, EngineVersion] = {}
         self._status: dict[str, str] = {}
@@ -91,8 +76,12 @@ class EngineUpdates:
 
     def scan(self) -> None:
         with self._lock:
+            if self._activity != "":
+                raise EngineBusy("a scan is running" if self._activity == "scan" else "an update is running")
             self._activity = "scan"
-            self._error = None
+            self._error = ""
+            self._status.clear()
+            self._message.clear()
             self._event.clear()
 
         def _run_scan() -> None:
@@ -123,22 +112,22 @@ class EngineUpdates:
             if self._activity != "":
                 raise EngineBusy("a scan is running" if self._activity == "scan" else "an update is running")
             self._activity = "update"
-            self._error = None
-            for name in ENGINES:
-                self._status[name.name] = ""
-                self._message[name.name] = ""
+            self._error = ""
+            self._status.clear()
+            self._message.clear()
             for name in names:
                 self._status[name] = "queued"
             self._event.clear()
 
         def _run_update() -> None:
-            remaining = list(names)
+            remaining = list(dict.fromkeys(names))
             try:
-                while remaining:
+                while remaining and not self._event.is_set():
                     still_waiting: list[str] = []
                     for name in remaining:
                         if self._event.is_set():
-                            break
+                            still_waiting.append(name)
+                            continue
                         matched_engine: Engine = next(e for e in ENGINES if e.name == name)
                         version = self._found[name]
                         try:
@@ -153,6 +142,7 @@ class EngineUpdates:
                                 continue
                             with self._lock:
                                 self._status[name] = "updating"
+                                self._message[name] = ""
                             self._install(version)
                             refreshed = self._versions(refresh=False)
                             refreshed_map = {v.name: v for v in refreshed}
