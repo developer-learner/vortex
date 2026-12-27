@@ -1,6 +1,8 @@
 """Operator dashboard shell (router phase 2). Served at "/" by app.py;
 JS polls /api/* client-side."""
 
+from .engine_script import ENGINE_JS
+from .engine_ui import ENGINE_CSS, ENGINE_SECTION
 from .tab_icon import ICON_LINK
 from .ui_model_cells import MODEL_CELLS_JS
 from .ui_model_style import MODEL_CELLS_CSS
@@ -293,6 +295,7 @@ footer {
       <tr class="empty"><td colspan="11">loading…</td></tr>
     </tbody>
   </table>
+  <!-- engine updates -->
   <section id="enginewrappers">
     <h2>Engine wrappers</h2>
     <table>
@@ -942,6 +945,7 @@ footer {
     }, 500);
   }
 
+  // engine updates
   pollStatus();
   pollCatalog();
   pollWrappers();
@@ -956,4 +960,9 @@ footer {
 </html>
 """
 
-UI_PAGE: str = _PAGE.replace("/* model cells */\n", MODEL_CELLS_CSS).replace("  // model cells\n", MODEL_CELLS_JS)
+UI_PAGE: str = (
+    _PAGE.replace("/* model cells */\n", MODEL_CELLS_CSS + ENGINE_CSS)
+    .replace("  // model cells\n", MODEL_CELLS_JS)
+    .replace("  <!-- engine updates -->\n", ENGINE_SECTION)
+    .replace("  // engine updates\n", ENGINE_JS)
+)

@@ -1,0 +1,44 @@
+<<<<<<< SEARCH
+from .tab_icon import ICON_LINK
+from .ui_model_cells import MODEL_CELLS_JS
+from .ui_model_style import MODEL_CELLS_CSS
+=======
+from .engine_script import ENGINE_JS
+from .engine_ui import ENGINE_CSS, ENGINE_SECTION
+from .tab_icon import ICON_LINK
+from .ui_model_cells import MODEL_CELLS_JS
+from .ui_model_style import MODEL_CELLS_CSS
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+  <section id="enginewrappers">
+    <h2>Engine wrappers</h2>
+=======
+  <!-- engine updates -->
+  <section id="enginewrappers">
+    <h2>Engine wrappers</h2>
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+  pollStatus();
+  pollCatalog();
+  pollWrappers();
+  pollModels();
+=======
+  // engine updates
+  pollStatus();
+  pollCatalog();
+  pollWrappers();
+  pollModels();
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+UI_PAGE: str = _PAGE.replace("/* model cells */\n", MODEL_CELLS_CSS).replace("  // model cells\n", MODEL_CELLS_JS)
+=======
+UI_PAGE: str = (
+    _PAGE.replace("/* model cells */\n", MODEL_CELLS_CSS + ENGINE_CSS)
+    .replace("  // model cells\n", MODEL_CELLS_JS)
+    .replace("  <!-- engine updates -->\n", ENGINE_SECTION)
+    .replace("  // engine updates\n", ENGINE_JS)
+)
+>>>>>>> REPLACE
