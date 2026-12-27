@@ -1,6 +1,7 @@
 """Operator dashboard shell (router phase 2). Served at "/" by app.py;
 JS polls /api/* client-side."""
 
+from .tab_icon import ICON_LINK
 from .ui_model_cells import MODEL_CELLS_JS
 from .ui_model_style import MODEL_CELLS_CSS
 
@@ -10,6 +11,7 @@ _PAGE: str = """<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>vortex · model menu</title>
+""" + ICON_LINK + """
 <style>
 :root {
   --bg: #0e1116;

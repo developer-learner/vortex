@@ -4,12 +4,15 @@ Polls /api/speed every 2 s; the operator ticks up to 3 models and starts one
 run. No external resources — everything is inline.
 """
 
+from .tab_icon import ICON_LINK
+
 SPEED_PAGE: str = """<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>vortex · speed</title>
+""" + ICON_LINK + """
 <style>
 :root {
   --bg: #0e1116; --panel: #161b22; --line: #2b323d; --fg: #d6dde6;
