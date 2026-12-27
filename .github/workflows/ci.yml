@@ -72,7 +72,7 @@ jobs:
         run: mypy --explicit-package-bases src/
       # The same small check for every commit, whatever it changes (D-316): the
       # code is clean, the app installs on a fresh machine, every test file loads
-      # and the first page is served. The frozen suite is NOT run here. A milestone
+      # and Vortex starts and serves its page. The frozen suite is NOT run here. A milestone
       # runs it in full before the pull request; a direct fix runs the tests of
       # what it touches. Do not add suite, browser or coverage runs.
       - name: Core check
@@ -82,4 +82,4 @@ jobs:
           PYTHONPATH: .
         run: |
           pytest --collect-only -q tests/
-          pytest -q tests/test_ui_route.py
+          pytest -q tests/test_ui_route.py tests/test_model_history_api.py::test_a_running_vortex_dates_a_model_it_is_given
