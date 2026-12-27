@@ -92,6 +92,7 @@ def build_app(
     ops = OperationStore()
     lifecycle = Lifecycle(catalog, sidecars)
     limits = ContextLimits()
+
     def _ready(entry: CatalogEntry) -> None:
         limits.start(entry, lifecycle.occupying_pid)
         history.used(entry.public_id)

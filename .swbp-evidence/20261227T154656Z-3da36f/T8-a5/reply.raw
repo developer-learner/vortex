@@ -1,0 +1,8 @@
+<<<<<<< SEARCH
+    limits = ContextLimits()
+    def _ready(entry: CatalogEntry) -> None:
+=======
+    limits = ContextLimits()
+
+    def _ready(entry: CatalogEntry) -> None:
+>>>>>>> REPLACE
