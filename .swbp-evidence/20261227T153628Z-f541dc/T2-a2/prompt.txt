@@ -1,0 +1,50 @@
+
+### interface (src/vortex/engine_versions.py) — its interface; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+BREW = '/opt/homebrew/bin/brew'
+OMLX_APP = Path('/Applications/oMLX.app')
+class EngineError(RuntimeError)
+@dataclasses.dataclass(frozen=True) class Engine
+    name: str
+    title: str
+    runtime: str
+    package: str
+    folder: str
+@dataclasses.dataclass(frozen=True) class EngineVersion
+    name: str
+    current: str
+    latest: str
+    newer: bool
+    url: str = ''
+    sha256: str = ''
+def run_command(argv: list[str], timeout: float=1800.0) -> str
+def read_versions(run=run_command, app: Path=OMLX_APP, refresh: bool=True) -> list[EngineVersion]
+```
+Create `src/vortex/engine_install.py` with a module docstring and `__all__ = ["install_engine", "install_omlx"]`. From `.engine_versions` import BREW, ENGINES, OMLX_APP, EngineError, EngineVersion, run_command.
+1. `download(url: str, target: Path) -> None`: `httpx.stream("GET", url, follow_redirects=True, timeout=60.0)`, `raise_for_status()`, write `iter_bytes()` to target. httpx.HTTPError becomes EngineError "the download failed: <exc>".
+2. `install_omlx(version: EngineVersion, run=run_command, fetch=download, app: Path = OMLX_APP, old_apps: Path = Path.home() / ".omlx/app-backup") -> None`. `staged = app.with_name(".oMLX-new.app")`. In this order:
+   a. In a `tempfile.TemporaryDirectory()`: `fetch(version.url, image)`. When its SHA-256 (`hashlib.file_digest`) is not `version.sha256`: EngineError "the download is damaged or was changed; nothing was installed", before any `run`.
+   b. `run(["/bin/rm", "-rf", str(staged)])`; `run(["/usr/bin/hdiutil", "attach", "-nobrowse", "-readonly", "-mountpoint", str(mount), str(image)])`, with mount a path inside the temporary folder.
+   c. In a `try`: `run(["/usr/bin/ditto", str(mount / "oMLX.app"), str(staged)])`; in its `finally`: `run(["/usr/bin/hdiutil", "detach", "-force", str(mount)])`.
+   d. Read CFBundleShortVersionString from `staged / "Contents/Info.plist"` with plistlib. Unreadable: EngineError "the download holds no oMLX app; nothing was installed". Not `version.latest`: EngineError f"the download holds {arrived}, not {version.latest}; nothing was installed".
+   e. Create old_apps with parents. The kept name is `old_apps / f"oMLX-{version.current}.app"`; while it exists use "-2", "-3" and so on before ".app". Rename app to the kept name, then staged to app. When the second rename raises OSError, rename the kept app back to app and raise again. Any OSError in this step becomes EngineError f"oMLX could not be replaced: {exc}".
+3. `install_engine(version: EngineVersion, run=run_command) -> None`: name "omlx" calls `install_omlx(version, run)`; any other calls only `run([BREW, "upgrade", "--formula", package])`, with package from the engine of that name in ENGINES.
+Type `run` as `Callable[[list[str]], str]` and `fetch` as `Callable[[str, Path], None]`. Chain every error with `from exc`. Self-verify: ruff and mypy are clean.
+
+Write EXACTLY one file: src/vortex/engine_install.py — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+The previous attempt failed with: swallowed-error gate (D-68): src/vortex/engine_install.py:96: except-block swallows the error with a bare 'pass' and no justification comment — handle the failure, or state why ignoring it is safe in a comment inside the handler. Fix the cause, do not just retry the same content. NOTE: the file may already contain a previous attempt's partial work — its CURRENT content is the file block already in this message (you have no tools; do not try to read or open anything), so find the SMALLEST remaining delta that satisfies the brief, and emit only that; if the file already satisfies the brief, reply === NO CHANGES ===. Do not re-describe or re-apply work that is already present.
+
+Conventions for this Python file: type hints on every signature, never Any; stdlib logging for diagnostics (never print() as application logging; deliberate stdout/stderr at a CLI boundary is fine); pydantic for data shapes; domain errors get their own exception types, mapped to a transport error (e.g. HTTPException) only at the boundary; never a bare except; configuration from the environment, never a hardcoded secret.
+
+Reply with ONLY this, nothing before or after it:
+=== FILE: src/vortex/engine_install.py ===
+<the complete file content>
+=== END FILE ===
+Your reply's VERY FIRST line must be the === FILE: line — unless the brief
+cannot be done as written: then reply with exactly one line and nothing else,
+=== SPEC PROBLEM: <one sentence naming the problem> ===, which is always
+better than working around the brief and is never counted against you.
+Do not analyze,
+plan, or explain anything — every design decision is already made in the
+brief; transcribe it into working code immediately.
