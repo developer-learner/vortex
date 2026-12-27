@@ -1,14 +1,49 @@
 {
-  "version": 4,
-  "erd_version": 75,
+  "version": 5,
+  "erd_version": 76,
   "tasks": [
+    {
+      "id": "T2",
+      "file": "src/vortex/answers.py",
+      "depends_on": [],
+      "brief": "Create `src/vortex/answers.py` with a one-line module docstring. Imports:\n`from __future__ import annotations`, then `import re`, then\n`from fastapi.responses import JSONResponse`.\n\n1. Module constant `_LONE_END = re.compile(r\"^[ \\t]*</think>[ \\t]*$\", re.MULTILINE)`.\n2. `_without_thinking(text: str) -> str`. When `text.lstrip()` starts with\n   \"<think>\", return `text.partition(\"</think>\")[2].lstrip()` (this is \"\" when\n   the block never ends). Otherwise search `_LONE_END` in `text`; when nothing\n   is found, or \"<think>\" occurs in `text` before the match, return `text`\n   unchanged. Otherwise return the text after the match, with `.lstrip()`.\n3. `clean_answer(data: dict[str, object]) -> str | None` changes `data` in place\n   and returns None when it holds an answer, else \"cut_off\" or \"blank\".\n   - `data.get(\"choices\")` counts only when it is a list; skip an item that is\n     not a dict. Remember whether any choice has \"finish_reason\" equal to\n     \"length\", also when its message is missing.\n   - A choice's \"message\" counts only when it is a dict. When its \"content\" is a\n     str and neither message.get(\"reasoning_content\") nor\n     message.get(\"reasoning\") is truthy, store `_without_thinking(content)` back\n     as \"content\". Go through every choice; do not stop at the first good one.\n   - A message is an answer when its content is a str that is not empty after\n     `.strip()`, or a non-empty list, or when \"tool_calls\", \"function_call\" or\n     \"refusal\" is truthy.\n   - Return None when any message is an answer; else \"cut_off\" when a choice\n     ended with \"length\"; else \"blank\".\n4. `failure(status: int, code: str, message: str, detail: str) -> JSONResponse`\n   returns `JSONResponse(status_code=status, content=...)` where the content is\n   a dict with \"detail\": detail and \"error\": a dict with \"message\": message,\n   \"type\": \"vortex_error\", \"code\": code.\n\nNarrow JSON values with `isinstance`. Self-verify: content \"<think>a</think>b\"\nbecomes \"b\"; content None with finish_reason \"length\" gives \"cut_off\"; ruff and\nmypy are clean.",
+      "contracts": [
+        "src.vortex.answers",
+        "src.vortex.answers:clean_answer",
+        "src.vortex.answers:failure"
+      ],
+      "tests": [
+        "tests/test_answers.py::test_a_failure_has_one_shape",
+        "tests/test_answers.py::test_a_reply_without_a_message_is_blank",
+        "tests/test_answers.py::test_a_tool_call_a_refusal_and_parts_are_answers",
+        "tests/test_answers.py::test_an_answer_with_separate_thinking_is_not_changed",
+        "tests/test_answers.py::test_an_ordinary_answer_is_not_changed",
+        "tests/test_answers.py::test_no_answer_is_reported_with_its_cause",
+        "tests/test_answers.py::test_one_good_choice_is_enough_and_every_choice_is_cleaned",
+        "tests/test_answers.py::test_thinking_is_taken_out_of_the_answer"
+      ]
+    },
     {
       "id": "T1",
       "file": "src/vortex/app.py",
-      "depends_on": [],
-      "brief": "In `src/vortex/app.py`, edit ONLY the candidate selection at the start of `if model == \"auto\":` inside `chat_completions`. Leave the exact-model path (`model != \"auto\"`) untouched.\n\nReplace:\n```python\n            candidates = [e for e in manager.client_ready() if ops.active_for(e.public_id) is None]\n```\nwith:\n```python\n            ready = [e for e in manager.client_ready() if ops.active_for(e.public_id) is None]\n            if ready:\n                occupants = manager.occupants()\n                candidates = [\n                    e\n                    for e in ready\n                    if residency.view(e, occupants.get(e.public_id, SCAN_UNKNOWN)) is not False\n                ]\n            else:\n                candidates = []\n```\nKeep `if not candidates: raise HTTPException(status_code=503, detail=\"no_model_loaded\")` and everything else in `src/vortex/app.py` unchanged. (`residency` and `SCAN_UNKNOWN` are already in scope.)\n\nSelf-verify: `tests/test_auto_model.py`, `tests/test_residency_api.py`, `tests/test_client_identity.py`, `ruff check src/`, and `mypy --explicit-package-bases src/` all pass.",
+      "depends_on": [
+        "T2"
+      ],
+      "brief": "Edit only `chat_completions` in `src/vortex/app.py`, plus one import directly\nbefore `from .catalog import`: `from .answers import clean_answer, failure`.\nEvery `raise HTTPException(...)` in it becomes `return failure(status, code,\nmessage, detail)`; status and detail stay as they are now.\n\nIn `if model == \"auto\":`\n1. 503: \"no_model_loaded\", \"No model is loaded in Vortex.\"\n2. All three 504s in `_try_candidate`: \"model_too_slow\", \"The model took too\n   long to answer.\"\n3. `_try_candidate` returns `Response | tuple[int, bytes, str] | str | None`.\n4. Its non-streaming 200 part, in this order: `json.loads` as now; if\n   `response_data` is not a dict, `return \"blank\"`; `problem =\n   clean_answer(response_data)`, and if it is not None, `return problem`; only\n   now `history.used(entry.public_id)`; set \"model\" as now; return the\n   `Response` with `content=json.dumps(response_data).encode(\"utf-8\")`.\n5. Before the candidate loop set `no_answer = False`. In the loop, after the\n   tuple case: `elif result == \"cut_off\":` return failure(502, \"no_answer\", \"The\n   model reached the length limit before it answered. Raise max_tokens.\", \"no\n   answer before the length limit\"); `elif isinstance(result, str):` set\n   `no_answer = True`. The last `elif result is not None` stays.\n6. After the loop the `last_http_error` return stays first. Then, if\n   `no_answer`: failure(502, \"no_answer\", \"The model gave an empty answer.\", \"no\n   answer from any loaded model\"). Then the old 502: \"model_failed\", \"No loaded\n   model could be reached.\"\n\nFor a named model\n7. 404: \"model_not_available\", f\"Model {model!r} is not available: it is not\n   loaded in Vortex.\"\n8. 409: \"model_changed\", \"The loaded model is not the one asked for.\"\n9. Both 502s: \"model_failed\", \"The model could not be reached.\"\n10. Streaming, `upstream.status_code != 200`: put only `await upstream.aread()`\n   in a `try`; `except httpx.RequestError as exc` returns failure(502,\n   \"model_failed\", \"The model stopped while replying.\", f\"upstream connection\n   failed: {exc}\"); `finally` closes `upstream`, then `client`. Then read\n   content, status and media and return as now.\n\nSelf-verify: an unknown model name gives 404 with error code\n\"model_not_available\"; ruff and mypy are clean.",
       "contracts": [],
       "tests": [
+        "tests/test_answers_api.py::test_a_model_that_drops_every_connection_has_the_common_shape",
+        "tests/test_answers_api.py::test_a_named_model_that_changed_has_the_common_shape",
+        "tests/test_answers_api.py::test_a_named_model_that_fails_midway_is_reported_and_closed",
+        "tests/test_answers_api.py::test_a_named_model_that_is_not_loaded_is_never_replaced",
+        "tests/test_answers_api.py::test_a_named_models_own_reply_is_passed_on_untouched",
+        "tests/test_answers_api.py::test_a_refusal_with_a_status_is_told_before_a_missing_answer",
+        "tests/test_answers_api.py::test_a_slow_model_has_the_common_shape",
+        "tests/test_answers_api.py::test_auto_asks_the_next_model_when_one_gives_no_answer",
+        "tests/test_answers_api.py::test_auto_does_not_ask_again_when_the_length_limit_left_no_answer",
+        "tests/test_answers_api.py::test_auto_says_so_when_no_model_gives_an_answer",
+        "tests/test_answers_api.py::test_auto_takes_the_thinking_out_of_the_answer",
+        "tests/test_answers_api.py::test_nothing_loaded_has_the_common_shape",
         "tests/test_auto_model.py::test_auto_keeps_models_with_null_in_memory",
         "tests/test_auto_model.py::test_auto_picks_randomly_among_several_loaded_models",
         "tests/test_auto_model.py::test_auto_picks_single_loaded_model_non_streaming",
