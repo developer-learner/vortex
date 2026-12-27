@@ -1,0 +1,90 @@
+{
+  "changed_contract_ids": [],
+  "changed_tests": [
+    "tests/test_engine_routes.py::test_a_wrong_choice_is_refused_with_a_reason[body0]",
+    "tests/test_engine_routes.py::test_a_wrong_choice_is_refused_with_a_reason[body1]",
+    "tests/test_engine_routes.py::test_a_wrong_choice_is_refused_with_a_reason[body2]",
+    "tests/test_engine_routes.py::test_a_wrong_choice_is_refused_with_a_reason[body3]",
+    "tests/test_engine_routes.py::test_a_wrong_choice_is_refused_with_a_reason[body4]",
+    "tests/test_engine_routes.py::test_nothing_starts_on_an_engine_while_it_is_replaced",
+    "tests/test_engine_routes.py::test_scan_then_update_the_ticked_engine",
+    "tests/test_engine_routes.py::test_waiting_can_be_given_up_from_the_page"
+  ],
+  "retired_tests": [
+    "tests/test_engine_routes.py::test_a_wrong_choice_is_refused_with_a_reason"
+  ],
+  "verdict_only_tests": [
+    "tests/test_engine_routes.py::test_a_program_outside_vortex_also_uses_an_engine",
+    "tests/test_engine_routes.py::test_a_running_program_is_found_by_its_folder",
+    "tests/test_engine_routes.py::test_loaded_and_starting_models_use_their_engine"
+  ],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/vortex/engine_versions.py",
+    "src/vortex/engine_install.py",
+    "src/vortex/engine_updates.py",
+    "src/vortex/engine_routes.py",
+    "src/vortex/engine_ui.py",
+    "src/vortex/engine_script.py",
+    "src/vortex/ui.py",
+    "src/vortex/app.py"
+  ],
+  "inventory_files": [
+    "src/vortex/engine_versions.py",
+    "src/vortex/engine_install.py",
+    "src/vortex/engine_updates.py",
+    "src/vortex/engine_routes.py",
+    "src/vortex/engine_ui.py",
+    "src/vortex/engine_script.py",
+    "src/vortex/ui.py",
+    "src/vortex/app.py"
+  ],
+  "file_rules": {
+    "smoke_checks": {},
+    "no_edit_files": {},
+    "prototype_refs": {},
+    "modules": {
+      "src/vortex/engine_versions.py": {
+        "exports": [
+          "BREW",
+          "ENGINES",
+          "Engine",
+          "EngineError",
+          "EngineVersion",
+          "read_versions",
+          "run_command"
+        ]
+      },
+      "src/vortex/engine_install.py": {
+        "exports": [
+          "install_engine",
+          "install_omlx"
+        ]
+      },
+      "src/vortex/engine_updates.py": {
+        "exports": [
+          "EngineBusy",
+          "EngineUpdates"
+        ]
+      },
+      "src/vortex/engine_routes.py": {
+        "exports": [
+          "engine_users",
+          "register_engine_routes"
+        ]
+      },
+      "src/vortex/engine_ui.py": {
+        "exports": [
+          "ENGINE_CSS",
+          "ENGINE_SECTION"
+        ]
+      },
+      "src/vortex/engine_script.py": {
+        "exports": [
+          "ENGINE_JS"
+        ]
+      }
+    }
+  }
+}

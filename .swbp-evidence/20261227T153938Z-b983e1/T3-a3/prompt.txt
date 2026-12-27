@@ -1,0 +1,466 @@
+
+### existing (src/vortex/engine_updates.py)
+```
+"""Check for and install newer engine versions."""
+
+import logging
+import threading
+from collections.abc import Callable
+
+from .engine_install import install_engine
+from .engine_versions import Engine, EngineVersion, read_versions
+
+__all__ = ["EngineBusy", "EngineUpdates"]
+
+log = logging.getLogger(__name__)
+
+ENGINES: tuple[Engine, ...] = (
+    Engine(
+        name="llama.cpp",
+        title="llama.cpp",
+        runtime="llama",
+        package="llama.cpp",
+        folder="llama.cpp",
+    ),
+    Engine(
+        name="whisper.cpp",
+        title="whisper.cpp",
+        runtime="whisper",
+        package="whisper.cpp",
+        folder="whisper.cpp",
+    ),
+)
+
+
+class EngineBusy(RuntimeError):
+    """Raised when an update cannot start because another operation is running."""
+
+
+class EngineUpdates:
+    """Manage scanning and updating of engine versions."""
+
+    def __init__(
+        self,
+        in_use: Callable[[Engine], list[str]],
+        versions: Callable[..., list[EngineVersion]] = read_versions,
+        install: Callable[[EngineVersion], None] = install_engine,
+        wait_seconds: float = 5.0,
+    ) -> None:
+        self._in_use = in_use
+        self._versions = versions
+        self._install = install
+        self._wait_seconds = wait_seconds
+
+        self._lock = threading.Lock()
+        self._activity: str = ""
+        self._error: str | None = None
+        self._scanned: bool = False
+        self._found: dict[str, EngineVersion] = {}
+        self._status: dict[str, str] = {}
+        self._message: dict[str, str] = {}
+        self._held: str | None = None
+        self._event = threading.Event()
+
+    def view(self) -> dict:
+        with self._lock:
+            engines = []
+            for engine in ENGINES:
+                version = self._found.get(engine.name)
+                if version is not None:
+                    engines.append({
+                        "name": engine.name,
+                        "title": engine.title,
+                        "current": version.current,
+                        "latest": version.latest,
+                        "newer": version.newer,
+                        "status": self._status.get(engine.name, ""),
+                        "message": self._message.get(engine.name, ""),
+                    })
+            return {
+                "activity": self._activity,
+                "scanned": self._scanned,
+                "error": self._error,
+                "engines": engines,
+            }
+
+    def installing(self) -> Engine | None:
+        with self._lock:
+            if self._held is None:
+                return None
+            for engine in ENGINES:
+                if engine.name == self._held:
+                    return engine
+            return None
+
+    def scan(self) -> None:
+        with self._lock:
+            self._activity = "scan"
+            self._error = None
+            self._event.clear()
+
+        def _run_scan() -> None:
+            try:
+                result = self._versions(refresh=True)
+                with self._lock:
+                    self._found = {v.name: v for v in result}
+                    self._scanned = True
+            except Exception as exc:
+                log.exception("scan failed")
+                with self._lock:
+                    self._error = str(exc)
+            finally:
+                with self._lock:
+                    self._activity = ""
+
+        thread = threading.Thread(target=_run_scan, daemon=True)
+        thread.start()
+
+    def start(self, names: list[str]) -> None:
+        with self._lock:
+            if not names:
+                raise ValueError("no newer version found for any of the requested engines")
+            for name in names:
+                version = self._found.get(name)
+                if version is None or not version.newer:
+                    raise ValueError(f"no newer version found for {name}")
+            if self._activity != "":
+                raise EngineBusy("a scan is running" if self._activity == "scan" else "an update is running")
+            self._activity = "update"
+            self._error = None
+            for name in ENGINES:
+                self._status[name.name] = ""
+                self._message[name.name] = ""
+            for name in names:
+                self._status[name] = "queued"
+            self._event.clear()
+
+        def _run_update() -> None:
+            remaining = list(names)
+            try:
+                while remaining:
+                    still_waiting: list[str] = []
+                    for name in remaining:
+                        if self._event.is_set():
+                            break
+                        matched_engine: Engine = next(e for e in ENGINES if e.name == name)
+                        version = self._found[name]
+                        try:
+                            with self._lock:
+                                self._held = name
+                            users = self._in_use(matched_engine)
+                            if users:
+                                with self._lock:
+                                    self._status[name] = "waiting"
+                                    self._message[name] = "in use by " + ", ".join(users)
+                                still_waiting.append(name)
+                                continue
+                            with self._lock:
+                                self._status[name] = "updating"
+                            self._install(version)
+                            refreshed = self._versions(refresh=False)
+                            refreshed_map = {v.name: v for v in refreshed}
+                            if name not in refreshed_map:
+                                with self._lock:
+                                    self._status[name] = "failed"
+                                    self._message[name] = "it can no longer be found"
+                            else:
+                                new_version = refreshed_map[name]
+                                if new_version.newer:
+                                    with self._lock:
+                                        self._status[name] = "failed"
+                                        self._message[name] = f"still at {new_version.current}"
+                                else:
+                                    with self._lock:
+                                        self._found[name] = new_version
+                                        self._status[name] = "updated"
+                                        self._message[name] = ""
+                        except Exception as exc:
+                            log.exception("update failed for %s", name)
+                            with self._lock:
+                                self._status[name] = "failed"
+                                self._message[name] = str(exc)
+                        finally:
+                            with self._lock:
+                                self._held = None
+                    remaining = still_waiting
+                    if remaining and not self._event.is_set():
+                        self._event.wait(self._wait_seconds)
+            finally:
+                with self._lock:
+                    if self._event.is_set():
+                        for name in remaining:
+                            self._status[name] = ""
+                            self._message[name] = ""
+                    self._activity = ""
+
+        thread = threading.Thread(target=_run_update, daemon=True)
+        thread.start()
+
+    def cancel(self) -> None:
+        self._event.set()
+```
+
+### interface (src/vortex/engine_versions.py) — its interface; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+BREW = '/opt/homebrew/bin/brew'
+OMLX_APP = Path('/Applications/oMLX.app')
+class EngineError(RuntimeError)
+@dataclasses.dataclass(frozen=True) class Engine
+    name: str
+    title: str
+    runtime: str
+    package: str
+    folder: str
+@dataclasses.dataclass(frozen=True) class EngineVersion
+    name: str
+    current: str
+    latest: str
+    newer: bool
+    url: str = ''
+    sha256: str = ''
+def run_command(argv: list[str], timeout: float=1800.0) -> str
+def read_versions(run=run_command, app: Path=OMLX_APP, refresh: bool=True) -> list[EngineVersion]
+```
+
+### interface (src/vortex/engine_install.py) — the whole file; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+"""Install oMLX and engine versions."""
+
+import hashlib
+import logging
+import plistlib
+import tempfile
+from collections.abc import Callable
+from pathlib import Path
+
+import httpx
+
+from .engine_versions import BREW, ENGINES, OMLX_APP, EngineError, EngineVersion, run_command
+
+__all__ = ["install_engine", "install_omlx"]
+
+log = logging.getLogger(__name__)
+
+
+def download(url: str, target: Path) -> None:
+    """Download a file from *url* to *target*."""
+    try:
+        with httpx.stream("GET", url, follow_redirects=True, timeout=60.0) as response:
+            response.raise_for_status()
+            with open(target, "wb") as fh:
+                fh.writelines(response.iter_bytes())
+    except httpx.HTTPError as exc:
+        raise EngineError(f"the download failed: {exc}") from exc
+
+
+def install_omlx(
+    version: EngineVersion,
+    run: Callable[[list[str]], str] = run_command,
+    fetch: Callable[[str, Path], None] = download,
+    app: Path = OMLX_APP,
+    old_apps: Path | None = None,
+) -> None:
+    """Install a specific oMLX version."""
+    if old_apps is None:
+        old_apps = Path.home() / ".omlx/app-backup"
+    staged = app.with_name(".oMLX-new.app")
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tmp = Path(tmp_dir)
+        image = tmp / "download.dmg"
+        mount = tmp / "mnt"
+
+        # Step a: download and verify SHA-256
+        fetch(version.url, image)
+        with open(image, "rb") as fh:
+            digest = hashlib.file_digest(fh, "sha256").hexdigest()
+        if digest != version.sha256:
+            raise EngineError("the download is damaged or was changed; nothing was installed")
+
+        # Step b: clean previous staging and attach DMG
+        run(["/bin/rm", "-rf", str(staged)])
+        run([
+            "/usr/bin/hdiutil", "attach",
+            "-nobrowse", "-readonly",
+            "-mountpoint", str(mount),
+            str(image),
+        ])
+
+        # Step c: copy app bundle from mounted DMG, always detach
+        try:
+            run(["/usr/bin/ditto", str(mount / "oMLX.app"), str(staged)])
+        finally:
+            run(["/usr/bin/hdiutil", "detach", "-force", str(mount)])
+
+    # Step d: verify the staged app holds the expected version
+    try:
+        with open(staged / "Contents/Info.plist", "rb") as fh:
+            info = plistlib.load(fh)
+    except Exception as exc:
+        raise EngineError("the download holds no oMLX app; nothing was installed") from exc
+
+    arrived = info.get("CFBundleShortVersionString", "")
+    if arrived != version.latest:
+        raise EngineError(f"the download holds {arrived}, not {version.latest}; nothing was installed")
+
+    # Step e: swap old app out, move staged into place
+    try:
+        old_apps.mkdir(parents=True, exist_ok=True)
+        kept = old_apps / f"oMLX-{version.current}.app"
+        suffix_num = 2
+        while kept.exists():
+            kept = old_apps / f"oMLX-{version.current}-{suffix_num}.app"
+            suffix_num += 1
+
+        log.info("backing up current app to %s", kept)
+        app.rename(kept)
+        try:
+            staged.rename(app)
+        except OSError as rename_exc:
+            log.info("restoring backed-up app after failed rename")
+            kept.rename(app)
+            raise rename_exc from rename_exc
+    except EngineError:
+        raise
+    except OSError as exc:
+        raise EngineError(f"oMLX could not be replaced: {exc}") from exc
+
+
+def install_engine(version: EngineVersion, run: Callable[[list[str]], str] = run_command) -> None:
+    """Install an engine by version."""
+    if version.name == "omlx":
+        install_omlx(version, run)
+    else:
+        package = next(engine.package for engine in ENGINES if engine.name == version.name)
+        run([BREW, "upgrade", "--formula", package])
+```
+Repair diagnosis for `src/vortex/engine_updates.py`: it declares its own `ENGINES` instead of importing the real one, a scan ignores a running activity, and giving up leaves engines queued for ever | no other module is at fault: the finished files pass all their tests and the later ones are not built yet | mypy is clean and tests/test_engine_updates.py passes after the replacements in the brief
+Repair strategy for `src/vortex/engine_updates.py`: do not write the file again; keep the landed file and apply only the literal replacements in the brief
+`src/vortex/engine_updates.py` exists and is nearly right. Make only these 9 edits, each a literal
+replacement of lines that occur once; change nothing else.
+
+1. Replace
+```python
+from .engine_versions import Engine,
+```
+with
+```python
+from .engine_versions import ENGINES, Engine,
+```
+2. Replace
+```python
+ENGINES: tuple[Engine, ...] = (
+    Engine(
+        name="llama.cpp",
+        title="llama.cpp",
+        runtime="llama",
+        package="llama.cpp",
+        folder="llama.cpp",
+    ),
+    Engine(
+        name="whisper.cpp",
+        title="whisper.cpp",
+        runtime="whisper",
+        package="whisper.cpp",
+        folder="whisper.cpp",
+    ),
+)
+```
+with
+```python
+
+```
+3. Replace
+```python
+        self._error: str | None = None
+```
+with
+```python
+        self._error: str = ""
+```
+4. Replace
+```python
+            self._activity = "scan"
+            self._error = None
+```
+with
+```python
+            if self._activity != "":
+                raise EngineBusy("a scan is running" if self._activity == "scan" else "an update is running")
+            self._activity = "scan"
+            self._error = ""
+            self._status.clear()
+            self._message.clear()
+```
+5. Replace
+```python
+            self._activity = "update"
+            self._error = None
+            for name in ENGINES:
+                self._status[name.name] = ""
+                self._message[name.name] = ""
+```
+with
+```python
+            self._activity = "update"
+            self._error = ""
+            self._status.clear()
+            self._message.clear()
+```
+6. Replace
+```python
+            remaining = list(names)
+```
+with
+```python
+            remaining = list(dict.fromkeys(names))
+```
+7. Replace
+```python
+                while remaining:
+```
+with
+```python
+                while remaining and not self._event.is_set():
+```
+8. Replace
+```python
+                            break
+```
+with
+```python
+                            still_waiting.append(name)
+                            continue
+```
+9. Replace
+```python
+                                self._status[name] = "updating"
+```
+with
+```python
+                                self._status[name] = "updating"
+                                self._message[name] = ""
+```
+
+Write EXACTLY one file: src/vortex/engine_updates.py — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+Conventions for this Python file: type hints on every signature, never Any; stdlib logging for diagnostics (never print() as application logging; deliberate stdout/stderr at a CLI boundary is fine); pydantic for data shapes; domain errors get their own exception types, mapped to a transport error (e.g. HTTPException) only at the boundary; never a bare except; configuration from the environment, never a hardcoded secret.
+
+This file already defines and wires: class EngineBusy; class EngineUpdates. Keep every one of them working unless the brief says to remove or change it.
+
+Reply with ONLY edit blocks in this exact format, nothing else:
+<<<<<<< SEARCH
+(an EXACT, character-for-character copy of a short existing section — 3 to 10 lines)
+=======
+(that same section with the change applied)
+>>>>>>> REPLACE
+Rules:
+- Each SEARCH must appear EXACTLY ONCE in the file. Copy it verbatim — same spaces, same quotes.
+- Several small blocks, not one big one. Do not touch code outside your blocks. Do not reformat or reorder anything.
+- Never include any line containing a think tag in a SEARCH section — anchor on nearby tag-free lines instead.
+- In new code, never write the think tag as one literal string — construct it by concatenation, e.g. '<' + 'think>'.
+- If the file already satisfies the brief, reply with exactly this line and nothing else: === NO CHANGES ===
+- If the brief cannot be done as written (it contradicts the file or itself, names something that does not exist, or could only pass by faking a result), reply with exactly one line and nothing else: === SPEC PROBLEM: <one sentence naming the problem> === — reporting is always better than working around the brief, and is never counted against you.
+- Verify each SEARCH against the file one more time before answering.
+- Your reply's VERY FIRST line must be '<<<<<<< SEARCH' (or the NO CHANGES or SPEC PROBLEM line). Do not analyze, plan, or explain anything — every design decision is already made in the brief. Prose before the blocks burns your output budget and truncates the edit mid-block.
+- Every block must be COMPLETE working code — never a stub, placeholder, or '...' body. If the brief needs a new function, write its full body in the block.

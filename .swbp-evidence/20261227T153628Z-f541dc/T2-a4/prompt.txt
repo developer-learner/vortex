@@ -1,0 +1,199 @@
+
+### existing (src/vortex/engine_install.py)
+```
+"""Install oMLX and engine versions."""
+
+import hashlib
+import logging
+import plistlib
+import tempfile
+from collections.abc import Callable
+from pathlib import Path
+
+import httpx
+
+from .engine_versions import BREW, ENGINES, OMLX_APP, EngineError, EngineVersion, run_command
+
+__all__ = ["install_engine", "install_omlx"]
+
+log = logging.getLogger(__name__)
+
+
+def download(url: str, target: Path) -> None:
+    """Download a file from *url* to *target*."""
+    try:
+        with httpx.stream("GET", url, follow_redirects=True, timeout=60.0) as response:
+            response.raise_for_status()
+            with open(target, "wb") as fh:
+                fh.writelines(response.iter_bytes())
+    except httpx.HTTPError as exc:
+        raise EngineError(f"the download failed: {exc}") from exc
+
+
+def install_omlx(
+    version: EngineVersion,
+    run: Callable[[list[str]], str] = run_command,
+    fetch: Callable[[str, Path], None] = download,
+    app: Path = OMLX_APP,
+    old_apps: Path | None = None,
+) -> None:
+    """Install a specific oMLX version."""
+    if old_apps is None:
+        old_apps = Path.home() / ".omlx/app-backup"
+    staged = app.with_name(".oMLX-new.app")
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tmp = Path(tmp_dir)
+        image = tmp / "download.dmg"
+        mount = tmp / "mnt"
+
+        # Step a: download and verify SHA-256
+        fetch(version.url, image)
+        with open(image, "rb") as fh:
+            digest = hashlib.file_digest(fh, "sha256").hexdigest()
+        if digest != version.sha256:
+            raise EngineError("the download is damaged or was changed; nothing was installed")
+
+        # Step b: clean previous staging and attach DMG
+        run(["/bin/rm", "-rf", str(staged)])
+        run([
+            "/usr/bin/hdiutil", "attach",
+            "-nobrowse", "-readonly",
+            "-mountpoint", str(mount),
+            str(image),
+        ])
+
+        # Step c: copy app bundle from mounted DMG, always detach
+        try:
+            run(["/usr/bin/ditto", str(mount / "oMLX.app"), str(staged)])
+        finally:
+            run(["/usr/bin/hdiutil", "detach", "-force", str(mount)])
+
+    # Step d: verify the staged app holds the expected version
+    try:
+        with open(staged / "Contents/Info.plist", "rb") as fh:
+            info = plistlib.load(fh)
+    except Exception as exc:
+        raise EngineError("the download holds no oMLX app; nothing was installed") from exc
+
+    arrived = info.get("CFBundleShortVersionString", "")
+    if arrived != version.latest:
+        raise EngineError(f"the download holds {arrived}, not {version.latest}; nothing was installed")
+
+    # Step e: swap old app out, move staged into place
+    try:
+        old_apps.mkdir(parents=True, exist_ok=True)
+        kept = old_apps / f"oMLX-{version.current}.app"
+        suffix_num = 2
+        while kept.exists():
+            kept = old_apps / f"oMLX-{version.current}-{suffix_num}.app"
+            suffix_num += 1
+
+        log.info("backing up current app to %s", kept)
+        app.rename(kept)
+        try:
+            staged.rename(app)
+        except OSError as rename_exc:
+            log.info("restoring backed-up app after failed rename")
+            kept.rename(app)
+            raise rename_exc from rename_exc
+    except EngineError:
+        raise
+    except OSError as exc:
+        raise EngineError(f"oMLX could not be replaced: {exc}") from exc
+
+
+def install_engine(version: EngineVersion, run: Callable[[list[str]], str] = run_command) -> None:
+    """Install an engine by version."""
+    if version.name == "omlx":
+        install_omlx(version, run)
+    else:
+        engine = ENGINES[version.name]
+        run([BREW, "upgrade", "--formula", engine.package])
+```
+
+### interface (src/vortex/engine_versions.py) — its interface; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+BREW = '/opt/homebrew/bin/brew'
+OMLX_APP = Path('/Applications/oMLX.app')
+class EngineError(RuntimeError)
+@dataclasses.dataclass(frozen=True) class Engine
+    name: str
+    title: str
+    runtime: str
+    package: str
+    folder: str
+@dataclasses.dataclass(frozen=True) class EngineVersion
+    name: str
+    current: str
+    latest: str
+    newer: bool
+    url: str = ''
+    sha256: str = ''
+def run_command(argv: list[str], timeout: float=1800.0) -> str
+def read_versions(run=run_command, app: Path=OMLX_APP, refresh: bool=True) -> list[EngineVersion]
+```
+Create `src/vortex/engine_install.py` with a module docstring and `__all__ = ["install_engine", "install_omlx"]`. From `.engine_versions` import BREW, ENGINES, OMLX_APP, EngineError, EngineVersion, run_command.
+1. `download(url: str, target: Path) -> None`: `httpx.stream("GET", url, follow_redirects=True, timeout=60.0)`, `raise_for_status()`, write to target with `fh.writelines(response.iter_bytes())`. httpx.HTTPError becomes EngineError "the download failed: <exc>".
+2. `install_omlx(version: EngineVersion, run=run_command, fetch=download, app: Path = OMLX_APP, old_apps: Path | None = None) -> None`. When `old_apps` is None, set it to `Path.home() / ".omlx/app-backup"` inside the function body. `staged = app.with_name(".oMLX-new.app")`. In this order:
+   a. In a `tempfile.TemporaryDirectory()`: `fetch(version.url, image)`. When its SHA-256 (`hashlib.file_digest`) is not `version.sha256`: EngineError "the download is damaged or was changed; nothing was installed", before any `run`.
+   b. `run(["/bin/rm", "-rf", str(staged)])`; `run(["/usr/bin/hdiutil", "attach", "-nobrowse", "-readonly", "-mountpoint", str(mount), str(image)])`, with mount a path inside the temporary folder.
+   c. In a `try`: `run(["/usr/bin/ditto", str(mount / "oMLX.app"), str(staged)])`; in its `finally`: `run(["/usr/bin/hdiutil", "detach", "-force", str(mount)])`.
+   d. Read CFBundleShortVersionString from `staged / "Contents/Info.plist"` with plistlib. Unreadable: EngineError "the download holds no oMLX app; nothing was installed". Not `version.latest`: EngineError f"the download holds {arrived}, not {version.latest}; nothing was installed".
+   e. Create old_apps with parents. The kept name is `old_apps / f"oMLX-{version.current}.app"`; while it exists use "-2", "-3" and so on before ".app". Rename app to the kept name, then staged to app. When the second rename raises OSError, rename the kept app back to app and raise again. Any OSError in this step becomes EngineError f"oMLX could not be replaced: {exc}".
+3. `install_engine(version: EngineVersion, run=run_command) -> None`: name "omlx" calls `install_omlx(version, run)`; any other calls only `run([BREW, "upgrade", "--formula", package])`, with package from the engine of that name in ENGINES.
+Type `run` as `Callable[[list[str]], str]` and `fetch` as `Callable[[str, Path], None]`. Chain every error with `from exc`. Self-verify: ruff and mypy are clean.
+
+Write EXACTLY one file: src/vortex/engine_install.py — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+The previous attempt failed with: mapped tests failing: mypy:src/vortex/engine_install.py — src/vortex/engine_install.py:108: error: No overload variant of "__getitem__" of "tuple" matches argument type "str"  [call-overload] .
+
+That attempt changed the file like this (unified diff) — do not repeat a change that did not fix the failure:
+diff --git a/src/vortex/engine_install.py b/src/vortex/engine_install.py
+index 4f30490..0ed8f37 100644
+--- a/src/vortex/engine_install.py
++++ b/src/vortex/engine_install.py
+@@ -22,8 +22,7 @@ def download(url: str, target: Path) -> None:
+         with httpx.stream("GET", url, follow_redirects=True, timeout=60.0) as response:
+             response.raise_for_status()
+             with open(target, "wb") as fh:
+-                for chunk in response.iter_bytes():
+-                    fh.write(chunk)
++                fh.writelines(response.iter_bytes())
+     except httpx.HTTPError as exc:
+         raise EngineError(f"the download failed: {exc}") from exc
+ 
+@@ -33,9 +32,11 @@ def install_omlx(
+     run: Callable[[list[str]], str] = run_command,
+     fetch: Callable[[str, Path], None] = download,
+     app: Path = OMLX_APP,
+-    old_apps: Path = Path.home() / ".omlx/app-backup",
++    old_apps: Path | None = None,
+ ) -> None:
+     """Install a specific oMLX version."""
++    if old_apps is None:
++        old_apps = Path.home() / ".omlx/app-backup"
+     staged = app.with_name(".oMLX-new.app")
+ 
+     with tempfile.TemporaryDirectory() as tmp_dir: Fix the cause, do not just retry the same content. NOTE: the file may already contain a previous attempt's partial work — its CURRENT content is the file block already in this message (you have no tools; do not try to read or open anything), so find the SMALLEST remaining delta that satisfies the brief, and emit only that; if the file already satisfies the brief, reply === NO CHANGES ===. Do not re-describe or re-apply work that is already present.
+
+Conventions for this Python file: type hints on every signature, never Any; stdlib logging for diagnostics (never print() as application logging; deliberate stdout/stderr at a CLI boundary is fine); pydantic for data shapes; domain errors get their own exception types, mapped to a transport error (e.g. HTTPException) only at the boundary; never a bare except; configuration from the environment, never a hardcoded secret.
+
+This file already defines and wires: function download; function install_omlx; function install_engine. Keep every one of them working unless the brief says to remove or change it.
+
+Reply with ONLY edit blocks in this exact format, nothing else:
+<<<<<<< SEARCH
+(an EXACT, character-for-character copy of a short existing section — 3 to 10 lines)
+=======
+(that same section with the change applied)
+>>>>>>> REPLACE
+Rules:
+- Each SEARCH must appear EXACTLY ONCE in the file. Copy it verbatim — same spaces, same quotes.
+- Several small blocks, not one big one. Do not touch code outside your blocks. Do not reformat or reorder anything.
+- Never include any line containing a think tag in a SEARCH section — anchor on nearby tag-free lines instead.
+- In new code, never write the think tag as one literal string — construct it by concatenation, e.g. '<' + 'think>'.
+- If the file already satisfies the brief, reply with exactly this line and nothing else: === NO CHANGES ===
+- If the brief cannot be done as written (it contradicts the file or itself, names something that does not exist, or could only pass by faking a result), reply with exactly one line and nothing else: === SPEC PROBLEM: <one sentence naming the problem> === — reporting is always better than working around the brief, and is never counted against you.
+- Verify each SEARCH against the file one more time before answering.
+- Your reply's VERY FIRST line must be '<<<<<<< SEARCH' (or the NO CHANGES or SPEC PROBLEM line). Do not analyze, plan, or explain anything — every design decision is already made in the brief. Prose before the blocks burns your output budget and truncates the edit mid-block.
+- Every block must be COMPLETE working code — never a stub, placeholder, or '...' body. If the brief needs a new function, write its full body in the block.

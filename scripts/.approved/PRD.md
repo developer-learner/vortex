@@ -955,3 +955,33 @@ Out of scope: checking or changing the content of an answer, streamed answers
 - **AC-115:** (Refines AC-113) A request body that is not a JSON object SHALL
   keep its 400 reply with only `error`, of type "invalid_request_error". A
   streamed automatic answer SHALL still record usage for its model (AC-106).
+
+## Engine updates (v80)
+
+The user keeps the engines current by hand, for bug fixes and speed: scan, tick,
+update. No AI takes part. One milestone, checked by the user on the dashboard.
+
+Out of scope: automatic or scheduled updates, undoing an update (the old version
+is kept, the user goes back by hand), testing models after an update, and vMLX,
+mlx-dspark, LM Studio, Ollama and the llama.cpp built from source.
+
+- **AC-116:** WHEN the user presses Scan, THE SYSTEM SHALL refresh Homebrew and list each installed engine of oMLX, Splash, mlx-serve, MTPLX and llama.cpp with its current and its latest version, comparing versions as numbers. IF the scan fails, THE SYSTEM SHALL show the reason and keep the last list.
+- **AC-117:** THE SYSTEM SHALL offer a tick box for each engine with a newer version and one box that ticks or unticks them all. WHEN Update is pressed, THE SYSTEM SHALL update only the ticked engines. Nothing is ticked beforehand, and ticks SHALL survive the page's own refresh.
+- **AC-118:** WHILE an engine is in use by a model that is loaded, loading or unloading, or by another program, THE SYSTEM SHALL not update it, SHALL say who uses it, SHALL go on with the other ticked engines, and SHALL update it once it is free. The user SHALL be able to stop waiting; an update being installed is finished.
+- **AC-119:** WHILE an engine is being replaced, THE SYSTEM SHALL refuse with 409 to load a model on it and to restart or stop Vortex. Models on other engines SHALL load as before.
+- **AC-120:** THE SYSTEM SHALL report an engine as updated only after reading its new version back. IF an update fails, THE SYSTEM SHALL show the reason on that engine's row and go on with the next.
+- **AC-121:** THE SYSTEM SHALL install oMLX only from a download whose SHA-256 is the one Homebrew publishes, SHALL keep the replaced app, and SHALL leave the old app in place when any step fails. Homebrew SHALL keep the old versions of the other engines.
+- **AC-122:** WHILE a scan or an update runs, THE SYSTEM SHALL refuse a second one with 409, and the page SHALL disable Scan, Update and the tick boxes, also after a reload.
+
+## Engine updates: where the tick boxes are (v86)
+
+- **AC-123:** THE SYSTEM SHALL show the tick boxes, with the one that ticks them all, in a column after Latest. UNTIL a scan has listed the engines, THE SYSTEM SHALL not show that column.
+
+## Engine updates: what a scan ticks (v87)
+
+- **AC-124:** THE SYSTEM SHALL offer a tick box for each engine with a newer version and one box that ticks or unticks them all, and SHALL update only the ticked engines when Update is pressed. Ticks SHALL survive the page's own polling. WHEN a scan ends, THE SYSTEM SHALL tick every engine with a newer version; the user unticks what is not wanted. THE SYSTEM SHALL show the tick boxes and Update selected only after a scan seen by the open page and only WHILE an engine has a newer version. WHEN the page is loaded again, both SHALL stay hidden until the next scan, and the list of versions SHALL stay.
+
+## Engine updates in the Engine wrappers table (v88)
+
+- **AC-125:** THE SYSTEM SHALL offer engine updates in the Engine wrappers table and in no other section. UNTIL a scan has ended in the open page, THE SYSTEM SHALL show that table as it was, with a Scan for updates button. AFTER a scan, THE SYSTEM SHALL add Latest, a tick box and Status after Version, with every newer version ticked. The boxes and Update SHALL show only WHILE an engine in the table has a newer version. WHEN the page is loaded again, the added columns SHALL be hidden until the next scan, unless an update runs. THE SYSTEM SHALL update only ticked engines that have a row.
+- **AC-126:** THE SYSTEM SHALL list Splash among the engine wrappers.

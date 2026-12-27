@@ -1,0 +1,47 @@
+{
+  "changed_contract_ids": [],
+  "changed_tests": [
+    "tests/test_engine_ui.py::test_the_panel_has_its_parts",
+    "tests/test_ui_engine_updates.py::test_a_scan_shows_both_versions_and_ticks_nothing",
+    "tests/test_ui_engine_updates.py::test_the_tick_boxes_wait_for_a_scan"
+  ],
+  "retired_tests": [],
+  "verdict_only_tests": [
+    "tests/test_ui_engine_updates.py::test_a_refused_update_shows_the_reason",
+    "tests/test_ui_engine_updates.py::test_a_scan_in_progress_and_a_failed_scan_are_told",
+    "tests/test_ui_engine_updates.py::test_only_the_ticked_engine_is_sent",
+    "tests/test_ui_engine_updates.py::test_progress_and_reasons_are_shown",
+    "tests/test_ui_engine_updates.py::test_select_all_ticks_every_newer_version_and_unticks_them",
+    "tests/test_ui_engine_updates.py::test_stop_waiting_is_sent",
+    "tests/test_ui_engine_updates.py::test_the_panel_is_on_the_page_above_the_wrappers",
+    "tests/test_ui_engine_updates.py::test_ticks_stay_when_the_page_refreshes_itself"
+  ],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/vortex/engine_ui.py",
+    "src/vortex/engine_script.py"
+  ],
+  "inventory_files": [
+    "src/vortex/engine_ui.py",
+    "src/vortex/engine_script.py"
+  ],
+  "file_rules": {
+    "smoke_checks": {},
+    "no_edit_files": {},
+    "prototype_refs": {},
+    "modules": {
+      "src/vortex/engine_ui.py": {
+        "exports": [
+          "ENGINE_CSS",
+          "ENGINE_SECTION"
+        ]
+      },
+      "src/vortex/engine_script.py": {
+        "exports": [
+          "ENGINE_JS"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "changed_contract_ids": [],
+  "changed_tests": [],
+  "retired_tests": [],
+  "verdict_only_tests": [],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/vortex/engine_versions.py",
+    "src/vortex/engine_install.py",
+    "src/vortex/engine_updates.py",
+    "src/vortex/engine_routes.py",
+    "src/vortex/engine_ui.py",
+    "src/vortex/engine_script.py",
+    "src/vortex/ui.py",
+    "src/vortex/app.py"
+  ],
+  "inventory_files": [
+    "src/vortex/engine_versions.py",
+    "src/vortex/engine_install.py",
+    "src/vortex/engine_updates.py",
+    "src/vortex/engine_routes.py",
+    "src/vortex/engine_ui.py",
+    "src/vortex/engine_script.py",
+    "src/vortex/ui.py",
+    "src/vortex/app.py"
+  ],
+  "file_rules": {
+    "smoke_checks": {},
+    "no_edit_files": {},
+    "prototype_refs": {},
+    "modules": {
+      "src/vortex/engine_versions.py": {
+        "exports": [
+          "BREW",
+          "ENGINES",
+          "Engine",
+          "EngineError",
+          "EngineVersion",
+          "read_versions",
+          "run_command"
+        ]
+      },
+      "src/vortex/engine_install.py": {
+        "exports": [
+          "install_engine",
+          "install_omlx"
+        ]
+      },
+      "src/vortex/engine_updates.py": {
+        "exports": [
+          "EngineBusy",
+          "EngineUpdates"
+        ]
+      },
+      "src/vortex/engine_routes.py": {
+        "exports": [
+          "engine_users",
+          "register_engine_routes"
+        ]
+      },
+      "src/vortex/engine_ui.py": {
+        "exports": [
+          "ENGINE_CSS",
+          "ENGINE_SECTION"
+        ]
+      },
+      "src/vortex/engine_script.py": {
+        "exports": [
+          "ENGINE_JS"
+        ]
+      }
+    }
+  }
+}

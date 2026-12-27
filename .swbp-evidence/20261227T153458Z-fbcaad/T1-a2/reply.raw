@@ -1,0 +1,31 @@
+<<<<<<< SEARCH
+__all__ = [
+    "BREW",
+    "OMLX_APP",
+    "EngineError",
+    "Engine",
+    "EngineVersion",
+    "ENGINES",
+    "run_command",
+    "read_versions",
+]
+=======
+__all__ = [
+    "BREW",
+    "ENGINES",
+    "OMLX_APP",
+    "Engine",
+    "EngineError",
+    "EngineVersion",
+    "read_versions",
+    "run_command",
+]
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        except Exception:
+            logger.debug("Could not read oMLX Info.plist at %s", app / "Contents" / "Info.plist")
+=======
+        except (OSError, plistlib.InvalidFileException, KeyError):
+            logger.debug("Could not read oMLX Info.plist at %s", app / "Contents" / "Info.plist")
+>>>>>>> REPLACE

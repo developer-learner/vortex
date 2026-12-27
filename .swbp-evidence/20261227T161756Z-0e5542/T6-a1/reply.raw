@@ -1,0 +1,81 @@
+<<<<<<< SEARCH
+  var engineFresh = false, engineChoosing = false;
+
+  function canChoose() {
+    return engineChoosing && engineView.engines.some(function(e) { return e.newer; });
+  }
+
+  function renderEngines() {
+    if (!engineView.engines.length) return;
+=======
+  var engineFresh = false, engineChoosing = false, engineShown = false;
+
+  function renderEngines() {
+    if (wrapperList.length) renderWrappers(wrapperList);
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    var hasWaiting = false;
+    for (var i = 0; i < engineView.engines.length; i++) {
+      var e = engineView.engines[i];
+=======
+    var hasWaiting = false;
+    var listed = listedEngines();
+    for (var i = 0; i < listed.length; i++) {
+      var e = listed[i];
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    var nothingNewer = newerList.length === 0;
+=======
+    var nothingNewer = newerList.length === 0;
+    document.getElementById("enginelatest").hidden = !engineShown;
+    document.getElementById("enginestatus").hidden = !engineShown;
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    engineView = view;
+=======
+    var ended = engineView.activity === "update" && view.activity === "";
+    engineView = view;
+    if (view.activity === "update") engineShown = true;
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        engineChoosing = true;
+=======
+        engineChoosing = engineShown = true;
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        delete engineTicks[view.engines[i].name];
+      }
+    }
+    renderEngines();
+    updateEngineControls();
+=======
+        delete engineTicks[view.engines[i].name];
+      }
+    }
+    renderEngines();
+    updateEngineControls();
+    if (ended) fetch("/api/engine-wrappers/discover", {method: "POST"}).then(pollWrappers).catch(pollWrappers);
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+  document.getElementById("enginerows").addEventListener("change", function(e) {
+=======
+  document.getElementById("wrapperrows").addEventListener("change", function(e) {
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    var names = [];
+    for (var i = 0; i < engineView.engines.length; i++) {
+      var e = engineView.engines[i];
+      if (e.newer && engineTicks[e.name]) names.push(e.name);
+    }
+    askEngines("/run", {engines: names});
+=======
+    var chosen = listedEngines().filter(function(e) { return e.newer && engineTicks[e.name]; });
+    askEngines("/run", {engines: chosen.map(function(e) { return e.name; })});
+>>>>>>> REPLACE

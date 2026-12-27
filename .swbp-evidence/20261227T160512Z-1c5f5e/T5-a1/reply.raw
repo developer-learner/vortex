@@ -1,0 +1,5 @@
+<<<<<<< SEARCH
+      <button id="engineupdate" disabled>Update selected</button>
+=======
+      <button id="engineupdate" hidden disabled>Update selected</button>
+>>>>>>> REPLACE

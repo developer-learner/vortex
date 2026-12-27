@@ -1,0 +1,7 @@
+<<<<<<< SEARCH
+ENGINE_JS: str = r"""
+  var engineView = {activity: "", scanned: false, error: "", engines: []};
+=======
+ENGINE_JS: str = r"""\
+  var engineView = {activity: "", scanned: false, error: "", engines: []};
+>>>>>>> REPLACE

@@ -1,0 +1,92 @@
+{
+  "changed_contract_ids": [
+    "src.vortex.engine_cells",
+    "src.vortex.engine_cells:ENGINE_CELLS_JS",
+    "src.vortex.engine_ui:ENGINE_BUTTONS",
+    "src.vortex.engine_ui:ENGINE_HEAD"
+  ],
+  "changed_tests": [
+    "tests/test_discovery.py::test_registry_entries_are_sane_and_ordered",
+    "tests/test_engine_cells.py::test_the_cells_say_what_an_engine_does_and_escape_it",
+    "tests/test_engine_script.py::test_the_script_uses_the_panel_and_keeps_itself_current",
+    "tests/test_engine_ui.py::test_the_columns_and_buttons_are_there_and_wait_for_a_scan",
+    "tests/test_ui_engine_updates.py::test_a_page_opened_during_an_update_shows_how_it_goes",
+    "tests/test_ui_engine_updates.py::test_a_scan_shows_both_versions_and_ticks_what_is_newer",
+    "tests/test_ui_engine_updates.py::test_after_a_page_refresh_only_the_version_is_left_until_a_scan",
+    "tests/test_ui_engine_updates.py::test_an_engine_without_a_row_is_never_updated",
+    "tests/test_ui_engine_updates.py::test_before_a_scan_the_table_is_as_it_was",
+    "tests/test_ui_engine_updates.py::test_progress_and_reasons_are_shown",
+    "tests/test_ui_engine_updates.py::test_select_all_ticks_every_newer_version_and_unticks_them",
+    "tests/test_ui_engine_updates.py::test_the_table_is_not_called_empty_while_it_loads",
+    "tests/test_ui_engine_updates.py::test_updates_are_part_of_the_engine_wrappers_table",
+    "tests/test_ui_engine_updates.py::test_when_all_is_updated_the_boxes_go_and_the_result_stays"
+  ],
+  "retired_tests": [
+    "tests/test_engine_ui.py::test_the_panel_has_its_parts",
+    "tests/test_ui_engine_updates.py::test_after_a_page_refresh_the_list_stays_and_choosing_waits_for_a_scan",
+    "tests/test_ui_engine_updates.py::test_the_panel_is_on_the_page_above_the_wrappers"
+  ],
+  "verdict_only_tests": [
+    "tests/test_discovery.py::test_discovery_module_is_stdlib_only",
+    "tests/test_discovery.py::test_failed_version_probe_reports_empty",
+    "tests/test_discovery.py::test_finds_an_installed_binary_on_path",
+    "tests/test_discovery.py::test_in_catalog_matches_absolute_launch_path_by_basename",
+    "tests/test_discovery.py::test_in_catalog_reflects_catalog_entries",
+    "tests/test_discovery.py::test_mlx_lm_resolves_only_its_console_script_names",
+    "tests/test_discovery.py::test_only_probe_subprocess_is_the_version_check",
+    "tests/test_discovery.py::test_port_check_reports_open_and_closed",
+    "tests/test_discovery.py::test_registry_covers_the_named_wrappers",
+    "tests/test_discovery.py::test_shared_default_ports_report_the_port_not_the_process",
+    "tests/test_discovery.py::test_unresolved_wrappers_report_not_installed",
+    "tests/test_discovery.py::test_version_probe_records_first_stdout_line",
+    "tests/test_ui_engine_updates.py::test_a_new_scan_ticks_again_and_a_failed_one_changes_no_tick",
+    "tests/test_ui_engine_updates.py::test_a_refused_update_shows_the_reason",
+    "tests/test_ui_engine_updates.py::test_a_scan_in_progress_and_a_failed_scan_are_told",
+    "tests/test_ui_engine_updates.py::test_a_scan_seen_running_ticks_when_it_ends",
+    "tests/test_ui_engine_updates.py::test_only_the_ticked_engine_is_sent",
+    "tests/test_ui_engine_updates.py::test_stop_waiting_is_sent",
+    "tests/test_ui_engine_updates.py::test_the_tick_boxes_wait_for_a_scan",
+    "tests/test_ui_engine_updates.py::test_ticks_stay_when_the_page_refreshes_itself",
+    "tests/test_ui_engine_updates.py::test_with_nothing_newer_there_is_nothing_to_choose"
+  ],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/vortex/engine_cells.py",
+    "src/vortex/engine_ui.py",
+    "src/vortex/engine_script.py",
+    "src/vortex/discovery.py",
+    "src/vortex/ui.py"
+  ],
+  "inventory_files": [
+    "src/vortex/engine_cells.py",
+    "src/vortex/engine_ui.py",
+    "src/vortex/engine_script.py",
+    "src/vortex/discovery.py",
+    "src/vortex/ui.py"
+  ],
+  "file_rules": {
+    "smoke_checks": {},
+    "no_edit_files": {},
+    "prototype_refs": {},
+    "modules": {
+      "src/vortex/engine_cells.py": {
+        "exports": [
+          "ENGINE_CELLS_JS"
+        ]
+      },
+      "src/vortex/engine_ui.py": {
+        "exports": [
+          "ENGINE_BUTTONS",
+          "ENGINE_CSS",
+          "ENGINE_HEAD"
+        ]
+      },
+      "src/vortex/engine_script.py": {
+        "exports": [
+          "ENGINE_JS"
+        ]
+      }
+    }
+  }
+}

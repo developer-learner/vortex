@@ -1,6 +1,9 @@
 """Operator dashboard shell (router phase 2). Served at "/" by app.py;
 JS polls /api/* client-side."""
 
+from .engine_cells import ENGINE_CELLS_JS
+from .engine_script import ENGINE_JS
+from .engine_ui import ENGINE_BUTTONS, ENGINE_CSS, ENGINE_HEAD
 from .tab_icon import ICON_LINK
 from .ui_model_cells import MODEL_CELLS_JS
 from .ui_model_style import MODEL_CELLS_CSS
@@ -302,6 +305,7 @@ footer {
           <th>Kind</th>
           <th>Binary</th>
           <th>Version</th>
+          <!-- engine head -->
           <th>Port</th>
           <th>Live</th>
           <th>Catalog</th>
@@ -314,6 +318,7 @@ footer {
     <div style="margin-top: 10px; display: flex; align-items: center; gap: 10px;">
       <span id="wrapperstatus"></span>
       <button data-act="discover">Discover</button>
+      <!-- engine buttons -->
     </div>
   </section>
   <section id="discoveredmodels">
@@ -608,7 +613,10 @@ footer {
     el.hidden = false;
   }
 
+  var wrapperList = [];
+
   function renderWrappers(wrappers) {
+    wrapperList = wrappers || [];
     var rows = document.getElementById("wrapperrows");
     if (!wrappers || !wrappers.length) {
       rows.innerHTML = '<tr class="empty"><td colspan="7">no engine wrappers found</td></tr>';
@@ -623,7 +631,7 @@ footer {
       html += "<td>" + esc(w.name) + "</td>";
       html += "<td>" + esc(w.kind) + "</td>";
       html += "<td>" + nm(w.binary_path) + "</td>";
-      html += "<td>" + nm(w.version) + "</td>";
+      html += engineCells(w);
       html += "<td>" + nm(w.port) + "</td>";
       html += "<td>" + dot + (w.port_open ? "open" : "closed") + "</td>";
       html += "<td>" + (w.in_catalog ? "yes" : "no") + "</td>";
@@ -942,6 +950,7 @@ footer {
     }, 500);
   }
 
+  // engine updates
   pollStatus();
   pollCatalog();
   pollWrappers();
@@ -956,4 +965,10 @@ footer {
 </html>
 """
 
-UI_PAGE: str = _PAGE.replace("/* model cells */\n", MODEL_CELLS_CSS).replace("  // model cells\n", MODEL_CELLS_JS)
+UI_PAGE: str = (
+    _PAGE.replace("/* model cells */\n", MODEL_CELLS_CSS + ENGINE_CSS)
+    .replace("  // model cells\n", MODEL_CELLS_JS)
+    .replace("          <!-- engine head -->\n", ENGINE_HEAD)
+    .replace("      <!-- engine buttons -->\n", ENGINE_BUTTONS)
+    .replace("  // engine updates\n", ENGINE_CELLS_JS + ENGINE_JS)
+)

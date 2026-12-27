@@ -1,0 +1,5 @@
+<<<<<<< SEARCH
+        package = ENGINES[version.name].package
+=======
+        package = next(engine.package for engine in ENGINES if engine.name == version.name)
+>>>>>>> REPLACE

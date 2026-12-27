@@ -1,0 +1,38 @@
+<<<<<<< SEARCH
+"""Static ES5 JavaScript for the engine updates UI section."""
+
+__all__ = ["ENGINE_JS"]
+
+ENGINE_JS: str = r"""\
+  var engineView = {activity: "", scanned: false, error: "", engines: []};
+=======
+"""Static ES5 JavaScript for the engine updates UI section."""
+
+__all__ = ["ENGINE_JS"]
+
+ENGINE_JS: str = """\
+  var engineView = {activity: "", scanned: false, error: "", engines: []};
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        status = "updating\u2026";
+=======
+        status = "updating\\u2026";
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+      note.textContent = "scanning\u2026";
+=======
+      note.textContent = "scanning\\u2026";
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+  pollEngines();
+  setInterval(pollEngines, POLL_MS);
+"""
+=======
+  pollEngines();
+  setInterval(pollEngines, POLL_MS);
+
+"""
+>>>>>>> REPLACE

@@ -1,0 +1,90 @@
+<<<<<<< SEARCH
+from .engine_versions import Engine, EngineVersion, read_versions
+=======
+from .engine_versions import ENGINES, Engine, EngineVersion, read_versions
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+ENGINES: tuple[Engine, ...] = (
+    Engine(
+        name="llama.cpp",
+        title="llama.cpp",
+        runtime="llama",
+        package="llama.cpp",
+        folder="llama.cpp",
+    ),
+    Engine(
+        name="whisper.cpp",
+        title="whisper.cpp",
+        runtime="whisper",
+        package="whisper.cpp",
+        folder="whisper.cpp",
+    ),
+)
+=======
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        self._error: str | None = None
+=======
+        self._error: str = ""
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+            self._activity = "scan"
+            self._error = None
+=======
+            if self._activity != "":
+                raise EngineBusy("a scan is running" if self._activity == "scan" else "an update is running")
+            self._activity = "scan"
+            self._error = ""
+            self._status.clear()
+            self._message.clear()
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+            self._activity = "update"
+            self._error = None
+            for name in ENGINES:
+                self._status[name.name] = ""
+                self._message[name.name] = ""
+=======
+            self._activity = "update"
+            self._error = ""
+            self._status.clear()
+            self._message.clear()
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+            remaining = list(names)
+=======
+            remaining = list(dict.fromkeys(names))
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+                while remaining:
+                    still_waiting: list[str] = []
+=======
+                while remaining and not self._event.is_set():
+                    still_waiting: list[str] = []
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+                        if self._event.is_set():
+                            break
+                        matched_engine: Engine = next(e for e in ENGINES if e.name == name)
+=======
+                        if self._event.is_set():
+                            still_waiting.append(name)
+                            continue
+                        matched_engine: Engine = next(e for e in ENGINES if e.name == name)
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+                                self._status[name] = "updating"
+                            self._install(version)
+=======
+                                self._status[name] = "updating"
+                                self._message[name] = ""
+                            self._install(version)
+>>>>>>> REPLACE

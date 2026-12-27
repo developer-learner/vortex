@@ -1,15 +1,12 @@
 {
-  "erd_version": 79,
+  "erd_version": 89,
   "files": [
-    "src/vortex/answers.py",
-    "src/vortex/app.py"
+    "src/vortex/engine_script.py"
   ],
   "changed_files": [
-    "src/vortex/app.py"
+    "src/vortex/engine_script.py"
   ],
-  "no_edit_files": [
-    "src/vortex/answers.py"
-  ],
+  "no_edit_files": [],
   "entry_points": [
     "src.vortex.ui",
     "src.vortex.ui:UI_PAGE",
@@ -93,49 +90,57 @@
     "src.vortex.ui_model_cells:MODEL_CELLS_JS",
     "src.vortex.answers",
     "src.vortex.answers:clean_answer",
-    "src.vortex.answers:failure"
+    "src.vortex.answers:failure",
+    "src.vortex.engine_versions",
+    "src.vortex.engine_versions:BREW",
+    "src.vortex.engine_versions:ENGINES",
+    "src.vortex.engine_versions:Engine",
+    "src.vortex.engine_versions:EngineError",
+    "src.vortex.engine_versions:EngineVersion",
+    "src.vortex.engine_versions:read_versions",
+    "src.vortex.engine_versions:run_command",
+    "src.vortex.engine_install",
+    "src.vortex.engine_install:install_engine",
+    "src.vortex.engine_install:install_omlx",
+    "src.vortex.engine_updates",
+    "src.vortex.engine_updates:EngineBusy",
+    "src.vortex.engine_updates:EngineUpdates",
+    "src.vortex.engine_routes",
+    "src.vortex.engine_routes:engine_users",
+    "src.vortex.engine_routes:register_engine_routes",
+    "src.vortex.engine_ui",
+    "src.vortex.engine_ui:ENGINE_CSS",
+    "src.vortex.engine_ui:ENGINE_SECTION",
+    "src.vortex.engine_script",
+    "src.vortex.engine_script:ENGINE_JS",
+    "src.vortex.engine_cells",
+    "src.vortex.engine_cells:ENGINE_CELLS_JS",
+    "src.vortex.engine_ui:ENGINE_BUTTONS",
+    "src.vortex.engine_ui:ENGINE_HEAD"
   ],
   "externals": [
     {
-      "id": "external:mtplx-pack-layout",
-      "probe": "cd ~/.mtplx/models && for d in Youssofal--Inkling-2-Mini-MTPLX-Optimized-Quality Youssofal--Qwen3.8-27B-MTPLX-Optimized-Quality; do echo \"== $d\"; ls -1p \"$d\"; grep -o '\"model_type\": *\"[^\"]*\"' \"$d/config.json\" | head -1; done",
-      "capture": "captures/mtplx-packs.txt",
-      "notes": "MTPLX cache layout: <Owner>--<Name>/ folders. The spec relies on config.json (model_type), *.safetensors, mtplx_runtime.json and sub-folders such as tiktoken/. A pull in progress leaves <shard>.safetensors.incomplete (observed 2026-12-04, not in this capture)."
+      "id": "external:brew-info-formulae",
+      "probe": "brew info --json=v2 --formula incoai/tap/splash ddalcu/mlx-serve/mlx-serve youssofal/mtplx/mtplx llama.cpp",
+      "capture": "captures/brew-info-formulae.json",
+      "notes": "Live, 2026-12-27; fields trimmed."
     },
     {
-      "id": "external:llama-server-help",
-      "probe": "~/src/llama.cpp/build/bin/llama-server --version; ~/src/llama.cpp/build/bin/llama-server --help; /opt/homebrew/bin/llama-server --version",
-      "capture": "captures/llama-server-help.txt",
-      "notes": "Source build 1.1.1-dev 8b42ea7 serves Qwen4; Homebrew 1.1.0 fails with unknown pre-tokenizer type 'qwen4' (operator-reported 2026-12-04). Flags used: -m, --host, --port, --alias, --jinja, -ngl, -c, --mmproj, --spec-type draft-mtp, --spec-draft-n-max."
-    },
-    {
-      "id": "external:omlx-models",
-      "probe": "curl -s localhost:8212/v1/models",
-      "capture": "captures/omlx-v1-models.json",
-      "notes": "Live oMLX, 2026-12-22. One server lists three models; max_model_len is the limit in force."
-    },
-    {
-      "id": "external:splash-models",
-      "probe": "curl -s localhost:8301/v1/models",
-      "capture": "captures/splash-v1-models.json",
-      "notes": "Live Splash 1.7.6 launched with --max-context 128K, 2026-12-22."
-    },
-    {
-      "id": "external:engine-limit-sources",
-      "probe": "grep the limit fields out of the installed mtplx, mlx-serve, llama.cpp, mlx-dspark and vmlx code (section headings name each file)",
-      "capture": "captures/engine-limit-sources.txt",
-      "notes": "NOT live answers: these engines were not running and the CEO asked not to load big models just to look."
-    },
-    {
-      "id": "external:omlx-models-status",
-      "probe": "curl -s localhost:8212/v1/models/status",
-      "capture": "captures/omlx-models-status.json",
-      "notes": "Live oMLX 0.8.7, 2026-12-22, with NemoChonk dropped; fields trimmed. `loaded` is `engine is not None` in oMLX's engine_pool.py, so a model in memory gives true."
+      "id": "external:brew-info-omlx",
+      "probe": "brew info --json=v2 --cask omlx",
+      "capture": "captures/brew-info-omlx.json",
+      "notes": "Live, 2026-12-27; fields trimmed. oMLX was installed by hand, so `installed` is null and the current version is read from the app."
     }
   ],
   "test_mapping": {},
   "smoke_checks": {},
-  "modules": {},
+  "modules": {
+    "src/vortex/engine_script.py": {
+      "exports": [
+        "ENGINE_JS"
+      ]
+    }
+  },
   "routes": [
     {
       "id": "route:GET /",
@@ -248,6 +253,30 @@
       "method": "POST",
       "path": "/api/speed/run",
       "file": "src/vortex/speed_routes.py"
+    },
+    {
+      "id": "route:GET /api/engine-updates",
+      "method": "GET",
+      "path": "/api/engine-updates",
+      "file": "src/vortex/engine_routes.py"
+    },
+    {
+      "id": "route:POST /api/engine-updates/scan",
+      "method": "POST",
+      "path": "/api/engine-updates/scan",
+      "file": "src/vortex/engine_routes.py"
+    },
+    {
+      "id": "route:POST /api/engine-updates/run",
+      "method": "POST",
+      "path": "/api/engine-updates/run",
+      "file": "src/vortex/engine_routes.py"
+    },
+    {
+      "id": "route:POST /api/engine-updates/cancel",
+      "method": "POST",
+      "path": "/api/engine-updates/cancel",
+      "file": "src/vortex/engine_routes.py"
     }
   ]
 }

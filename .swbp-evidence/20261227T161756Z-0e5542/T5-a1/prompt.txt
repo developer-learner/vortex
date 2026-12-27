@@ -1,0 +1,133 @@
+
+### existing (src/vortex/engine_ui.py)
+```
+"""Static HTML and CSS for the engine updates UI section."""
+
+__all__ = ["ENGINE_CSS", "ENGINE_SECTION"]
+
+ENGINE_CSS: str = """\
+#engineupdates .bar { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+#engineupdates .tick { width: 36px; text-align: center; }
+#engineupdates .newer, #engineupdates .updated { color: var(--ok); }
+#engineupdates .waiting { color: var(--warn); }
+#engineupdates .failed { color: var(--danger); }
+"""
+
+ENGINE_SECTION: str = """\
+  <section id="engineupdates">
+    <h2>Engine updates</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Engine</th>
+          <th>Current</th>
+          <th>Latest</th>
+          <th id="enginetick" class="tick" hidden><input type="checkbox" id="engineall" aria-label="Select all newer versions" disabled></th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="enginerows">
+        <tr class="empty"><td colspan="4">press Scan to look for newer versions</td></tr>
+      </tbody>
+    </table>
+    <div class="bar">
+      <button id="enginescan">Scan</button>
+      <button id="engineupdate" hidden disabled>Update selected</button>
+      <button id="enginecancel" hidden>Stop waiting</button>
+      <span id="enginenote"></span>
+    </div>
+  </section>
+"""
+```
+
+### interface (src/vortex/engine_cells.py) — the whole file; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+"""What an engine shows in the Engine wrappers table: version, latest, tick box, status."""
+
+__all__ = ["ENGINE_CELLS_JS"]
+
+ENGINE_CELLS_JS: str = r"""  function engineOf(w) {
+    var name = w.name === "llama-server" ? "llama.cpp" : w.name;
+    return engineView.engines.filter(function(e) { return e.name === name; })[0];
+  }
+
+  function listedEngines() {
+    return wrapperList.map(engineOf).filter(Boolean);
+  }
+
+  function canChoose() {
+    return engineChoosing && listedEngines().some(function(e) { return e.newer; });
+  }
+
+  function engineStatus(e) {
+    if (e.status === "queued") return "next in line";
+    if (e.status === "waiting") return "<span class=\"waiting\">waiting: " + esc(e.message) + ". Unload it to go on.</span>";
+    if (e.status === "updating") return "updating…";
+    if (e.status === "updated") return "<span class=\"updated\">updated</span>";
+    if (e.status === "failed") return "<span class=\"failed\">failed: " + esc(e.message) + "</span>";
+    return e.newer ? "newer version" : "up to date";
+  }
+
+  function engineCells(w) {
+    var e = engineOf(w), box = "";
+    if (!engineShown) return "<td class=\"words\">" + nm(w.version) + "</td>";
+    if (e && canChoose()) {
+      box = "<input type=\"checkbox\" data-engine=\"" + esc(e.name) + "\" aria-label=\"Update " + esc(e.title) + "\""
+        + (e.newer && engineTicks[e.name] ? " checked" : "")
+        + (e.newer && engineView.activity === "" ? "" : " disabled") + ">";
+    }
+    return "<td class=\"words\">" + (e ? esc(e.current) : nm(w.version)) + "</td>"
+      + "<td" + (e && e.newer ? " class=\"newer\"" : "") + ">" + (e ? esc(e.latest) : nm(null)) + "</td>"
+      + (canChoose() ? "<td class=\"tick\">" + box + "</td>" : "")
+      + "<td class=\"words\">" + (e ? engineStatus(e) : "") + "</td>";
+  }
+"""
+```
+Replace the whole content of `src/vortex/engine_ui.py` with exactly this:
+```python
+"""The engine-update columns and buttons of the Engine wrappers table."""
+
+__all__ = ["ENGINE_BUTTONS", "ENGINE_CSS", "ENGINE_HEAD"]
+
+ENGINE_CSS: str = """\
+#enginewrappers .words { white-space: normal; min-width: 16ch; max-width: 30ch; }
+#enginewrappers .tick { width: 36px; text-align: center; }
+#enginewrappers .newer, #enginewrappers .updated { color: var(--ok); }
+#enginewrappers .waiting { color: var(--warn); }
+#enginewrappers .failed { color: var(--danger); }
+"""
+
+ENGINE_HEAD: str = """\
+          <th id="enginelatest" hidden>Latest</th>
+          <th id="enginetick" class="tick" hidden><input type="checkbox" id="engineall" aria-label="Select all newer versions" disabled></th>
+          <th id="enginestatus" hidden>Status</th>
+"""
+
+ENGINE_BUTTONS: str = """\
+      <button id="enginescan">Scan for updates</button>
+      <button id="engineupdate" hidden disabled>Update</button>
+      <button id="enginecancel" hidden>Stop waiting</button>
+      <span id="enginenote"></span>
+"""
+```
+
+Write EXACTLY one file: src/vortex/engine_ui.py — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+Conventions for this Python file: type hints on every signature, never Any; stdlib logging for diagnostics (never print() as application logging; deliberate stdout/stderr at a CLI boundary is fine); pydantic for data shapes; domain errors get their own exception types, mapped to a transport error (e.g. HTTPException) only at the boundary; never a bare except; configuration from the environment, never a hardcoded secret.
+
+Reply with ONLY edit blocks in this exact format, nothing else:
+<<<<<<< SEARCH
+(an EXACT, character-for-character copy of a short existing section — 3 to 10 lines)
+=======
+(that same section with the change applied)
+>>>>>>> REPLACE
+Rules:
+- Each SEARCH must appear EXACTLY ONCE in the file. Copy it verbatim — same spaces, same quotes.
+- Several small blocks, not one big one. Do not touch code outside your blocks. Do not reformat or reorder anything.
+- Never include any line containing a think tag in a SEARCH section — anchor on nearby tag-free lines instead.
+- In new code, never write the think tag as one literal string — construct it by concatenation, e.g. '<' + 'think>'.
+- If the file already satisfies the brief, reply with exactly this line and nothing else: === NO CHANGES ===
+- If the brief cannot be done as written (it contradicts the file or itself, names something that does not exist, or could only pass by faking a result), reply with exactly one line and nothing else: === SPEC PROBLEM: <one sentence naming the problem> === — reporting is always better than working around the brief, and is never counted against you.
+- Verify each SEARCH against the file one more time before answering.
+- Your reply's VERY FIRST line must be '<<<<<<< SEARCH' (or the NO CHANGES or SPEC PROBLEM line). Do not analyze, plan, or explain anything — every design decision is already made in the brief. Prose before the blocks burns your output budget and truncates the edit mid-block.
+- Every block must be COMPLETE working code — never a stub, placeholder, or '...' body. If the brief needs a new function, write its full body in the block.

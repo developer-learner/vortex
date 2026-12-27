@@ -1,0 +1,15 @@
+{
+ "formulae": [],
+ "casks": [
+  {
+   "token": "omlx",
+   "full_token": "omlx",
+   "version": "0.8.9",
+   "installed": null,
+   "outdated": false,
+   "url": "https://github.com/jundot/omlx/releases/download/v0.8.9/oMLX-0.8.9-macos26-27.dmg",
+   "sha256": "a8d48a76ebf0253cea0bbca61ebe8d3c39af0c19877b63ffca7676080a6264f9",
+   "auto_updates": true
+  }
+ ]
+}
