@@ -1,0 +1,82 @@
+
+### interface (src/vortex/engine_versions.py) — its interface; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+BREW = '/opt/homebrew/bin/brew'
+OMLX_APP = Path('/Applications/oMLX.app')
+class EngineError(RuntimeError)
+@dataclasses.dataclass(frozen=True) class Engine
+    name: str
+    title: str
+    runtime: str
+    package: str
+    folder: str
+@dataclasses.dataclass(frozen=True) class EngineVersion
+    name: str
+    current: str
+    latest: str
+    newer: bool
+    url: str = ''
+    sha256: str = ''
+def run_command(argv: list[str], timeout: float=1800.0) -> str
+def read_versions(run=run_command, app: Path=OMLX_APP, refresh: bool=True) -> list[EngineVersion]
+```
+
+### interface (src/vortex/engine_updates.py) — its interface; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+class EngineBusy(RuntimeError)
+class EngineUpdates
+    def __init__(self, in_use: Callable[[Engine], list[str]], versions: Callable[..., list[EngineVersion]]=read_versions, install: Callable[[EngineVersion], None]=install_engine, wait_seconds: float=5.0) -> None
+    def view(self) -> dict
+    def installing(self) -> Engine | None
+    def scan(self) -> None
+    def start(self, names: list[str]) -> None
+    def cancel(self) -> None
+```
+
+### interface (src/vortex/manager.py) — its interface; your brief uses it: call, import and reference it exactly as defined here, and do not edit it
+```
+ADMISSION_BUDGET_GIB = 107.0
+class MemoryConflict(Exception)
+    def __init__(self, required_gb: float | None, candidates: list[str], uncertain: list[str] | None=None) -> None
+class BusyError(Exception)
+    def __init__(self, operation: str, kind: str, public_id: str) -> None
+class Manager
+    def __init__(self, catalog: Catalog, lifecycle: Lifecycle, ops: OperationStore, on_ready: Callable[[CatalogEntry], None] | None=None, scan_all: Callable[[Iterable[CatalogEntry]], Occupants] | None=None) -> None
+    def occupants(self) -> Occupants
+    def occupied_entries(self) -> list[CatalogEntry]
+    def all_ready(self, occupants: Occupants | None=None) -> list[CatalogEntry]
+    def client_ready(self) -> list[CatalogEntry]
+    def entry_state(self, entry: CatalogEntry, active_op: str | None, occupants: Occupants | None=None) -> str
+    def eviction_required(self, entry: CatalogEntry) -> list[CatalogEntry]
+    def uncertain_entries(self, entry: CatalogEntry, occupants: Occupants | None=None) -> list[CatalogEntry]
+    def admits(self, entry: CatalogEntry, occupants: Occupants | None=None) -> bool
+    def load(self, public_id: str) -> dict
+    def unload(self, public_id: str) -> dict
+```
+Create `src/vortex/engine_routes.py`: docstring, `__all__ = ["engine_users", "register_engine_routes"]`. `import psutil  # type: ignore[import-untyped]`. `Manager` is in `src/vortex/manager.py`.
+1. `_other_programs(folder: str) -> bool`: for each `psutil.process_iter(["exe", "cmdline"])`, take `process.info["exe"]` and the first three of `process.info["cmdline"]` (either may be None); True when one of these texts starts with folder.
+2. `engine_users(manager: Manager, others: Callable[[str], bool] = _other_programs)` returns a function (type it as a Callable) from an `Engine` to list[str]. Held ids: public_id of every `manager.occupied_entries()`, plus `manager.ops.active().public_id` when that is not None. Result: `display_name or public_id` of the entries in `manager.catalog.entries` (in that order) whose runtime is `engine.runtime` and whose id is held. When there are none: `["another program"]` if `others(engine.folder)`, else `[]`.
+3. `register_engine_routes(app: FastAPI, manager: Manager, updates: EngineUpdates) -> None`:
+   - An `@app.middleware("http")`, written like the one in `src/vortex/speed_routes.py`: for a POST while `updates.installing()` is an engine, answer `JSONResponse(status_code=409, content={"detail": {"message": f"{engine.title} is being updated", "busy": True}})` when the path is "/api/restart" or "/api/shutdown", or matches `/api/models/([^/]+)/load` in full and `manager.catalog.by_public_id(id)` has runtime `engine.runtime`. Everything else goes to `call_next`.
+   - `GET /api/engine-updates` returns `updates.view()`.
+   - `POST /api/engine-updates/scan`, status 202: `updates.scan()`, then the view.
+   - `POST /api/engine-updates/run`, status 202, `body: dict`: `body.get("engines")` must be a list of str, else HTTPException 400 with detail `{"message": "engines must be a list of names"}`. `updates.start(names)`, then the view. ValueError: 400 with detail `{"message": str(exc)}`.
+   - `POST /api/engine-updates/cancel`: `updates.cancel()`, then the view.
+   - EngineBusy in scan and run: 409 with detail `{"message": str(exc), "busy": True}`.
+Route functions are plain `def`. Chain errors with `from exc`. Self-verify: ruff and mypy are clean.
+
+Write EXACTLY one file: src/vortex/engine_routes.py — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+Conventions for this Python file: type hints on every signature, never Any; stdlib logging for diagnostics (never print() as application logging; deliberate stdout/stderr at a CLI boundary is fine); pydantic for data shapes; domain errors get their own exception types, mapped to a transport error (e.g. HTTPException) only at the boundary; never a bare except; configuration from the environment, never a hardcoded secret.
+
+Reply with ONLY this, nothing before or after it:
+=== FILE: src/vortex/engine_routes.py ===
+<the complete file content>
+=== END FILE ===
+Your reply's VERY FIRST line must be the === FILE: line — unless the brief
+cannot be done as written: then reply with exactly one line and nothing else,
+=== SPEC PROBLEM: <one sentence naming the problem> ===, which is always
+better than working around the brief and is never counted against you.
+Do not analyze,
+plan, or explain anything — every design decision is already made in the
+brief; transcribe it into working code immediately.
