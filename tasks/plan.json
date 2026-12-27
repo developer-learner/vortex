@@ -1,6 +1,6 @@
 {
-  "version": 4,
-  "erd_version": 83,
+  "version": 5,
+  "erd_version": 84,
   "tasks": [
     {
       "id": "T1",
@@ -21,7 +21,10 @@
         "tests/test_engine_versions.py::test_a_command_returns_its_output_and_keeps_old_versions",
         "tests/test_engine_versions.py::test_a_failing_command_says_its_last_line",
         "tests/test_engine_versions.py::test_an_engine_that_is_not_installed_is_left_out",
-        "tests/test_engine_versions.py::test_an_unreadable_answer_is_an_engine_error",
+        "tests/test_engine_versions.py::test_an_unreadable_answer_is_an_engine_error[[]]",
+        "tests/test_engine_versions.py::test_an_unreadable_answer_is_an_engine_error[]",
+        "tests/test_engine_versions.py::test_an_unreadable_answer_is_an_engine_error[{\"formulae\": [{}], \"casks\": [{}]}]",
+        "tests/test_engine_versions.py::test_an_unreadable_answer_is_an_engine_error[{}]",
         "tests/test_engine_versions.py::test_each_engine_knows_its_title_runtime_and_folder",
         "tests/test_engine_versions.py::test_homebrew_is_refreshed_first_only_when_asked",
         "tests/test_engine_versions.py::test_the_five_engines_and_their_versions",
@@ -42,11 +45,16 @@
       ],
       "tests": [
         "tests/test_engine_install.py::test_a_changed_download_is_never_opened",
-        "tests/test_engine_install.py::test_a_failure_leaves_the_old_app_and_closes_the_image",
+        "tests/test_engine_install.py::test_a_failure_leaves_the_old_app_and_closes_the_image[mac0-ditto went wrong]",
+        "tests/test_engine_install.py::test_a_failure_leaves_the_old_app_and_closes_the_image[mac1-no such file]",
+        "tests/test_engine_install.py::test_a_failure_leaves_the_old_app_and_closes_the_image[mac2-0.8.8]",
         "tests/test_engine_install.py::test_an_older_copy_is_never_overwritten",
         "tests/test_engine_install.py::test_the_new_app_is_in_place_and_the_old_one_is_kept",
         "tests/test_engine_install.py::test_the_old_app_comes_back_when_the_new_one_cannot_be_placed",
-        "tests/test_engine_install.py::test_the_other_engines_are_upgraded_by_homebrew_one_at_a_time"
+        "tests/test_engine_install.py::test_the_other_engines_are_upgraded_by_homebrew_one_at_a_time[llama.cpp-llama.cpp]",
+        "tests/test_engine_install.py::test_the_other_engines_are_upgraded_by_homebrew_one_at_a_time[mlx-serve-ddalcu/mlx-serve/mlx-serve]",
+        "tests/test_engine_install.py::test_the_other_engines_are_upgraded_by_homebrew_one_at_a_time[mtplx-youssofal/mtplx/mtplx]",
+        "tests/test_engine_install.py::test_the_other_engines_are_upgraded_by_homebrew_one_at_a_time[splash-incoai/tap/splash]"
       ]
     },
     {
@@ -71,7 +79,10 @@
         "tests/test_engine_updates.py::test_giving_up_does_not_break_off_an_update",
         "tests/test_engine_updates.py::test_nothing_is_shown_before_the_first_scan",
         "tests/test_engine_updates.py::test_one_thing_at_a_time",
-        "tests/test_engine_updates.py::test_only_engines_with_a_newer_version_can_be_updated",
+        "tests/test_engine_updates.py::test_only_engines_with_a_newer_version_can_be_updated[names0]",
+        "tests/test_engine_updates.py::test_only_engines_with_a_newer_version_can_be_updated[names1]",
+        "tests/test_engine_updates.py::test_only_engines_with_a_newer_version_can_be_updated[names2]",
+        "tests/test_engine_updates.py::test_only_engines_with_a_newer_version_can_be_updated[names3]",
         "tests/test_engine_updates.py::test_only_the_chosen_engine_is_updated",
         "tests/test_engine_updates.py::test_the_engine_being_replaced_is_held",
         "tests/test_engine_updates.py::test_the_engine_is_held_before_looking_who_uses_it",
@@ -123,7 +134,7 @@
       "depends_on": [
         "T5"
       ],
-      "brief": "Create `src/vortex/engine_script.py`: docstring, `__all__ = [\"ENGINE_JS\"]`, and `ENGINE_JS: str`, a raw string of plain ES5 JavaScript indented by two spaces and ending in a blank line. It runs inside the page's script, which has `esc(text)`, `setError(text)` and `POLL_MS`; use only `document.getElementById`. The ids are in ENGINE_SECTION.\nKeep the last view, `{activity: \"\", scanned: false, error: \"\", engines: []}`, and the ticks by engine name.\n- `renderEngines()`: one `<tr>` per engine with five `<td>`: a checkbox with `data-engine=\"<name>\"` and an aria-label, written \" checked\" when newer and ticked, and \" disabled\" unless newer and activity is \"\"; title; current; latest, class \"newer\" when newer; status. Escape every value. Leave the rows alone when there are no engines.\n- Status text: queued \"next in line\"; waiting \"waiting: \" + message + \". Unload it to go on.\"; updating \"updating\u2026\"; updated \"updated\"; failed \"failed: \" + message, each of waiting, updated, failed in a span with its own class; no status: \"newer version\" or \"up to date\". Write `esc(e.message)`.\n- `engineall`: disabled when busy or nothing is newer; checked when every newer engine is ticked. `enginescan`: disabled when busy. `engineupdate`: disabled when busy or nothing newer is ticked. `enginecancel`: hidden unless an engine is waiting. `enginenote` textContent: \"scanning\u2026\" while activity is \"scan\", else \"Scan failed: \" + error when there is an error, else \"\".\n- Showing a view: ignore a reply without `engines`; drop the tick of an engine with status \"updated\"; render.\n- `askEngines(path, body)`: fetch \"/api/engine-updates\" + path; with a path it is a POST with a JSON header and `JSON.stringify(body || {})`. When not ok, throw an Error with `detail.message` or the status; else show the view. Catch: `setError(\"Engine updates: \" + e.message)`.\n- \"change\" on `enginerows`: `e.target.getAttribute(\"data-engine\")` and `e.target.checked`; on `engineall`: set all newer ones to `e.target.checked`. Then render.\n- \"click\": `enginescan` \"/scan\"; `enginecancel` \"/cancel\"; `engineupdate` \"/run\" with `{engines: <ticked newer names, in order>}`.\n- `function pollEngines()` asks with path \"\". End with `pollEngines();` and `setInterval(pollEngines, POLL_MS);`.",
+      "brief": "`src/vortex/engine_script.py` exists and is nearly right. Make only these 9 edits, each a literal\nreplacement of lines that occur once; change nothing else.\n\n1. Replace\n```python\nENGINE_JS: str = \"\"\"\\\n  var engineView\n```\nwith\n```python\nENGINE_JS: str = r\"\"\"  var engineView\n```\n2. Replace\n```python\n        status = \"updating\\\\u2026\";\n```\nwith\n```python\n        status = \"updating\u2026\";\n```\n3. Replace\n```python\n      note.textContent = \"scanning\\\\u2026\";\n```\nwith\n```python\n      note.textContent = \"scanning\u2026\";\n```\n4. Replace\n```python\n        cls = \"waiting\";\n        status = \"waiting: \" + esc(e.message) + \". Unload it to go on.\";\n```\nwith\n```python\n        status = \"<span class=\\\"waiting\\\">waiting: \" + esc(e.message) + \". Unload it to go on.</span>\";\n```\n5. Replace\n```python\n      var cls = \"\";\n```\nwith\n```python\n\n```\n6. Replace\n```python\n        cls = \"updated\";\n```\nwith\n```python\n\n```\n7. Replace\n```python\n        cls = \"failed\";\n```\nwith\n```python\n\n```\n8. Replace\n```python\n      html += \"<tr><td>\"\n```\nwith\n```python\n      html += \"<tr><td class=\\\"tick\\\">\"\n```\n9. Replace\n```python\n        + \" aria-label=\\\"Select \" + esc(e.name) + \"\\\" class=\\\"\" + cls + \"\\\"\"\n```\nwith\n```python\n        + \" aria-label=\\\"Update \" + esc(e.title) + \"\\\"\"\n```",
       "contracts": [
         "src.vortex.engine_script",
         "src.vortex.engine_script:ENGINE_JS"
@@ -159,12 +170,17 @@
       "depends_on": [
         "T3",
         "T4",
+        "T6",
         "T7"
       ],
-      "brief": "Edit `src/vortex/app.py` in three places; change nothing else.\n1. Directly before `from .labels import publisher_for` add `from .engine_routes import engine_users, register_engine_routes` and `from .engine_updates import EngineUpdates`.\n2. In `build_app`, after the parameter `history_path: Path | None = None,` add `engine_updates: EngineUpdates | None = None,`.\n3. At the end of `build_app`, after the `register_speed_routes(...)` call and before `return app`, add `register_engine_routes(app, manager, engine_updates or EngineUpdates(engine_users(manager)))`.\nSelf-verify: ruff and mypy are clean.",
+      "brief": "`src/vortex/app.py` already connects the engine routes and is right. Make only\nthis one edit; change nothing else. Replace\n```python\n    limits = ContextLimits()\n    def _ready(entry: CatalogEntry) -> None:\n```\nwith\n```python\n    limits = ContextLimits()\n\n    def _ready(entry: CatalogEntry) -> None:\n```",
       "contracts": [],
       "tests": [
-        "tests/test_engine_routes.py::test_a_wrong_choice_is_refused_with_a_reason",
+        "tests/test_engine_routes.py::test_a_wrong_choice_is_refused_with_a_reason[body0]",
+        "tests/test_engine_routes.py::test_a_wrong_choice_is_refused_with_a_reason[body1]",
+        "tests/test_engine_routes.py::test_a_wrong_choice_is_refused_with_a_reason[body2]",
+        "tests/test_engine_routes.py::test_a_wrong_choice_is_refused_with_a_reason[body3]",
+        "tests/test_engine_routes.py::test_a_wrong_choice_is_refused_with_a_reason[body4]",
         "tests/test_engine_routes.py::test_nothing_starts_on_an_engine_while_it_is_replaced",
         "tests/test_engine_routes.py::test_scan_then_update_the_ticked_engine",
         "tests/test_engine_routes.py::test_waiting_can_be_given_up_from_the_page"
