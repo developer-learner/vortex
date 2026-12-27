@@ -1,74 +1,173 @@
 {
-  "version": 3,
-  "erd_version": 79,
+  "version": 1,
+  "erd_version": 80,
   "tasks": [
     {
       "id": "T1",
-      "file": "src/vortex/answers.py",
+      "file": "src/vortex/engine_versions.py",
       "depends_on": [],
-      "brief": "Create `src/vortex/answers.py` with a one-line module docstring. Imports:\n`from __future__ import annotations`, then `import re`, then\n`from fastapi.responses import JSONResponse`.\n\n1. Module constant `_LONE_END = re.compile(r\"^[ \\t]*</think>[ \\t]*$\", re.MULTILINE)`.\n2. `_without_thinking(text: str) -> str`. When `text.lstrip()` starts with\n   \"<think>\", return `text.partition(\"</think>\")[2].lstrip()` (this is \"\" when\n   the block never ends). Otherwise search `_LONE_END` in `text`; when nothing\n   is found, or \"<think>\" occurs in `text` before the match, return `text`\n   unchanged. Otherwise return the text after the match, with `.lstrip()`.\n3. `clean_answer(data: dict[str, object]) -> str | None` changes `data` in place\n   and returns None when it holds an answer, else \"cut_off\" or \"blank\".\n   - `data.get(\"choices\")` counts only when it is a list; skip an item that is\n     not a dict. Remember whether any choice has \"finish_reason\" equal to\n     \"length\", also when its message is missing.\n   - A choice's \"message\" counts only when it is a dict. When its \"content\" is a\n     str and neither message.get(\"reasoning_content\") nor\n     message.get(\"reasoning\") is truthy, store `_without_thinking(content)` back\n     as \"content\". Go through every choice; do not stop at the first good one.\n   - A message is an answer when its content is a str that is not empty after\n     `.strip()`, or a non-empty list, or when \"tool_calls\", \"function_call\" or\n     \"refusal\" is truthy.\n   - Return None when any message is an answer; else \"cut_off\" when a choice\n     ended with \"length\"; else \"blank\".\n4. `failure(status: int, code: str, message: str, detail: str) -> JSONResponse`\n   returns `JSONResponse(status_code=status, content=...)` where the content is\n   a dict with \"detail\": detail and \"error\": a dict with \"message\": message,\n   \"type\": \"vortex_error\", \"code\": code.\n\nNarrow JSON values with `isinstance`. Self-verify: content \"<think>a</think>b\"\nbecomes \"b\"; content None with finish_reason \"length\" gives \"cut_off\"; ruff and\nmypy are clean.",
+      "brief": "Create `src/vortex/engine_versions.py`: module docstring, `__all__` with every name below, no pydantic.\n1. `BREW = \"/opt/homebrew/bin/brew\"`; `OMLX_APP = Path(\"/Applications/oMLX.app\")`.\n2. `class EngineError(RuntimeError)`: a failed scan or update, in words for the page.\n3. Frozen dataclass `Engine(name, title, runtime, package, folder)`, all str. Frozen dataclass `EngineVersion(name: str, current: str, latest: str, newer: bool, url: str = \"\", sha256: str = \"\")`.\n4. `ENGINES: tuple[Engine, ...]`, in this order:\n   - \"omlx\", \"oMLX\", \"omlx\", \"omlx\", \"/Applications/oMLX.app/\"\n   - \"splash\", \"Splash\", \"splash\", \"incoai/tap/splash\", \"/opt/homebrew/Cellar/splash/\"\n   - \"mlx-serve\", \"mlx-serve\", \"mlx-serve\", \"ddalcu/mlx-serve/mlx-serve\", \"/opt/homebrew/Cellar/mlx-serve/\"\n   - \"mtplx\", \"MTPLX\", \"mtplx\", \"youssofal/mtplx/mtplx\", \"/opt/homebrew/Cellar/mtplx/\"\n   - \"llama.cpp\", \"llama.cpp\", \"llama-server\", \"llama.cpp\", \"/opt/homebrew/Cellar/llama.cpp/\"\n5. `run_command(argv: list[str], timeout: float = 1800.0) -> str`: `subprocess.run` with captured text, `check=False`, stdin DEVNULL and env = `os.environ` plus HOMEBREW_NO_AUTO_UPDATE, HOMEBREW_NO_INSTALL_CLEANUP, HOMEBREW_NO_ASK and NONINTERACTIVE, all \"1\". Return stdout. EngineError, `raise ... from exc`: TimeoutExpired \"<program> took too long\"; OSError \"<program> could not be started: <exc>\". On a non-zero exit EngineError with exactly the last non-blank line of stderr, stripped (stdout when stderr is empty; \"<program> failed\" when both are).\n6. `read_versions(run=run_command, app: Path = OMLX_APP, refresh: bool = True) -> list[EngineVersion]`. When refresh: `run([BREW, \"update\", \"--quiet\"])`. Then `run([BREW, \"info\", \"--json=v2\", \"--formula\", *packages])` for the four engines that are not oMLX, then `run([BREW, \"info\", \"--json=v2\", \"--cask\", \"omlx\"])`.\n   - A formula in `[\"formulae\"]`: current = \"linked_keg\", else the last of \"installed\" by its \"version\", else leave it out; latest = `[\"versions\"][\"stable\"]`, plus \"_\" and \"revision\" when that is not 0.\n   - oMLX: current = CFBundleShortVersionString in `app / \"Contents/Info.plist\"` (plistlib), left out when unreadable; latest, url and sha256 = \"version\", \"url\", \"sha256\" of `[\"casks\"][0]`.\n   - newer: the tuple of all integers in latest is greater than that in current.\n   - ValueError, KeyError, IndexError or TypeError while reading: EngineError \"Homebrew's answer could not be read\".\n   - Return in ENGINES order.",
       "contracts": [
-        "src.vortex.answers",
-        "src.vortex.answers:clean_answer",
-        "src.vortex.answers:failure"
+        "src.vortex.engine_versions",
+        "src.vortex.engine_versions:BREW",
+        "src.vortex.engine_versions:ENGINES",
+        "src.vortex.engine_versions:Engine",
+        "src.vortex.engine_versions:EngineError",
+        "src.vortex.engine_versions:EngineVersion",
+        "src.vortex.engine_versions:read_versions",
+        "src.vortex.engine_versions:run_command"
       ],
       "tests": [
-        "tests/test_answers.py::test_a_failure_has_one_shape",
-        "tests/test_answers.py::test_a_reply_without_a_message_is_blank[data0]",
-        "tests/test_answers.py::test_a_reply_without_a_message_is_blank[data1]",
-        "tests/test_answers.py::test_a_reply_without_a_message_is_blank[data2]",
-        "tests/test_answers.py::test_a_reply_without_a_message_is_blank[data3]",
-        "tests/test_answers.py::test_a_reply_without_a_message_is_blank[data4]",
-        "tests/test_answers.py::test_a_tool_call_a_refusal_and_parts_are_answers[message0]",
-        "tests/test_answers.py::test_a_tool_call_a_refusal_and_parts_are_answers[message1]",
-        "tests/test_answers.py::test_a_tool_call_a_refusal_and_parts_are_answers[message2]",
-        "tests/test_answers.py::test_a_tool_call_a_refusal_and_parts_are_answers[message3]",
-        "tests/test_answers.py::test_an_answer_with_separate_thinking_is_not_changed",
-        "tests/test_answers.py::test_an_ordinary_answer_is_not_changed[  blue\\n]",
-        "tests/test_answers.py::test_an_ordinary_answer_is_not_changed[End the block with `</think>` and go on.]",
-        "tests/test_answers.py::test_an_ordinary_answer_is_not_changed[Models write <think> first, then\\n</think>\\nafter it.]",
-        "tests/test_answers.py::test_an_ordinary_answer_is_not_changed[blue]",
-        "tests/test_answers.py::test_no_answer_is_reported_with_its_cause[ \\n]",
-        "tests/test_answers.py::test_no_answer_is_reported_with_its_cause[<think>never ended]",
-        "tests/test_answers.py::test_no_answer_is_reported_with_its_cause[<think>only thinking</think>\\n]",
-        "tests/test_answers.py::test_no_answer_is_reported_with_its_cause[None]",
-        "tests/test_answers.py::test_no_answer_is_reported_with_its_cause[]",
-        "tests/test_answers.py::test_one_good_choice_is_enough_and_every_choice_is_cleaned",
-        "tests/test_answers.py::test_thinking_is_taken_out_of_the_answer[<think></think>blue-blue]",
-        "tests/test_answers.py::test_thinking_is_taken_out_of_the_answer[<think>secret plan</think>\\n\\nblue-blue]",
-        "tests/test_answers.py::test_thinking_is_taken_out_of_the_answer[\\n <think>\\nsecret\\n</think>\\nblue\\n-blue\\n]",
-        "tests/test_answers.py::test_thinking_is_taken_out_of_the_answer[secret plan\\n</think>\\n\\nblue-blue]"
+        "tests/test_engine_versions.py::test_a_command_returns_its_output_and_keeps_old_versions",
+        "tests/test_engine_versions.py::test_a_failing_command_says_its_last_line",
+        "tests/test_engine_versions.py::test_an_engine_that_is_not_installed_is_left_out",
+        "tests/test_engine_versions.py::test_an_unreadable_answer_is_an_engine_error",
+        "tests/test_engine_versions.py::test_each_engine_knows_its_title_runtime_and_folder",
+        "tests/test_engine_versions.py::test_homebrew_is_refreshed_first_only_when_asked",
+        "tests/test_engine_versions.py::test_the_five_engines_and_their_versions",
+        "tests/test_engine_versions.py::test_versions_are_compared_as_numbers"
       ]
     },
     {
       "id": "T2",
-      "file": "src/vortex/app.py",
+      "file": "src/vortex/engine_install.py",
       "depends_on": [
         "T1"
       ],
-      "brief": "`src/vortex/app.py` already uses `clean_answer` and `failure`. Make only these\nfour edits in `chat_completions`; change nothing else.\n\n1. In `_try_candidate`, streaming branch: directly before\n   `async def passthrough() -> AsyncIterator[bytes]:`, after the\n   `if upstream.status_code != 200:` block, add the line\n   `history.used(entry.public_id)`. Keep the other `history.used` calls.\n2. In `_try_candidate`, non-streaming branch, replace\n```python\n                        except httpx.ReadTimeout as exc:\n                            raise HTTPException(status_code=504, detail=f\"upstream read timeout: {exc}\") from exc\n```\n   with\n```python\n                        except httpx.ReadTimeout:\n                            return failure(504, \"model_too_slow\", \"The model took too long to answer.\", \"upstream read timeout\")\n```\n3. Replace `return failure(400, \"invalid_request\", \"Invalid JSON body.\", \"invalid JSON body\")` with\n```python\n            return JSONResponse(\n                status_code=400,\n                content={\"error\": {\"message\": \"invalid JSON body\",\n                                   \"type\": \"invalid_request_error\"}},\n            )\n```\n4. Replace `return failure(400, \"invalid_request\", \"Body must be a JSON object.\", \"body must be a JSON object\")` with\n```python\n            return JSONResponse(\n                status_code=400,\n                content={\"error\": {\"message\": \"body must be a JSON object\",\n                                   \"type\": \"invalid_request_error\"}},\n            )\n```\nSelf-verify: `chat_completions` holds no `raise HTTPException`; ruff and mypy\nare clean.",
+      "brief": "Create `src/vortex/engine_install.py` with a module docstring and `__all__ = [\"install_engine\", \"install_omlx\"]`. From `.engine_versions` import BREW, ENGINES, OMLX_APP, EngineError, EngineVersion, run_command.\n1. `download(url: str, target: Path) -> None`: `httpx.stream(\"GET\", url, follow_redirects=True, timeout=60.0)`, `raise_for_status()`, write `iter_bytes()` to target. httpx.HTTPError becomes EngineError \"the download failed: <exc>\".\n2. `install_omlx(version: EngineVersion, run=run_command, fetch=download, app: Path = OMLX_APP, old_apps: Path = Path.home() / \".omlx/app-backup\") -> None`. `staged = app.with_name(\".oMLX-new.app\")`. In this order:\n   a. In a `tempfile.TemporaryDirectory()`: `fetch(version.url, image)`. When its SHA-256 (`hashlib.file_digest`) is not `version.sha256`: EngineError \"the download is damaged or was changed; nothing was installed\", before any `run`.\n   b. `run([\"/bin/rm\", \"-rf\", str(staged)])`; `run([\"/usr/bin/hdiutil\", \"attach\", \"-nobrowse\", \"-readonly\", \"-mountpoint\", str(mount), str(image)])`, with mount a path inside the temporary folder.\n   c. In a `try`: `run([\"/usr/bin/ditto\", str(mount / \"oMLX.app\"), str(staged)])`; in its `finally`: `run([\"/usr/bin/hdiutil\", \"detach\", \"-force\", str(mount)])`.\n   d. Read CFBundleShortVersionString from `staged / \"Contents/Info.plist\"` with plistlib. Unreadable: EngineError \"the download holds no oMLX app; nothing was installed\". Not `version.latest`: EngineError f\"the download holds {arrived}, not {version.latest}; nothing was installed\".\n   e. Create old_apps with parents. The kept name is `old_apps / f\"oMLX-{version.current}.app\"`; while it exists use \"-2\", \"-3\" and so on before \".app\". Rename app to the kept name, then staged to app. When the second rename raises OSError, rename the kept app back to app and raise again. Any OSError in this step becomes EngineError f\"oMLX could not be replaced: {exc}\".\n3. `install_engine(version: EngineVersion, run=run_command) -> None`: name \"omlx\" calls `install_omlx(version, run)`; any other calls only `run([BREW, \"upgrade\", \"--formula\", package])`, with package from the engine of that name in ENGINES.\nType `run` as `Callable[[list[str]], str]` and `fetch` as `Callable[[str, Path], None]`. Chain every error with `from exc`. Self-verify: ruff and mypy are clean.",
+      "contracts": [
+        "src.vortex.engine_install",
+        "src.vortex.engine_install:install_engine",
+        "src.vortex.engine_install:install_omlx"
+      ],
+      "tests": [
+        "tests/test_engine_install.py::test_a_changed_download_is_never_opened",
+        "tests/test_engine_install.py::test_a_failure_leaves_the_old_app_and_closes_the_image",
+        "tests/test_engine_install.py::test_an_older_copy_is_never_overwritten",
+        "tests/test_engine_install.py::test_the_new_app_is_in_place_and_the_old_one_is_kept",
+        "tests/test_engine_install.py::test_the_old_app_comes_back_when_the_new_one_cannot_be_placed",
+        "tests/test_engine_install.py::test_the_other_engines_are_upgraded_by_homebrew_one_at_a_time"
+      ]
+    },
+    {
+      "id": "T3",
+      "file": "src/vortex/engine_updates.py",
+      "depends_on": [
+        "T1",
+        "T2"
+      ],
+      "brief": "Create `src/vortex/engine_updates.py`: docstring, `__all__ = [\"EngineBusy\", \"EngineUpdates\"]`, `class EngineBusy(RuntimeError)`.\n`EngineUpdates(in_use, versions=read_versions, install=install_engine, wait_seconds: float = 5.0)`; type the first three as Callables: in_use from Engine to list[str], versions to list[EngineVersion], install from EngineVersion to None. One `threading.Lock` guards all state and is never held while calling in_use, versions or install. State: activity \"\", \"scan\" or \"update\"; error; scanned; found versions by name; status and message by name; held engine name; a `threading.Event` for giving up.\n- `view() -> dict`: keys \"activity\", \"scanned\", \"error\", \"engines\"; \"engines\" lists found engines in ENGINES order with keys name, title, current, latest, newer, status, message. Status is \"\", \"queued\", \"waiting\", \"updating\", \"updated\" or \"failed\".\n- `installing() -> Engine | None`: the held engine.\n- `scan()`: begin \"scan\", then a daemon thread calls `versions(refresh=True)`, stores the versions and sets scanned. On an exception keep the old list and set error to `str(exc)`. At the end activity is \"\".\n- `start(names: list[str])`: ValueError starting with \"no newer version\" when names is empty or one is not found or not newer; check this before beginning. Begin \"update\" with each name \"queued\", then a daemon thread works.\n- Beginning, under one lock: EngineBusy \"a scan is running\" or \"an update is running\" when activity is not \"\"; else set activity, clear error, all statuses and the event.\n- `cancel()`: set the event.\nThe update thread goes through the names in rounds until none is left. For each name, unless the event is set: hold the engine FIRST, then ask `in_use(engine)`.\n  a. Someone uses it: status \"waiting\", message \"in use by \" + names joined with \", \"; it stays for the next round.\n  b. Free: status \"updating\", `install(version)`, then `versions(refresh=False)`. Not in that list: failed, \"it can no longer be found\"; still newer: failed, f\"still at {current}\"; else store the version, status \"updated\", message \"\".\n  c. Any exception: status \"failed\" with `str(exc)`; go on with the next name.\n  Always release the hold after each name (`finally`).\nBetween rounds call `event.wait(wait_seconds)`. When the event is set, names still left get status \"\" and message \"\". At the end activity is \"\" (`finally`).\nCatch `Exception` only together with `logger.exception(...)`. Self-verify: ruff and mypy are clean.",
+      "contracts": [
+        "src.vortex.engine_updates",
+        "src.vortex.engine_updates:EngineBusy",
+        "src.vortex.engine_updates:EngineUpdates"
+      ],
+      "tests": [
+        "tests/test_engine_updates.py::test_a_failed_scan_says_why_and_keeps_the_last_list",
+        "tests/test_engine_updates.py::test_a_failure_is_told_and_the_next_engine_goes_on",
+        "tests/test_engine_updates.py::test_a_scan_lists_current_and_latest",
+        "tests/test_engine_updates.py::test_an_engine_in_use_waits_while_the_others_go_on",
+        "tests/test_engine_updates.py::test_an_update_that_changed_nothing_is_a_failure",
+        "tests/test_engine_updates.py::test_giving_up_does_not_break_off_an_update",
+        "tests/test_engine_updates.py::test_nothing_is_shown_before_the_first_scan",
+        "tests/test_engine_updates.py::test_one_thing_at_a_time",
+        "tests/test_engine_updates.py::test_only_engines_with_a_newer_version_can_be_updated",
+        "tests/test_engine_updates.py::test_only_the_chosen_engine_is_updated",
+        "tests/test_engine_updates.py::test_the_engine_being_replaced_is_held",
+        "tests/test_engine_updates.py::test_the_engine_is_held_before_looking_who_uses_it",
+        "tests/test_engine_updates.py::test_waiting_can_be_given_up"
+      ]
+    },
+    {
+      "id": "T4",
+      "file": "src/vortex/engine_routes.py",
+      "depends_on": [
+        "T1",
+        "T3"
+      ],
+      "brief": "Create `src/vortex/engine_routes.py`: docstring, `__all__ = [\"engine_users\", \"register_engine_routes\"]`. `import psutil  # type: ignore[import-untyped]`. `Manager` is in `src/vortex/manager.py`.\n1. `_other_programs(folder: str) -> bool`: for each `psutil.process_iter([\"exe\", \"cmdline\"])`, take `process.info[\"exe\"]` and the first three of `process.info[\"cmdline\"]` (either may be None); True when one of these texts starts with folder.\n2. `engine_users(manager: Manager, others: Callable[[str], bool] = _other_programs)` returns a function (type it as a Callable) from an `Engine` to list[str]. Held ids: public_id of every `manager.occupied_entries()`, plus `manager.ops.active().public_id` when that is not None. Result: `display_name or public_id` of the entries in `manager.catalog.entries` (in that order) whose runtime is `engine.runtime` and whose id is held. When there are none: `[\"another program\"]` if `others(engine.folder)`, else `[]`.\n3. `register_engine_routes(app: FastAPI, manager: Manager, updates: EngineUpdates) -> None`:\n   - An `@app.middleware(\"http\")`, written like the one in `src/vortex/speed_routes.py`: for a POST while `updates.installing()` is an engine, answer `JSONResponse(status_code=409, content={\"detail\": {\"message\": f\"{engine.title} is being updated\", \"busy\": True}})` when the path is \"/api/restart\" or \"/api/shutdown\", or matches `/api/models/([^/]+)/load` in full and `manager.catalog.by_public_id(id)` has runtime `engine.runtime`. Everything else goes to `call_next`.\n   - `GET /api/engine-updates` returns `updates.view()`.\n   - `POST /api/engine-updates/scan`, status 202: `updates.scan()`, then the view.\n   - `POST /api/engine-updates/run`, status 202, `body: dict`: `body.get(\"engines\")` must be a list of str, else HTTPException 400 with detail `{\"message\": \"engines must be a list of names\"}`. `updates.start(names)`, then the view. ValueError: 400 with detail `{\"message\": str(exc)}`.\n   - `POST /api/engine-updates/cancel`: `updates.cancel()`, then the view.\n   - EngineBusy in scan and run: 409 with detail `{\"message\": str(exc), \"busy\": True}`.\nRoute functions are plain `def`. Chain errors with `from exc`. Self-verify: ruff and mypy are clean.",
+      "contracts": [
+        "route:GET /api/engine-updates",
+        "route:POST /api/engine-updates/cancel",
+        "route:POST /api/engine-updates/run",
+        "route:POST /api/engine-updates/scan",
+        "src.vortex.engine_routes",
+        "src.vortex.engine_routes:engine_users",
+        "src.vortex.engine_routes:register_engine_routes"
+      ],
+      "tests": [
+        "tests/test_engine_routes.py::test_a_program_outside_vortex_also_uses_an_engine",
+        "tests/test_engine_routes.py::test_a_running_program_is_found_by_its_folder",
+        "tests/test_engine_routes.py::test_loaded_and_starting_models_use_their_engine"
+      ]
+    },
+    {
+      "id": "T5",
+      "file": "src/vortex/engine_ui.py",
+      "depends_on": [
+        "T4"
+      ],
+      "brief": "Create `src/vortex/engine_ui.py`: docstring, `__all__ = [\"ENGINE_CSS\", \"ENGINE_SECTION\"]` and two str constants with exactly this text, each ending in a newline. Engine in the markup is a column title, not the class in `src/vortex/engine_versions.py`.\n`ENGINE_CSS`:\n```css\n#engineupdates .bar { display: flex; align-items: center; gap: 10px; margin-top: 10px; }\n#engineupdates .tick { width: 36px; text-align: center; }\n#engineupdates .newer, #engineupdates .updated { color: var(--ok); }\n#engineupdates .waiting { color: var(--warn); }\n#engineupdates .failed { color: var(--danger); }\n```\n`ENGINE_SECTION`, keeping the two leading spaces of its first line:\n```html\n  <section id=\"engineupdates\">\n    <h2>Engine updates</h2>\n    <table>\n      <thead>\n        <tr>\n          <th class=\"tick\"><input type=\"checkbox\" id=\"engineall\" aria-label=\"Select all newer versions\" disabled></th>\n          <th>Engine</th>\n          <th>Current</th>\n          <th>Latest</th>\n          <th>Status</th>\n        </tr>\n      </thead>\n      <tbody id=\"enginerows\">\n        <tr class=\"empty\"><td colspan=\"5\">press Scan to look for newer versions</td></tr>\n      </tbody>\n    </table>\n    <div class=\"bar\">\n      <button id=\"enginescan\">Scan</button>\n      <button id=\"engineupdate\" disabled>Update selected</button>\n      <button id=\"enginecancel\" hidden>Stop waiting</button>\n      <span id=\"enginenote\"></span>\n    </div>\n  </section>\n```",
+      "contracts": [
+        "src.vortex.engine_ui",
+        "src.vortex.engine_ui:ENGINE_CSS",
+        "src.vortex.engine_ui:ENGINE_SECTION"
+      ],
+      "tests": [
+        "tests/test_engine_ui.py::test_the_panel_has_its_parts"
+      ]
+    },
+    {
+      "id": "T6",
+      "file": "src/vortex/engine_script.py",
+      "depends_on": [
+        "T5"
+      ],
+      "brief": "Create `src/vortex/engine_script.py`: docstring, `__all__ = [\"ENGINE_JS\"]`, and `ENGINE_JS: str`, a raw string of plain ES5 JavaScript indented by two spaces and ending in a blank line. It runs inside the page's script, which has `esc(text)`, `setError(text)` and `POLL_MS`; use only `document.getElementById`. The ids are in ENGINE_SECTION.\nKeep the last view, `{activity: \"\", scanned: false, error: \"\", engines: []}`, and the ticks by engine name.\n- `renderEngines()`: one `<tr>` per engine with five `<td>`: a checkbox with `data-engine=\"<name>\"` and an aria-label, written \" checked\" when newer and ticked, and \" disabled\" unless newer and activity is \"\"; title; current; latest, class \"newer\" when newer; status. Escape every value. Leave the rows alone when there are no engines.\n- Status text: queued \"next in line\"; waiting \"waiting: \" + message + \". Unload it to go on.\"; updating \"updating\u2026\"; updated \"updated\"; failed \"failed: \" + message, each of waiting, updated, failed in a span with its own class; no status: \"newer version\" or \"up to date\". Write `esc(e.message)`.\n- `engineall`: disabled when busy or nothing is newer; checked when every newer engine is ticked. `enginescan`: disabled when busy. `engineupdate`: disabled when busy or nothing newer is ticked. `enginecancel`: hidden unless an engine is waiting. `enginenote` textContent: \"scanning\u2026\" while activity is \"scan\", else \"Scan failed: \" + error when there is an error, else \"\".\n- Showing a view: ignore a reply without `engines`; drop the tick of an engine with status \"updated\"; render.\n- `askEngines(path, body)`: fetch \"/api/engine-updates\" + path; with a path it is a POST with a JSON header and `JSON.stringify(body || {})`. When not ok, throw an Error with `detail.message` or the status; else show the view. Catch: `setError(\"Engine updates: \" + e.message)`.\n- \"change\" on `enginerows`: `e.target.getAttribute(\"data-engine\")` and `e.target.checked`; on `engineall`: set all newer ones to `e.target.checked`. Then render.\n- \"click\": `enginescan` \"/scan\"; `enginecancel` \"/cancel\"; `engineupdate` \"/run\" with `{engines: <ticked newer names, in order>}`.\n- `function pollEngines()` asks with path \"\". End with `pollEngines();` and `setInterval(pollEngines, POLL_MS);`.",
+      "contracts": [
+        "src.vortex.engine_script",
+        "src.vortex.engine_script:ENGINE_JS"
+      ],
+      "tests": [
+        "tests/test_engine_script.py::test_the_script_uses_the_panel_and_keeps_itself_current"
+      ]
+    },
+    {
+      "id": "T7",
+      "file": "src/vortex/ui.py",
+      "depends_on": [
+        "T5",
+        "T6"
+      ],
+      "brief": "Edit `src/vortex/ui.py` in four places; change nothing else.\n1. Directly before `from .tab_icon import ICON_LINK` add `from .engine_script import ENGINE_JS` and `from .engine_ui import ENGINE_CSS, ENGINE_SECTION`.\n2. Directly before the line `  <section id=\"enginewrappers\">` add the line `  <!-- engine updates -->`.\n3. Near the end of the script, directly before the line `  pollStatus();` that is followed by `  pollCatalog();` and `  pollWrappers();`, add the line `  // engine updates`.\n4. Replace the last statement, `UI_PAGE: str = ...`, with\n```python\nUI_PAGE: str = (\n    _PAGE.replace(\"/* model cells */\\n\", MODEL_CELLS_CSS + ENGINE_CSS)\n    .replace(\"  // model cells\\n\", MODEL_CELLS_JS)\n    .replace(\"  <!-- engine updates -->\\n\", ENGINE_SECTION)\n    .replace(\"  // engine updates\\n\", ENGINE_JS)\n)\n```\nSelf-verify: each of the three engine texts is in `UI_PAGE` once.",
       "contracts": [],
       "tests": [
-        "tests/test_answers_api.py::test_a_malformed_request_keeps_its_own_error[[1, 2]]",
-        "tests/test_answers_api.py::test_a_malformed_request_keeps_its_own_error[{not json]",
-        "tests/test_answers_api.py::test_a_model_that_drops_every_connection_has_the_common_shape",
-        "tests/test_answers_api.py::test_a_named_model_that_changed_has_the_common_shape",
-        "tests/test_answers_api.py::test_a_named_model_that_fails_midway_is_reported_and_closed[False]",
-        "tests/test_answers_api.py::test_a_named_model_that_fails_midway_is_reported_and_closed[True]",
-        "tests/test_answers_api.py::test_a_named_model_that_is_not_loaded_is_never_replaced[False]",
-        "tests/test_answers_api.py::test_a_named_model_that_is_not_loaded_is_never_replaced[True]",
-        "tests/test_answers_api.py::test_a_named_models_own_reply_is_passed_on_untouched",
-        "tests/test_answers_api.py::test_a_refusal_with_a_status_is_told_before_a_missing_answer",
-        "tests/test_answers_api.py::test_a_slow_model_has_the_common_shape[False]",
-        "tests/test_answers_api.py::test_a_slow_model_has_the_common_shape[True]",
-        "tests/test_answers_api.py::test_auto_asks_the_next_model_when_one_gives_no_answer[[]]",
-        "tests/test_answers_api.py::test_auto_asks_the_next_model_when_one_gives_no_answer[not json]",
-        "tests/test_answers_api.py::test_auto_asks_the_next_model_when_one_gives_no_answer[{\"model\": \"up\", \"choices\": [{\"message\": {\"role\": \"assistant\", \"content\": \"<think>only this</think>\"}, \"finish_reason\": \"stop\"}]}]",
-        "tests/test_answers_api.py::test_auto_asks_the_next_model_when_one_gives_no_answer[{\"model\": \"up\", \"choices\": [{\"message\": {\"role\": \"assistant\", \"content\": null}, \"finish_reason\": \"stop\"}]}]",
-        "tests/test_answers_api.py::test_auto_does_not_ask_again_when_the_length_limit_left_no_answer",
-        "tests/test_answers_api.py::test_auto_says_so_when_no_model_gives_an_answer",
-        "tests/test_answers_api.py::test_auto_takes_the_thinking_out_of_the_answer",
-        "tests/test_answers_api.py::test_nothing_loaded_has_the_common_shape"
+        "tests/test_ui_engine_updates.py::test_a_refused_update_shows_the_reason",
+        "tests/test_ui_engine_updates.py::test_a_scan_in_progress_and_a_failed_scan_are_told",
+        "tests/test_ui_engine_updates.py::test_a_scan_shows_both_versions_and_ticks_nothing",
+        "tests/test_ui_engine_updates.py::test_only_the_ticked_engine_is_sent",
+        "tests/test_ui_engine_updates.py::test_progress_and_reasons_are_shown",
+        "tests/test_ui_engine_updates.py::test_select_all_ticks_every_newer_version_and_unticks_them",
+        "tests/test_ui_engine_updates.py::test_stop_waiting_is_sent",
+        "tests/test_ui_engine_updates.py::test_the_panel_is_on_the_page_above_the_wrappers",
+        "tests/test_ui_engine_updates.py::test_ticks_stay_when_the_page_refreshes_itself"
+      ]
+    },
+    {
+      "id": "T8",
+      "file": "src/vortex/app.py",
+      "depends_on": [
+        "T3",
+        "T4",
+        "T7"
+      ],
+      "brief": "Edit `src/vortex/app.py` in three places; change nothing else.\n1. Directly before `from .labels import publisher_for` add `from .engine_routes import engine_users, register_engine_routes` and `from .engine_updates import EngineUpdates`.\n2. In `build_app`, after the parameter `history_path: Path | None = None,` add `engine_updates: EngineUpdates | None = None,`.\n3. At the end of `build_app`, after the `register_speed_routes(...)` call and before `return app`, add `register_engine_routes(app, manager, engine_updates or EngineUpdates(engine_users(manager)))`.\nSelf-verify: ruff and mypy are clean.",
+      "contracts": [],
+      "tests": [
+        "tests/test_engine_routes.py::test_a_wrong_choice_is_refused_with_a_reason",
+        "tests/test_engine_routes.py::test_nothing_starts_on_an_engine_while_it_is_replaced",
+        "tests/test_engine_routes.py::test_scan_then_update_the_ticked_engine",
+        "tests/test_engine_routes.py::test_waiting_can_be_given_up_from_the_page"
       ]
     }
   ]
