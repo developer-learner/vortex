@@ -1,4 +1,4 @@
-# ERD-DELTA v78 — correct app.py after v76, answers.py is finished
+# ERD-DELTA v79 — correct app.py after v76, answers.py is finished
 
 ## Changed acceptance criteria
 
@@ -15,9 +15,9 @@ None.
 `src/vortex/answers.py` is finished and passed its tests in v76. It is in
 `no_edit_files`: it is checked again, not written again.
 
-Repair diagnosis for `src/vortex/app.py`: attempt 1 removed `history.used` from the streaming branch as well, left the non-streaming read timeout as an HTTPException, and replaced the two 400 replies.
+Repair diagnosis for `src/vortex/app.py`: three mapped tests fail because the streaming branch lost its `history.used` call and the non-streaming read timeout still raises HTTPException, and both 400 replies changed shape | no other module is at fault: `src/vortex/answers.py` passes all its tests and `failure` and `clean_answer` are called correctly | tests/test_answers_api.py and tests/test_auto_model.py pass after the four edits in the brief
 
-Repair strategy for `src/vortex/app.py`: four exact edits on the landed file; everything else in it is already right.
+Repair strategy for `src/vortex/app.py`: do not write the feature again; keep the landed file and apply only the four literal replacements in the brief, each anchored on one existing line
 
 ## Test-to-file mapping
 
