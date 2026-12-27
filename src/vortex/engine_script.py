@@ -2,7 +2,7 @@
 
 __all__ = ["ENGINE_JS"]
 
-ENGINE_JS: str = r"""\
+ENGINE_JS: str = """\
   var engineView = {activity: "", scanned: false, error: "", engines: []};
   var engineTicks = {};
 
@@ -19,7 +19,7 @@ ENGINE_JS: str = r"""\
         cls = "waiting";
         status = "waiting: " + esc(e.message) + ". Unload it to go on.";
       } else if (e.status === "updating") {
-        status = "updating\u2026";
+        status = "updating\\u2026";
       } else if (e.status === "updated") {
         cls = "updated";
         status = "<span class=\"updated\">updated</span>";
@@ -71,7 +71,7 @@ ENGINE_JS: str = r"""\
     document.getElementById("enginecancel").hidden = !hasWaiting;
     var note = document.getElementById("enginenote");
     if (engineView.activity === "scan") {
-      note.textContent = "scanning\u2026";
+      note.textContent = "scanning\\u2026";
     } else if (engineView.error) {
       note.textContent = "Scan failed: " + engineView.error;
     } else {
@@ -154,4 +154,5 @@ ENGINE_JS: str = r"""\
 
   pollEngines();
   setInterval(pollEngines, POLL_MS);
+
 """
