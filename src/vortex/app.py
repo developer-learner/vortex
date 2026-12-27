@@ -168,7 +168,7 @@ def build_app(
         stream = bool(body.get("stream", False))
 
         if model == "auto":
-            candidates = list(manager.client_ready())
+            candidates = [e for e in manager.client_ready() if ops.active_for(e.public_id) is None]
             if not candidates:
                 raise HTTPException(status_code=503, detail="no_model_loaded")
             random.shuffle(candidates)
@@ -179,10 +179,10 @@ def build_app(
                 entry: CatalogEntry,
                 stream_flag: bool,
                 request_body: dict[str, object],
-            ) -> Response | tuple[int, bytes, str]:
+            ) -> Response | tuple[int, bytes, str] | None:
                 forwarded = {**request_body, "model": entry.upstream_alias or entry.public_id}
-                client = httpx.AsyncClient(timeout=httpx.Timeout(300.0))
                 if stream_flag:
+                    client = httpx.AsyncClient(timeout=httpx.Timeout(300.0))
                     try:
                         upstream_request = client.build_request(
                             "POST", entry.chat_endpoint, json=forwarded
@@ -193,13 +193,18 @@ def build_app(
                         raise HTTPException(status_code=504, detail=f"upstream read timeout: {exc}") from exc
                     except httpx.RequestError:
                         await client.aclose()
-                        return None  # type: ignore[return-value]
+                        return None
                     if upstream.status_code != 200:
-                        await upstream.aread()
-                        error_tuple = (upstream.status_code, upstream.content, upstream.headers.get("content-type", "application/json"))
-                        await upstream.aclose()
-                        await client.aclose()
-                        return error_tuple
+                        try:
+                            await upstream.aread()
+                        except httpx.ReadTimeout as exc:
+                            raise HTTPException(status_code=504, detail=f"upstream read timeout: {exc}") from exc
+                        except httpx.RequestError:
+                            return None
+                        finally:
+                            await upstream.aclose()
+                            await client.aclose()
+                        return (upstream.status_code, upstream.content, upstream.headers.get("content-type", "application/json"))
                     history.used(entry.public_id)
 
                     async def passthrough() -> AsyncIterator[bytes]:
@@ -220,18 +225,17 @@ def build_app(
                         },
                     )
                 else:
-                    try:
-                        upstream = await client.post(
-                            entry.chat_endpoint,
-                            json=forwarded,
-                            headers={"Content-Type": "application/json"},
-                        )
-                    except httpx.ReadTimeout as exc:
-                        await client.aclose()
-                        raise HTTPException(status_code=504, detail=f"upstream read timeout: {exc}") from exc
-                    except httpx.RequestError:
-                        await client.aclose()
-                        return None  # type: ignore[return-value]
+                    async with httpx.AsyncClient(timeout=httpx.Timeout(300.0)) as client:
+                        try:
+                            upstream = await client.post(
+                                entry.chat_endpoint,
+                                json=forwarded,
+                                headers={"Content-Type": "application/json"},
+                            )
+                        except httpx.ReadTimeout as exc:
+                            raise HTTPException(status_code=504, detail=f"upstream read timeout: {exc}") from exc
+                        except httpx.RequestError:
+                            return None
                     if upstream.status_code != 200:
                         return (upstream.status_code, upstream.content, upstream.headers.get("content-type", "application/json"))
                     history.used(entry.public_id)
