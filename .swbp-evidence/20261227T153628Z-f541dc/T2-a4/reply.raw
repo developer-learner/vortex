@@ -1,0 +1,9 @@
+<<<<<<< SEARCH
+    else:
+        engine = ENGINES[version.name]
+        run([BREW, "upgrade", "--formula", engine.package])
+=======
+    else:
+        package = ENGINES[version.name].package
+        run([BREW, "upgrade", "--formula", package])
+>>>>>>> REPLACE
