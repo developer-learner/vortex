@@ -105,5 +105,5 @@ def install_engine(version: EngineVersion, run: Callable[[list[str]], str] = run
     if version.name == "omlx":
         install_omlx(version, run)
     else:
-        package = ENGINES[version.name].package
+        package = next(engine.package for engine in ENGINES if engine.name == version.name)
         run([BREW, "upgrade", "--formula", package])
