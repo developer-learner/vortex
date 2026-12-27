@@ -1,12 +1,13 @@
 {
-  "erd_version": 75,
+  "erd_version": 76,
   "files": [
+    "src/vortex/answers.py",
     "src/vortex/app.py"
   ],
   "changed_files": [
+    "src/vortex/answers.py",
     "src/vortex/app.py"
   ],
-  "no_edit_files": [],
   "entry_points": [
     "src.vortex.ui",
     "src.vortex.ui:UI_PAGE",
@@ -87,8 +88,20 @@
     "src.vortex.ui_model_style:MODEL_CELLS_CSS",
     "src.vortex.ui_model_style:COPY_ICONS",
     "src.vortex.ui_model_cells",
-    "src.vortex.ui_model_cells:MODEL_CELLS_JS"
+    "src.vortex.ui_model_cells:MODEL_CELLS_JS",
+    "src.vortex.answers",
+    "src.vortex.answers:clean_answer",
+    "src.vortex.answers:failure"
   ],
+  "modules": {
+    "src/vortex/answers.py": {
+      "exports": [
+        "clean_answer",
+        "failure"
+      ]
+    }
+  },
+  "no_edit_files": [],
   "externals": [
     {
       "id": "external:mtplx-pack-layout",
@@ -129,7 +142,6 @@
   ],
   "test_mapping": {},
   "smoke_checks": {},
-  "modules": {},
   "routes": [
     {
       "id": "route:GET /",
