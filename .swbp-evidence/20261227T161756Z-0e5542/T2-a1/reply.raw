@@ -1,0 +1,59 @@
+<<<<<<< SEARCH
+from .engine_script import ENGINE_JS
+from .engine_ui import ENGINE_CSS, ENGINE_SECTION
+=======
+from .engine_cells import ENGINE_CELLS_JS
+from .engine_script import ENGINE_JS
+from .engine_ui import ENGINE_BUTTONS, ENGINE_CSS, ENGINE_HEAD
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+  <!-- engine updates -->
+  <section id="enginewrappers">
+=======
+  <section id="enginewrappers">
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+          <th>Version</th>
+          <th>Port</th>
+=======
+          <th>Version</th>
+          <!-- engine head -->
+          <th>Port</th>
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+      <button data-act="discover">Discover</button>
+    </div>
+=======
+      <button data-act="discover">Discover</button>
+      <!-- engine buttons -->
+    </div>
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+  function renderWrappers(wrappers) {
+    var rows = document.getElementById("wrapperrows");
+=======
+  var wrapperList = [];
+
+  function renderWrappers(wrappers) {
+    wrapperList = wrappers || [];
+    var rows = document.getElementById("wrapperrows");
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+      html += "<td>" + nm(w.version) + "</td>";
+=======
+      html += engineCells(w);
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    .replace("  <!-- engine updates -->\n", ENGINE_SECTION)
+    .replace("  // engine updates\n", ENGINE_JS)
+=======
+    .replace("          <!-- engine head -->\n", ENGINE_HEAD)
+    .replace("      <!-- engine buttons -->\n", ENGINE_BUTTONS)
+    .replace("  // engine updates\n", ENGINE_CELLS_JS + ENGINE_JS)
+>>>>>>> REPLACE
