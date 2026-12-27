@@ -1,5 +1,5 @@
 {
-  "erd_version": 80,
+  "erd_version": 81,
   "files": [
     "src/vortex/engine_versions.py",
     "src/vortex/engine_install.py",
@@ -128,6 +128,22 @@
     "src.vortex.engine_script",
     "src.vortex.engine_script:ENGINE_JS"
   ],
+  "externals": [
+    {
+      "id": "external:brew-info-formulae",
+      "probe": "brew info --json=v2 --formula incoai/tap/splash ddalcu/mlx-serve/mlx-serve youssofal/mtplx/mtplx llama.cpp",
+      "capture": "captures/brew-info-formulae.json",
+      "notes": "Live, 2026-12-27; fields trimmed."
+    },
+    {
+      "id": "external:brew-info-omlx",
+      "probe": "brew info --json=v2 --cask omlx",
+      "capture": "captures/brew-info-omlx.json",
+      "notes": "Live, 2026-12-27; fields trimmed. oMLX was installed by hand, so `installed` is null and the current version is read from the app."
+    }
+  ],
+  "test_mapping": {},
+  "smoke_checks": {},
   "modules": {
     "src/vortex/engine_versions.py": {
       "exports": [
@@ -307,21 +323,5 @@
       "path": "/api/engine-updates/cancel",
       "file": "src/vortex/engine_routes.py"
     }
-  ],
-  "externals": [
-    {
-      "id": "external:brew-info-formulae",
-      "probe": "brew info --json=v2 --formula incoai/tap/splash ddalcu/mlx-serve/mlx-serve youssofal/mtplx/mtplx llama.cpp",
-      "capture": "captures/brew-info-formulae.json",
-      "notes": "Live, 2026-12-27; fields trimmed."
-    },
-    {
-      "id": "external:brew-info-omlx",
-      "probe": "brew info --json=v2 --cask omlx",
-      "capture": "captures/brew-info-omlx.json",
-      "notes": "Live, 2026-12-27; fields trimmed. oMLX was installed by hand, so `installed` is null and the current version is read from the app."
-    }
-  ],
-  "test_mapping": {},
-  "smoke_checks": {}
+  ]
 }
