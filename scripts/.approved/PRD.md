@@ -972,3 +972,7 @@ mlx-dspark, LM Studio, Ollama and the llama.cpp built from source.
 - **AC-120:** THE SYSTEM SHALL report an engine as updated only after reading its new version back. IF an update fails, THE SYSTEM SHALL show the reason on that engine's row and go on with the next.
 - **AC-121:** THE SYSTEM SHALL install oMLX only from a download whose SHA-256 is the one Homebrew publishes, SHALL keep the replaced app, and SHALL leave the old app in place when any step fails. Homebrew SHALL keep the old versions of the other engines.
 - **AC-122:** WHILE a scan or an update runs, THE SYSTEM SHALL refuse a second one with 409, and the page SHALL disable Scan, Update and the tick boxes, also after a reload.
+
+## Engine updates: where the tick boxes are (v86)
+
+- **AC-123:** THE SYSTEM SHALL show the tick boxes, with the one that ticks them all, in a column after Latest. UNTIL a scan has listed the engines, THE SYSTEM SHALL not show that column.

@@ -3,10 +3,9 @@
 import json
 import re
 
+from tests.page_run import run
 from vortex.engine_script import ENGINE_JS
 from vortex.engine_ui import ENGINE_CSS, ENGINE_SECTION
-
-from tests.page_run import run
 from vortex.ui import UI_PAGE
 
 
@@ -35,6 +34,7 @@ def shown(engines: list[dict], steps: str = "", activity: str = "", error: str =
       async function press(id) {{ part(id).on.click({{target: part(id)}}); await settle(); await settle(); await settle(); }}
       await press("enginescan");
       {steps}
+      out.column = !part("enginetick").hidden;
       out.sent = sent; out.html = part("enginerows").innerHTML; out.note = part("enginenote").textContent;
       out.all = [part("engineall").checked, part("engineall").disabled];
       out.off = [part("enginescan").disabled, part("engineupdate").disabled]; out.cancel = !part("enginecancel").hidden;
@@ -61,11 +61,18 @@ def test_a_scan_shows_both_versions_and_ticks_nothing() -> None:
     page = shown(THREE)
     if page:
         assert page["sent"] == [["/api/engine-updates/scan", {}]]
-        assert [r[1:] for r in rows(page["html"])] == [
+        assert page["column"] is True and [r[3] for r in rows(page["html"])] == ["", "", ""]
+        assert [r[:3] + r[4:] for r in rows(page["html"])] == [
             ["oMLX", "1.4.0", "1.5.2", "newer version"], ["Splash", "1.4.0", "1.5.2", "newer version"],
             ["MTPLX", "1.4.0", "1.4.0", "up to date"]]
         assert boxes(page["html"]) == [("omlx", False, False), ("splash", False, False), ("mtplx", False, True)]
         assert page["all"] == [False, False] and page["off"] == [False, True] and not page["cancel"]
+
+
+def test_the_tick_boxes_wait_for_a_scan() -> None:
+    page = shown([], activity="scan")
+    if page:
+        assert page["column"] is False and boxes(page["html"]) == []
 
 
 def test_only_the_ticked_engine_is_sent() -> None:

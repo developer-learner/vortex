@@ -9,5 +9,8 @@ def test_the_panel_has_its_parts() -> None:
     for part in ("engineupdates", "engineall", "enginerows", "enginescan", "engineupdate", "enginecancel", "enginenote"):
         assert ENGINE_SECTION.count(f'id="{part}"') == 1
     assert ENGINE_SECTION.startswith('  <section id="engineupdates">') and ENGINE_SECTION.endswith("</section>\n")
+    assert '<th id="enginetick" class="tick" hidden>' in ENGINE_SECTION
+    places = [ENGINE_SECTION.index(text) for text in (">Current<", ">Latest<", 'id="engineall"', ">Status<")]
+    assert places == sorted(places)
     for look in (".newer", ".updated", ".waiting", ".failed"):
         assert look in ENGINE_CSS
