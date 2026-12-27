@@ -1,0 +1,82 @@
+<<<<<<< SEARCH
+            async def _try_candidate(
+                entry: CatalogEntry,
+                stream_flag: bool,
+                request_body: dict[str, object],
+            ) -> Response | None:
+=======
+            last_http_error: tuple[int, bytes, str] | None = None
+
+            async def _try_candidate(
+                entry: CatalogEntry,
+                stream_flag: bool,
+                request_body: dict[str, object],
+            ) -> Response | tuple[int, bytes, str]:
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+                    except httpx.RequestError:
+                        await client.aclose()
+                        return None
+                    if upstream.status_code != 200:
+                        await upstream.aread()
+                        await upstream.aclose()
+                        await client.aclose()
+                        return None
+=======
+                    except httpx.ReadTimeout as exc:
+                        await client.aclose()
+                        raise HTTPException(status_code=504, detail=f"upstream read timeout: {exc}") from exc
+                    except httpx.RequestError:
+                        await client.aclose()
+                        return None
+                    if upstream.status_code != 200:
+                        await upstream.aread()
+                        error_tuple = (upstream.status_code, upstream.content, upstream.headers.get("content-type", "application/json"))
+                        await upstream.aclose()
+                        await client.aclose()
+                        return error_tuple
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+                    except httpx.RequestError:
+                        return None
+                    finally:
+                        await client.aclose()
+                    if upstream.status_code != 200:
+                        return None
+=======
+                    except httpx.ReadTimeout as exc:
+                        await client.aclose()
+                        raise HTTPException(status_code=504, detail=f"upstream read timeout: {exc}") from exc
+                    except httpx.RequestError:
+                        return None
+                    finally:
+                        await client.aclose()
+                    if upstream.status_code != 200:
+                        return (upstream.status_code, upstream.content, upstream.headers.get("content-type", "application/json"))
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+            for candidate_entry in candidates:
+                result = await _try_candidate(candidate_entry, stream, body)
+                if result is not None:
+                    return result
+            raise HTTPException(
+                status_code=502,
+                detail="all loaded models failed",
+            )
+=======
+            for candidate_entry in candidates:
+                result = await _try_candidate(candidate_entry, stream, body)
+                if isinstance(result, tuple):
+                    last_http_error = result
+                elif result is not None:
+                    return result
+            if last_http_error is not None:
+                return Response(content=last_http_error[1], status_code=last_http_error[0], media_type=last_http_error[2])
+            raise HTTPException(
+                status_code=502,
+                detail="all loaded models failed",
+            )
+>>>>>>> REPLACE

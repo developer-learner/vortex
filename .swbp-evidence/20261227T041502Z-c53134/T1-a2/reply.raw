@@ -1,0 +1,23 @@
+<<<<<<< SEARCH
+                    except httpx.RequestError:
+                        await client.aclose()
+                        return None
+                    if upstream.status_code != 200:
+=======
+                    except httpx.RequestError:
+                        await client.aclose()
+                        raise HTTPException(status_code=502, detail="upstream connection failed")
+                    if upstream.status_code != 200:
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+                    except httpx.RequestError:
+                        return None
+                    finally:
+                        await client.aclose()
+=======
+                    except httpx.RequestError:
+                        raise HTTPException(status_code=502, detail="upstream connection failed")
+                    finally:
+                        await client.aclose()
+>>>>>>> REPLACE

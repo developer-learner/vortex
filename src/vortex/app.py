@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import random
 import signal
 import sys
 import time
@@ -164,6 +165,118 @@ def build_app(
                                    "type": "invalid_request_error"}},
             )
         model = body.get("model")
+        stream = bool(body.get("stream", False))
+
+        if model == "auto":
+            ready = [e for e in manager.client_ready() if ops.active_for(e.public_id) is None]
+            if ready:
+                occupants = manager.occupants()
+                candidates = [
+                    e
+                    for e in ready
+                    if residency.view(e, occupants.get(e.public_id, SCAN_UNKNOWN)) is not False
+                ]
+            else:
+                candidates = []
+            if not candidates:
+                raise HTTPException(status_code=503, detail="no_model_loaded")
+            random.shuffle(candidates)
+
+            last_http_error: tuple[int, bytes, str] | None = None
+
+            async def _try_candidate(
+                entry: CatalogEntry,
+                stream_flag: bool,
+                request_body: dict[str, object],
+            ) -> Response | tuple[int, bytes, str] | None:
+                forwarded = {**request_body, "model": entry.upstream_alias or entry.public_id}
+                if stream_flag:
+                    client = httpx.AsyncClient(timeout=httpx.Timeout(300.0))
+                    try:
+                        upstream_request = client.build_request(
+                            "POST", entry.chat_endpoint, json=forwarded
+                        )
+                        upstream = await client.send(upstream_request, stream=True)
+                    except httpx.ReadTimeout as exc:
+                        await client.aclose()
+                        raise HTTPException(status_code=504, detail=f"upstream read timeout: {exc}") from exc
+                    except httpx.RequestError:
+                        await client.aclose()
+                        return None
+                    if upstream.status_code != 200:
+                        try:
+                            await upstream.aread()
+                        except httpx.ReadTimeout as exc:
+                            raise HTTPException(status_code=504, detail=f"upstream read timeout: {exc}") from exc
+                        except httpx.RequestError:
+                            return None
+                        finally:
+                            await upstream.aclose()
+                            await client.aclose()
+                        return (upstream.status_code, upstream.content, upstream.headers.get("content-type", "application/json"))
+                    history.used(entry.public_id)
+
+                    async def passthrough() -> AsyncIterator[bytes]:
+                        try:
+                            async for chunk in upstream.aiter_bytes():
+                                yield chunk
+                        finally:
+                            await upstream.aclose()
+                            await client.aclose()
+
+                    return StreamingResponse(
+                        passthrough(),
+                        media_type="text/event-stream",
+                        headers={
+                            "Cache-Control": "no-cache",
+                            "X-Accel-Buffering": "no",
+                            "X-Vortex-Model": entry.public_id,
+                        },
+                    )
+                else:
+                    async with httpx.AsyncClient(timeout=httpx.Timeout(300.0)) as client:
+                        try:
+                            upstream = await client.post(
+                                entry.chat_endpoint,
+                                json=forwarded,
+                                headers={"Content-Type": "application/json"},
+                            )
+                        except httpx.ReadTimeout as exc:
+                            raise HTTPException(status_code=504, detail=f"upstream read timeout: {exc}") from exc
+                        except httpx.RequestError:
+                            return None
+                    if upstream.status_code != 200:
+                        return (upstream.status_code, upstream.content, upstream.headers.get("content-type", "application/json"))
+                    history.used(entry.public_id)
+                    try:
+                        response_data: object = json.loads(upstream.content)
+                    except (json.JSONDecodeError, UnicodeDecodeError):
+                        response_data = None
+                    if isinstance(response_data, dict):
+                        response_data["model"] = entry.public_id
+                        encoded = json.dumps(response_data).encode("utf-8")
+                    else:
+                        encoded = upstream.content
+                    return Response(
+                        content=encoded,
+                        status_code=200,
+                        media_type=upstream.headers.get("content-type", "application/json"),
+                        headers={"X-Vortex-Model": entry.public_id},
+                    )
+
+            for candidate_entry in candidates:
+                result = await _try_candidate(candidate_entry, stream, body)
+                if isinstance(result, tuple):
+                    last_http_error = result
+                elif result is not None:
+                    return result
+            if last_http_error is not None:
+                return Response(content=last_http_error[1], status_code=last_http_error[0], media_type=last_http_error[2])
+            raise HTTPException(
+                status_code=502,
+                detail="all loaded models failed",
+            )
+
         entry = catalog.by_public_id(model) if model else None
         if entry is None or manager.entry_state(entry, ops.active_for(entry.public_id)) != "ready":
             raise HTTPException(status_code=404, detail=f"model {model!r} is not loaded")
@@ -172,7 +285,6 @@ def build_app(
             expected = describe_model(entry)["identity"]
             if identity_header != expected:
                 raise HTTPException(status_code=409, detail="model_changed")
-        stream = bool(body.get("stream", False))
         # The client addresses the model by its public_id; the runtime knows it
         # by its own upstream_alias. Remap before forwarding (both paths).
         forwarded = {**body, "model": entry.upstream_alias or entry.public_id}
@@ -200,7 +312,7 @@ def build_app(
 
             history.used(entry.public_id)
 
-            async def passthrough():
+            async def passthrough() -> AsyncIterator[bytes]:
                 try:
                     async for chunk in upstream.aiter_bytes():
                         yield chunk

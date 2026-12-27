@@ -1,0 +1,32 @@
+<<<<<<< SEARCH
+                    except httpx.ReadTimeout as exc:
+                        await client.aclose()
+                        raise HTTPException(status_code=504, detail=f"upstream read timeout: {exc}") from exc
+                    except httpx.RequestError:
+                        await client.aclose()
+                        raise HTTPException(status_code=502, detail="upstream connection failed")
+=======
+                    except httpx.ReadTimeout as exc:
+                        await client.aclose()
+                        raise HTTPException(status_code=504, detail=f"upstream read timeout: {exc}") from exc
+                    except httpx.RequestError:
+                        await client.aclose()
+                        return None
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+                    except httpx.ReadTimeout as exc:
+                        await client.aclose()
+                        raise HTTPException(status_code=504, detail=f"upstream read timeout: {exc}") from exc
+                    except httpx.RequestError:
+                        raise HTTPException(status_code=502, detail="upstream connection failed")
+                    finally:
+                        await client.aclose()
+=======
+                    except httpx.ReadTimeout as exc:
+                        await client.aclose()
+                        raise HTTPException(status_code=504, detail=f"upstream read timeout: {exc}") from exc
+                    except httpx.RequestError:
+                        await client.aclose()
+                        return None
+>>>>>>> REPLACE

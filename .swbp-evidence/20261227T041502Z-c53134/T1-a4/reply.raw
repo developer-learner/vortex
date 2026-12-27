@@ -1,0 +1,29 @@
+<<<<<<< SEARCH
+                    except httpx.RequestError:
+                        await client.aclose()
+                        return None
+                    if upstream.status_code != 200:
+                        await upstream.aread()
+                        error_tuple = (upstream.status_code, upstream.content, upstream.headers.get("content-type", "application/json"))
+=======
+                    except httpx.RequestError:
+                        await client.aclose()
+                        return None  # type: ignore[return-value]
+                    if upstream.status_code != 200:
+                        await upstream.aread()
+                        error_tuple = (upstream.status_code, upstream.content, upstream.headers.get("content-type", "application/json"))
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+                    except httpx.RequestError:
+                        await client.aclose()
+                        return None
+                    if upstream.status_code != 200:
+                        return (upstream.status_code, upstream.content, upstream.headers.get("content-type", "application/json"))
+=======
+                    except httpx.RequestError:
+                        await client.aclose()
+                        return None  # type: ignore[return-value]
+                    if upstream.status_code != 200:
+                        return (upstream.status_code, upstream.content, upstream.headers.get("content-type", "application/json"))
+>>>>>>> REPLACE

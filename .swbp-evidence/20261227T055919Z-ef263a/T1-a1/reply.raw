@@ -1,0 +1,16 @@
+<<<<<<< SEARCH
+            candidates = [e for e in manager.client_ready() if ops.active_for(e.public_id) is None]
+            if not candidates:
+=======
+            ready = [e for e in manager.client_ready() if ops.active_for(e.public_id) is None]
+            if ready:
+                occupants = manager.occupants()
+                candidates = [
+                    e
+                    for e in ready
+                    if residency.view(e, occupants.get(e.public_id, SCAN_UNKNOWN)) is not False
+                ]
+            else:
+                candidates = []
+            if not candidates:
+>>>>>>> REPLACE
