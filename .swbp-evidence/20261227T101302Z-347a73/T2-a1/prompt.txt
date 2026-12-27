@@ -1,0 +1,48 @@
+Create `src/vortex/answers.py` with a one-line module docstring. Imports:
+`from __future__ import annotations`, then `import re`, then
+`from fastapi.responses import JSONResponse`.
+
+1. Module constant `_LONE_END = re.compile(r"^[ \t]*</think>[ \t]*$", re.MULTILINE)`.
+2. `_without_thinking(text: str) -> str`. When `text.lstrip()` starts with
+   "<think>", return `text.partition("</think>")[2].lstrip()` (this is "" when
+   the block never ends). Otherwise search `_LONE_END` in `text`; when nothing
+   is found, or "<think>" occurs in `text` before the match, return `text`
+   unchanged. Otherwise return the text after the match, with `.lstrip()`.
+3. `clean_answer(data: dict[str, object]) -> str | None` changes `data` in place
+   and returns None when it holds an answer, else "cut_off" or "blank".
+   - `data.get("choices")` counts only when it is a list; skip an item that is
+     not a dict. Remember whether any choice has "finish_reason" equal to
+     "length", also when its message is missing.
+   - A choice's "message" counts only when it is a dict. When its "content" is a
+     str and neither message.get("reasoning_content") nor
+     message.get("reasoning") is truthy, store `_without_thinking(content)` back
+     as "content". Go through every choice; do not stop at the first good one.
+   - A message is an answer when its content is a str that is not empty after
+     `.strip()`, or a non-empty list, or when "tool_calls", "function_call" or
+     "refusal" is truthy.
+   - Return None when any message is an answer; else "cut_off" when a choice
+     ended with "length"; else "blank".
+4. `failure(status: int, code: str, message: str, detail: str) -> JSONResponse`
+   returns `JSONResponse(status_code=status, content=...)` where the content is
+   a dict with "detail": detail and "error": a dict with "message": message,
+   "type": "vortex_error", "code": code.
+
+Narrow JSON values with `isinstance`. Self-verify: content "<think>a</think>b"
+becomes "b"; content None with finish_reason "length" gives "cut_off"; ruff and
+mypy are clean.
+
+Write EXACTLY one file: src/vortex/answers.py — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+Conventions for this Python file: type hints on every signature, never Any; stdlib logging for diagnostics (never print() as application logging; deliberate stdout/stderr at a CLI boundary is fine); pydantic for data shapes; domain errors get their own exception types, mapped to a transport error (e.g. HTTPException) only at the boundary; never a bare except; configuration from the environment, never a hardcoded secret.
+
+Reply with ONLY this, nothing before or after it:
+=== FILE: src/vortex/answers.py ===
+<the complete file content>
+=== END FILE ===
+Your reply's VERY FIRST line must be the === FILE: line — unless the brief
+cannot be done as written: then reply with exactly one line and nothing else,
+=== SPEC PROBLEM: <one sentence naming the problem> ===, which is always
+better than working around the brief and is never counted against you.
+Do not analyze,
+plan, or explain anything — every design decision is already made in the
+brief; transcribe it into working code immediately.
