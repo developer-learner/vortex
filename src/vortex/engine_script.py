@@ -8,38 +8,7 @@ ENGINE_JS: str = r"""  var engineView = {activity: "", scanned: false, error: ""
 
   function renderEngines() {
     if (wrapperList.length) renderWrappers(wrapperList);
-    var tbody = document.getElementById("enginerows");
-    var html = "";
-    for (var i = 0; i < engineView.engines.length; i++) {
-      var e = engineView.engines[i];
-      var ticked = !!engineTicks[e.name];
-      var status = "";
-      if (e.status === "waiting") {
-        status = "<span class=\"waiting\">waiting: " + esc(e.message) + ". Unload it to go on.</span>";
-      } else if (e.status === "updating") {
-        status = "updating…";
-      } else if (e.status === "updated") {
-        status = "<span class=\"updated\">updated</span>";
-      } else if (e.status === "failed") {
-        status = "<span class=\"failed\">failed: " + esc(e.message) + "</span>";
-      } else if (e.newer) {
-        status = "newer version";
-      } else {
-        status = "up to date";
-      }
-      if (e.status === "queued") status = "next in line";
-      var latestCls = e.newer ? " class=\"newer\"" : "";
-      var cbChecked = (e.newer && ticked) ? " checked" : "";
-      var cbDisabled = (e.newer && engineView.activity === "") ? "" : " disabled";
-      html += "<tr><td>" + esc(e.title) + "</td>"
-        + "<td>" + esc(e.current) + "</td>"
-        + "<td" + latestCls + ">" + esc(e.latest) + "</td>"
-        + (!canChoose() ? "" : "<td class=\"tick\"><input type=\"checkbox\" data-engine=\"" + esc(e.name) + "\""
-        + " aria-label=\"Update " + esc(e.title) + "\""
-        + cbChecked + cbDisabled + "></td>")
-        + "<td>" + status + "</td></tr>";
-    }
-    tbody.innerHTML = html;
+
   }
 
   function updateEngineControls() {
