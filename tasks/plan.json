@@ -1,6 +1,6 @@
 {
-  "version": 1,
-  "erd_version": 77,
+  "version": 2,
+  "erd_version": 78,
   "tasks": [
     {
       "id": "T1",
