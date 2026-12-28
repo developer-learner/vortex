@@ -1,5 +1,5 @@
 {
-  "erd_version": 90,
+  "erd_version": 91,
   "files": [
     "src/vortex/speed_reader.py",
     "src/vortex/speed_store.py",
@@ -17,13 +17,15 @@
     "src/vortex/app.py"
   ],
   "changed_files": [
+    "src/vortex/live_client.py"
+  ],
+  "no_edit_files": [
     "src/vortex/speed_reader.py",
     "src/vortex/speed_store.py",
     "src/vortex/speed_averages.py",
     "src/vortex/live_meter.py",
     "src/vortex/live_tally.py",
     "src/vortex/live_speed.py",
-    "src/vortex/live_client.py",
     "src/vortex/live_routes.py",
     "src/vortex/live_ui.py",
     "src/vortex/live_script.py",
@@ -32,7 +34,6 @@
     "src/vortex/speed_ui.py",
     "src/vortex/app.py"
   ],
-  "no_edit_files": [],
   "entry_points": [
     "src.vortex.ui",
     "src.vortex.ui:UI_PAGE",
@@ -177,6 +178,22 @@
     "src.vortex.live_switch",
     "src.vortex.live_switch:LIVE_SWITCH_JS"
   ],
+  "externals": [
+    {
+      "id": "external:brew-info-formulae",
+      "probe": "brew info --json=v2 --formula incoai/tap/splash ddalcu/mlx-serve/mlx-serve youssofal/mtplx/mtplx llama.cpp",
+      "capture": "captures/brew-info-formulae.json",
+      "notes": "Live, 2026-12-27; fields trimmed."
+    },
+    {
+      "id": "external:brew-info-omlx",
+      "probe": "brew info --json=v2 --cask omlx",
+      "capture": "captures/brew-info-omlx.json",
+      "notes": "Live, 2026-12-27; fields trimmed. oMLX was installed by hand, so `installed` is null and the current version is read from the app."
+    }
+  ],
+  "test_mapping": {},
+  "smoke_checks": {},
   "modules": {
     "src/vortex/speed_reader.py": {
       "exports": [
@@ -397,21 +414,5 @@
       "path": "/api/live-speed",
       "file": "src/vortex/live_routes.py"
     }
-  ],
-  "externals": [
-    {
-      "id": "external:brew-info-formulae",
-      "probe": "brew info --json=v2 --formula incoai/tap/splash ddalcu/mlx-serve/mlx-serve youssofal/mtplx/mtplx llama.cpp",
-      "capture": "captures/brew-info-formulae.json",
-      "notes": "Live, 2026-12-27; fields trimmed."
-    },
-    {
-      "id": "external:brew-info-omlx",
-      "probe": "brew info --json=v2 --cask omlx",
-      "capture": "captures/brew-info-omlx.json",
-      "notes": "Live, 2026-12-27; fields trimmed. oMLX was installed by hand, so `installed` is null and the current version is read from the app."
-    }
-  ],
-  "test_mapping": {},
-  "smoke_checks": {}
+  ]
 }
