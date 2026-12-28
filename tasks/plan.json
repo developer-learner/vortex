@@ -1,98 +1,113 @@
 {
   "version": 1,
-  "erd_version": 93,
+  "erd_version": 94,
   "tasks": [
     {
       "id": "T1",
-      "file": "src/vortex/banner_state.py",
+      "file": "src/vortex/thinking.py",
       "depends_on": [],
-      "brief": "Create `src/vortex/banner_state.py` with exactly this content:\n```python\n\"\"\"What the banner says on every page: the models loaded, the memory in use, an error.\"\"\"\n\n__all__ = [\"BANNER_STATE_JS\"]\n\nBANNER_STATE_JS: str = \"\"\"  function setError(msg) {\n    var box = document.getElementById(\"bannererror\");\n    box.textContent = msg;\n    box.style.display = msg ? \"block\" : \"none\";\n  }\n\n  function showState() {\n    var el = document.getElementById(\"bannerstate\");\n    fetch(\"/api/status\")\n      .then(function (r) {\n        if (!r.ok) throw new Error(\"status \" + r.status);\n        return r.json();\n      })\n      .then(function (s) {\n        var n = s.loaded.length;\n        el.className = n ? \"state up\" : \"state\";\n        el.textContent = (n === 0 ? \"no model\" : n === 1 ? \"1 model\" : n + \" models\") + \" loaded \u00b7 \" +\n          Math.round(s.ram_used_gb) + \" of \" + Math.round(s.ram_total_gb) + \" GB used\";\n      })\n      .catch(function () {\n        el.className = \"state off\";\n        el.textContent = \"Vortex is not running\";\n      });\n  }\n\n  showState();\n  setInterval(showState, 2000);\n\"\"\"\n```",
+      "brief": "Create `src/vortex/thinking.py`. Standard library only. Type every function; mypy checks this file. Two public names.\n\n`with_thinking(body: dict[str, object], on: bool) -> dict[str, object]` returns the request to send on. It never changes `body` or anything inside it.\n- The request already says something about thinking: return the same content, with nothing added. It says something when one of these fields is present and not None, at any value, also False or 0: `enable_thinking`, `reasoning_effort`, `reasoning`, `thinking`, `thinking_budget`, `thinking_token_budget`. The same names count inside `chat_template_kwargs`.\n- `chat_template_kwargs` that is neither an object nor None: return the same content, with nothing added.\n- Otherwise return a copy in which `chat_template_kwargs` also holds `enable_thinking`, set to `on`. Its other keys stay. If the field is missing or None, it becomes an object with only that key. When `on` is false, the copy also gets `thinking_budget` 0, at the top level, not inside.\n\n`class ThinkingStore` remembers what the user chose per model.\n- `__init__(self, path: Path | None)`: nothing is chosen at first. The file is a JSON object from model id to true or false. In this order:\n  1. `path` is None, or `path.exists()` is false: return. That is normal, not a fault: a later `switch` creates the file.\n  2. In one `try`, read it. If it is not an object, or a value is not a `bool`, raise `TypeError`. Then keep it.\n  3. One `except (OSError, ValueError, TypeError)`: log with `logger.exception`, keep nothing chosen, and set the kept path to None, so that this file is never written.\n- `is_on(self, public_id: str, engine: str) -> bool`: what the user chose; if nothing, False for the engines `mlx-serve` and `mlx-dspark`, which do not think unless asked, and True for any other.\n- `switch(self, public_id: str, on: bool) -> None`: keep the choice, then save, unless the kept path is None. Hold a `threading.Lock` for both. Save with sorted keys, make the folder if needed, write to a temporary file beside it and move that into place with `os.replace`, as `src/vortex/model_history.py` does. Log an `OSError` with `logger.exception`; do not raise it. Do not clean up the temporary file. Lint refuses `except` with only `pass`, a caught exception with an unused name, and `ValueError` for a wrong type.",
       "contracts": [
-        "src.vortex.banner_state",
-        "src.vortex.banner_state:BANNER_STATE_JS"
+        "src.vortex.thinking",
+        "src.vortex.thinking:ThinkingStore",
+        "src.vortex.thinking:with_thinking"
       ],
       "tests": [
-        "tests/test_banner_state.py::test_the_banner_says_what_is_loaded[0-no model loaded-state]",
-        "tests/test_banner_state.py::test_the_banner_says_what_is_loaded[1-1 model loaded-state up]",
-        "tests/test_banner_state.py::test_the_banner_says_what_is_loaded[3-3 models loaded-state up]",
-        "tests/test_banner_state.py::test_the_banner_says_when_vortex_is_gone",
-        "tests/test_banner_state.py::test_the_words_for_a_missing_vortex_are_there"
+        "tests/test_thinking.py::test_a_choice_survives_a_restart",
+        "tests/test_thinking.py::test_a_file_that_cannot_be_read_is_left_alone",
+        "tests/test_thinking.py::test_an_empty_field_says_nothing",
+        "tests/test_thinking.py::test_empty_template_settings_say_nothing",
+        "tests/test_thinking.py::test_engines_that_do_not_think_unasked_start_off",
+        "tests/test_thinking.py::test_off_asks_the_model_not_to_think",
+        "tests/test_thinking.py::test_on_asks_the_model_to_think",
+        "tests/test_thinking.py::test_the_file_holds_only_what_was_chosen",
+        "tests/test_thinking.py::test_the_other_template_settings_stay",
+        "tests/test_thinking.py::test_the_request_that_says_something_itself_wins",
+        "tests/test_thinking.py::test_without_a_file_the_choice_still_works"
       ]
     },
     {
       "id": "T2",
-      "file": "src/vortex/banner_script.py",
+      "file": "src/vortex/thinking_routes.py",
       "depends_on": [
         "T1"
       ],
-      "brief": "Create `src/vortex/banner_script.py` with exactly this content:\n```python\n\"\"\"What the banner does on every page: Stop and Restart, and what it says.\"\"\"\n\nfrom .banner_state import BANNER_STATE_JS\n\n__all__ = [\"BANNER_SCRIPT\"]\n\nBANNER_SCRIPT: str = \"\"\"<script data-banner>\n(function () {\n\"\"\" + BANNER_STATE_JS + \"\"\"\n  document.getElementById(\"stopvortex\").addEventListener(\"click\", function () {\n    setError(\"\");\n    if (!confirm(\"Stop Vortex? This unloads all loaded models, freeing their RAM, and shuts down the server.\")) return;\n    fetch(\"/api/shutdown\", { method: \"POST\" })\n      .then(function (r) {\n        if (!r.ok) throw new Error(\"shutdown \" + r.status);\n        showState();\n      })\n      .catch(function (e) { setError(\"Shutdown failed: \" + e.message); });\n  });\n\n  document.getElementById(\"restartvortex\").addEventListener(\"click\", function () {\n    var btn = this;\n    setError(\"\");\n    if (!confirm(\"Restart Vortex? This unloads all loaded models, freeing their RAM, then starts a clean server.\")) return;\n    btn.disabled = true;\n    fetch(\"/api/restart\", { method: \"POST\" })\n      .then(function (r) {\n        if (r.status === 409) throw new Error(\"a load or unload is in progress\");\n        if (!r.ok) throw new Error(\"restart \" + r.status);\n        waitForRestart(btn, 0, false);\n      })\n      .catch(function (e) { btn.disabled = false; setError(\"Restart failed: \" + e.message); });\n  });\n  function waitForRestart(btn, tries, wentDown) {\n    if (tries > 90) { btn.disabled = false; setError(\"Restart failed: Vortex did not come back; check the daemon's logs\"); return; }\n    setTimeout(function () {\n      fetch(\"/api/status\")\n        .then(function (r) {\n          if (r.ok && (wentDown || tries >= 10)) { location.reload(); return; }\n          waitForRestart(btn, tries + 1, wentDown);\n        })\n        .catch(function () { waitForRestart(btn, tries + 1, true); });\n    }, 500);\n  }\n})();\n</script>\n\"\"\"\n```",
+      "brief": "Create `src/vortex/thinking_routes.py`, in the manner of `src/vortex/live_routes.py`.\n\n`register_thinking_routes(app: FastAPI, catalog: Catalog, thinking: ThinkingStore) -> None` adds one route to `app`: `POST /api/models/{public_id}/thinking`.\n- The request body is a pydantic model at module level with one required field `on` of type `StrictBool`, so that anything but true or false gets 422.\n- If `catalog.by_public_id(public_id)` finds nothing: `HTTPException` 404 with detail \"unknown\", and nothing is switched.\n- Otherwise call `thinking.switch` and answer with `public_id` and `thinking`, the state now: `thinking.is_on` of the `public_id` and the found entry's `engine`.\n\n`Catalog` comes from `.catalog`, `ThinkingStore` from `.thinking`. The route function returns `dict`.",
       "contracts": [
-        "src.vortex.banner_script",
-        "src.vortex.banner_script:BANNER_SCRIPT"
+        "route:POST /api/models/{public_id}/thinking",
+        "src.vortex.thinking_routes",
+        "src.vortex.thinking_routes:register_thinking_routes"
       ],
       "tests": [
-        "tests/test_banner_script.py::test_a_restart_that_fails_says_so",
-        "tests/test_banner_script.py::test_both_buttons_are_wired",
-        "tests/test_banner_script.py::test_restart_waits_for_the_new_vortex_and_loads_the_page_again",
-        "tests/test_banner_script.py::test_stop_and_restart_ask_first",
-        "tests/test_banner_script.py::test_stop_stops_and_a_failure_is_shown"
+        "tests/test_thinking_routes.py::test_an_unknown_model_is_refused",
+        "tests/test_thinking_routes.py::test_only_true_or_false_is_taken",
+        "tests/test_thinking_routes.py::test_the_switch_goes_off_and_on"
       ]
     },
     {
       "id": "T3",
-      "file": "src/vortex/banner_ui.py",
+      "file": "src/vortex/app.py",
       "depends_on": [
+        "T1",
         "T2"
       ],
-      "brief": "Create `src/vortex/banner_ui.py` with exactly this content:\n```python\n\"\"\"The banner at the top of every Vortex page: the same on each, so nothing moves.\"\"\"\n\nfrom .banner_script import BANNER_SCRIPT\nfrom .tab_icon import ICON_LINK\n\n__all__ = [\"BANNER_CSS\", \"banner\"]\n\n_ICON: str = ICON_LINK.split('href=\"')[1].split('\"')[0]\n\nBANNER_CSS: str = \"\"\"html { scrollbar-gutter: stable; }\nheader { position: sticky; top: 0; z-index: 5; background: var(--bg);\n  border-bottom: 1px solid var(--line); }\n.bn { max-width: 1600px; min-height: 56px; margin: 0 auto; padding: 0 20px;\n  display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; }\n.bn img { width: 26px; height: 26px; border-radius: 6px; }\n.bn h1 { margin: 0 22px 0 0; font-size: 17px; font-weight: 600; }\n.bn nav { display: flex; gap: 4px; }\n.bn nav a { padding: 16px; line-height: 22px; border-bottom: 2px solid transparent;\n  color: var(--dim); font-size: 14px; text-decoration: none; }\n.bn nav a:hover, .bn nav a[aria-current] { color: var(--fg); }\n.bn nav a[aria-current] { border-color: var(--accent); }\n.bn .state { margin: 0 12px 0 auto; color: var(--dim); font-size: 12px; }\n.bn .state::before { content: \"\"; display: inline-block; width: 8px; height: 8px;\n  margin-right: 8px; border-radius: 50%; background: var(--dim); }\n.bn .state.up::before { background: var(--ok); }\n.bn .state.off::before { background: var(--danger); }\n.bn button { padding: 5px 12px; }\n@media (max-width: 640px) { .bn { padding-bottom: 8px; } .bn .state { display: none; } }\n#bannererror { display: none; padding: 10px 20px; border-top: 1px solid var(--danger);\n  color: var(--danger); font-size: 13px; text-align: center; }\n\"\"\"\n\n\ndef banner(page: str) -> str:\n    \"\"\"The banner with the tab of `page` (\"/\" or \"/speed\") marked as the open one.\"\"\"\n    tabs = \"\"\n    for path, name in ((\"/\", \"Models\"), (\"/speed\", \"Speed\")):\n        mark = ' aria-current=\"page\"' if path == page else \"\"\n        tabs += f'<a href=\"{path}\"{mark}>{name}</a>'\n    return f\"\"\"<header>\n  <div class=\"bn\">\n    <img src=\"{_ICON}\" alt=\"\">\n    <h1>Vortex</h1>\n    <nav>{tabs}</nav>\n    <span class=\"state\" id=\"bannerstate\">\u2026</span>\n    <button id=\"restartvortex\" title=\"Restart Vortex\">\u21bb Restart</button>\n    <button id=\"stopvortex\" title=\"Stop Vortex\">\u2715 Stop</button>\n  </div>\n  <div id=\"bannererror\" role=\"alert\"></div>\n</header>\n{BANNER_SCRIPT}\"\"\"\n```",
-      "contracts": [
-        "src.vortex.banner_ui",
-        "src.vortex.banner_ui:BANNER_CSS",
-        "src.vortex.banner_ui:banner"
-      ],
+      "brief": "`src/vortex/app.py` exists and is right. Make only these edits; change nothing else.\n\n1. Import `ThinkingStore` and `with_thinking` from `.thinking`, and `register_thinking_routes` from `.thinking_routes`, after the import from `.speed_routes`.\n2. `build_app` gets one more argument at the end, after `live_speed_path`: `thinking_path`, of type `Path | None`, None by default.\n3. Where `live_speed_path` gets its standard value because no catalog was given, `thinking_path` gets one in the same way: `data/thinking.json` under `_REPO_ROOT`.\n4. After the line that makes `live`, make `thinking`, a `ThinkingStore` on `thinking_path`.\n5. A request is sent on in two places, each a line that begins with `forwarded = {**`: one inside `_try_candidate` (from `request_body`) and one for a named model (from `body`). In both, spread the result of `with_thinking` instead of the request itself, with `thinking.is_on` of that `entry`'s `public_id` and `engine`. `\"model\"` stays the last key, as now.\n6. In `catalog_view`, each row gets the key `\"thinking\"` with `thinking.is_on` of that model's `public_id` and `engine`, directly after the line that spreads `history.view`.\n7. Directly before the line `@app.get(\"/api/catalog\")`, call `register_thinking_routes` with `app`, `catalog` and `thinking`.",
+      "contracts": [],
       "tests": [
-        "tests/test_banner_ui.py::test_only_the_open_tab_differs",
-        "tests/test_banner_ui.py::test_the_banner_stays_in_view_and_never_shifts"
+        "tests/test_live_speed_api.py::test_a_finished_answer_counts_and_arrives_unchanged[False-auto]",
+        "tests/test_live_speed_api.py::test_a_finished_answer_counts_and_arrives_unchanged[False-m1]",
+        "tests/test_live_speed_api.py::test_a_finished_answer_counts_and_arrives_unchanged[True-auto]",
+        "tests/test_live_speed_api.py::test_a_finished_answer_counts_and_arrives_unchanged[True-m1]",
+        "tests/test_thinking_api.py::test_automatic_choice_uses_each_models_own_switch",
+        "tests/test_thinking_api.py::test_off_reaches_the_model_on_the_next_request",
+        "tests/test_thinking_api.py::test_the_apps_own_choice_reaches_the_model_unchanged",
+        "tests/test_thinking_api.py::test_the_list_shows_the_switch_and_a_restart_keeps_it"
       ]
     },
     {
       "id": "T4",
-      "file": "src/vortex/ui_model_style.py",
+      "file": "src/vortex/ui_thinking.py",
       "depends_on": [
         "T3"
       ],
-      "brief": "`src/vortex/ui_model_style.py` exists and is right. Make only these 1 edits, each a\nliteral replacement of text that occurs once; change nothing else.\n\n1. Replace\n```\n#modelhead th, #rows td { padding: 8px; }\n```\nwith\n```\n#modelhead th, #rows td { padding: 8px 7px; }\n```",
-      "contracts": [],
+      "brief": "Create `src/vortex/ui_thinking.py` with two string constants, `THINKING_CSS` and `THINKING_JS` (raw). No imports. A blank first line is fine. Both end with a line break: no `strip`.\n\n`THINKING_CSS` styles a switch: a button with class `tk` that holds an empty `<i>` (the track; `i::after` is the knob) and a `<span>` with the word. Colours only as `var(--name)`: ok, line, dim, fg, accent. Exactly these selectors, one space before each `{`:\n- `.tk` : inline-flex, centred, gap 6px, padding 3px 0, no border or background, 12px text in `--dim`.\n- `.tk i` : 28px by 16px, radius 8px, position relative, does not shrink, background `--line`, 1px inset line in `--dim`.\n- `.tk i::after` : empty content, absolute, left and top 3px, 10px round, background `--dim`, 0.15s transition on `left`.\n- `.tk span` : min-width 20px, left-aligned.\n- `.tk[aria-checked=true]` : text in `--fg`. Its `i`: background `--ok`, no inset line. Its `i::after`: left 15px, background `--fg`.\n- `.tk:hover:not(:disabled)` : text in `--accent`. Its `i`: a 1px outline in `--accent`, 1px away.\n- `.tk:focus-visible` : a 2px outline in `--accent`, 3px away, radius 4px.\n- `.tk:disabled` : opacity 0.4, cursor not-allowed.\n\n`THINKING_JS` goes among the functions of the page's script and uses its `esc`, `renderRows`, `setError` and `lastModels` (the rows shown). No arrow functions. Indent by two spaces: each function starts a line with `  function `. It holds:\n- a variable: an object from model id to the state asked for, not yet answered.\n- `function thinkingCell(m)`: returns the HTML of one switch. While `m.public_id` awaits an answer, it shows the state asked for and is `disabled`. Otherwise it is on unless `m.thinking` is false. The button has `type=\"button\"`, `class=\"tk\"`, `role=\"switch\"`, `data-act=\"thinking\"`, `data-id` with the id, `aria-checked` \"true\" or \"false\", and `aria-label` \"Thinking for \" and the id. Pass the id through `esc` both times. Inside: the empty `<i></i>` and a `<span>` with `On` or `Off`.\n- `function setThinking(id, on)`: note the state and call `renderRows(lastModels)`. Then POST the JSON `{on: on}` to `/api/models/` + `encodeURIComponent(id)` + `/thinking` with a JSON content type. If ok, copy `thinking` from the answer to that model in `lastModels` and call `setError(null)`. If not ok, or the request fails, call `setError` with a text beginning with \"Thinking was not changed: \". Either way, then forget the state asked for and call `renderRows(lastModels)`.",
+      "contracts": [
+        "src.vortex.ui_thinking",
+        "src.vortex.ui_thinking:THINKING_CSS",
+        "src.vortex.ui_thinking:THINKING_JS"
+      ],
       "tests": [
-        "tests/test_models_table_fits.py::test_the_cells_leave_room_for_the_last_column"
+        "tests/test_ui_thinking.py::test_the_script_has_the_cell_and_the_switch",
+        "tests/test_ui_thinking.py::test_the_switch_has_its_own_look_for_every_state"
       ]
     },
     {
       "id": "T5",
-      "file": "src/vortex/ui.py",
+      "file": "src/vortex/ui_model_style.py",
       "depends_on": [
-        "T3",
         "T4"
       ],
-      "brief": "`src/vortex/ui.py` exists and is right. Make only these 7 edits; change nothing else.\n\n1. Directly before `from .engine_cells import ENGINE_CELLS_JS` insert\n```\nfrom .banner_ui import BANNER_CSS, banner\n```\n2. In the style part, delete every line from `header {` (the first one, directly after the `body { ... }`\nrule) up to and including `header a:hover { color: var(--accent); border-color: var(--accent); }`.\nPut this one line in their place, directly before `main { padding: 16px 20px 40px; ...`:\n```\n/* banner */\n```\n3. Delete every line from `<header>` up to and including `</header>`. Put this one line in their place,\ndirectly before `<main>`:\n```\n<!-- banner -->\n```\n4. Delete the whole `document.getElementById(\"stopvortex\").addEventListener(\"click\", function () { ... });`\nstatement and the empty line after it, so that\n`  document.getElementById(\"rows\").addEventListener(\"click\", function (e) {` comes directly after the\nempty line that was before it.\n5. Delete the whole `document.getElementById(\"restartvortex\").addEventListener(\"click\", function () { ... });`\nstatement.\n6. Delete the whole `function waitForRestart(btn, tries, wentDown) { ... }` that follows it and the empty\nline after it, so that `  // engine updates` comes directly after the empty line that was before edit 5.\n7. At the end, in `UI_PAGE`, replace\n```\n    _PAGE.replace(\"/* model cells */\\n\", MODEL_CELLS_CSS + ENGINE_CSS)\n```\nwith\n```\n    _PAGE.replace(\"/* banner */\\n\", BANNER_CSS)\n    .replace(\"<!-- banner -->\\n\", banner(\"/\"))\n    .replace(\"/* model cells */\\n\", MODEL_CELLS_CSS + ENGINE_CSS)\n```\nSelf-verify: `stopvortex`, `restartvortex`, `waitForRestart` and `<header>` are nowhere in the file.",
+      "brief": "`src/vortex/ui_model_style.py` exists and is right. Make one edit: in the rule for `#rows td.model`, the minimum width becomes 190px instead of 230px. Change nothing else.",
       "contracts": [],
       "tests": [
-        "tests/test_banner_on_models.py::test_the_models_page_has_the_shared_banner_once",
-        "tests/test_banner_on_models.py::test_the_models_page_is_as_wide_as_the_banner"
+        "tests/test_models_table_fits.py::test_the_name_leaves_room_for_the_thinking_switch"
       ]
     },
     {
       "id": "T6",
-      "file": "src/vortex/speed_ui.py",
+      "file": "src/vortex/ui.py",
       "depends_on": [
-        "T3",
+        "T4",
         "T5"
       ],
-      "brief": "`src/vortex/speed_ui.py` exists and is nearly right: the banner stands at the end of the page and has to go to the top.\nMake only these 2 edits, each a literal replacement of lines that occur once; change nothing else.\n\n1. Replace\n```\n<body>\n<header>\n  <h1>vortex</h1>\n  <span class=\"sub\">speed</span>\n  <nav><a href=\"/\">Models</a><a class=\"on\">Speed</a></nav>\n  <span class=\"sub\" style=\"margin-left:auto\">:9000</span>\n</header>\n<main>\n```\nwith\n```\n<body>\n\"\"\" + banner(\"/speed\") + \"\"\"<main>\n```\n\n2. Replace\n```\n\"\"\" + banner(\"/speed\") + \"\"\"</main>\n<footer>\n```\nwith\n```\n</main>\n<footer>\n```",
+      "brief": "`src/vortex/ui.py` exists and is right. Make only these edits; change nothing else.\n\n1. Import `THINKING_CSS` and `THINKING_JS` from `.ui_thinking`, after the import from `.ui_model_style`.\n2. In the head of the model table (`modelhead`), add a column between Added and Actions: a `<th>` without a class, so not sortable, with the text `Thinking` and the `title` \"Off: quicker answers. An app that asks for thinking itself still gets it.\"\n3. The two placeholder rows of that table (\"loading\u2026\" and \"no models in catalog\") span 12 columns instead of 11.\n4. In `renderRows`, add a cell with `thinkingCell(m)` between the cell with `addedCell(m)` and the line that begins with `var rmBtn`.\n5. In the click handler of `rows`, directly before the line `if (act === \"remove-model\") {`, handle `act` equal to \"thinking\": call `setThinking(id, on)`, where `on` is true when the button's `aria-checked` is not \"true\"; then return.\n6. At the end, in `UI_PAGE`, put `THINKING_CSS` between `MODEL_CELLS_CSS` and `ENGINE_CSS`, and put `THINKING_JS` directly after `MODEL_CELLS_JS`.",
       "contracts": [],
       "tests": [
-        "tests/test_banner_on_speed.py::test_the_speed_page_has_the_shared_banner_once",
-        "tests/test_banner_on_speed.py::test_the_speed_page_is_as_wide_as_the_banner"
+        "tests/test_ui_context.py::test_placeholder_rows_span_the_wider_table",
+        "tests/test_ui_thinking.py::test_a_press_shows_at_once_and_is_sent",
+        "tests/test_ui_thinking.py::test_a_switch_that_fails_goes_back_and_says_so",
+        "tests/test_ui_thinking.py::test_each_row_shows_its_own_switch_loaded_or_not",
+        "tests/test_ui_thinking.py::test_the_page_has_the_switch_in_its_list"
       ]
     }
   ]
