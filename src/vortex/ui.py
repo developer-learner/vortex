@@ -1,6 +1,7 @@
 """Operator dashboard shell (router phase 2). Served at "/" by app.py;
 JS polls /api/* client-side."""
 
+from .banner_ui import BANNER_CSS, banner
 from .engine_cells import ENGINE_CELLS_JS
 from .engine_script import ENGINE_JS
 from .engine_ui import ENGINE_BUTTONS, ENGINE_CSS, ENGINE_HEAD
@@ -34,23 +35,7 @@ body {
   color: var(--fg);
   font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
-header {
-  padding: 14px 20px;
-  border-bottom: 1px solid var(--line);
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-header h1 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-}
-header .sub { color: var(--dim); font-size: 12px; }
-header a { color: var(--dim); text-decoration: none; font-size: 13px; padding: 3px 10px;
-  border: 1px solid var(--line); border-radius: 4px; }
-header a:hover { color: var(--accent); border-color: var(--accent); }
+/* banner */
 main { padding: 16px 20px 40px; max-width: 1400px; margin: 0 auto; }
 #down {
   display: none;
@@ -247,13 +232,7 @@ footer {
 </style>
 </head>
 <body>
-<header>
-  <h1>vortex</h1>
-  <span class="sub">model menu</span>
-  <a href="/speed">Speed</a>
-  <button id="stopvortex" title="Stop Vortex" style="margin-left:auto">✕ Stop Vortex</button>
-  <button id="restartvortex" title="Restart Vortex">↻ Restart Vortex</button>
-</header>
+<!-- banner -->
 <main>
   <div id="down">
     Daemon unreachable at :9000.
@@ -738,16 +717,6 @@ footer {
     }, OP_POLL_MS);
   }
 
-  document.getElementById("stopvortex").addEventListener("click", function () {
-    if (!confirm("Stop Vortex? This unloads all loaded models, freeing their RAM, and shuts down the server.")) return;
-    fetch("/api/shutdown", { method: "POST" })
-      .then(function (r) {
-        if (!r.ok) throw new Error("shutdown " + r.status);
-        document.getElementById("down").style.display = "block";
-      })
-      .catch(function (e) { setError("Shutdown failed: " + e.message); });
-  });
-
   document.getElementById("rows").addEventListener("click", function (e) {
     var copyBtn = e.target.closest("button[data-copy]");
     if (copyBtn) {
@@ -926,30 +895,6 @@ footer {
       });
   });
 
-  document.getElementById("restartvortex").addEventListener("click", function () {
-    var btn = this;
-    if (!confirm("Restart Vortex? This unloads all loaded models, freeing their RAM, then starts a clean server.")) return;
-    btn.disabled = true;
-    fetch("/api/restart", { method: "POST" })
-      .then(function (r) {
-        if (r.status === 409) throw new Error("a load or unload is in progress");
-        if (!r.ok) throw new Error("restart " + r.status);
-        waitForRestart(btn, 0, false);
-      })
-      .catch(function (e) { btn.disabled = false; setError("Restart failed: " + e.message); });
-  });
-  function waitForRestart(btn, tries, wentDown) {
-    if (tries > 90) { btn.disabled = false; setError("Restart failed: Vortex did not come back; check the daemon's logs"); return; }
-    setTimeout(function () {
-      fetch("/api/status")
-        .then(function (r) {
-          if (r.ok && (wentDown || tries >= 10)) { location.reload(); return; }
-          waitForRestart(btn, tries + 1, wentDown);
-        })
-        .catch(function () { waitForRestart(btn, tries + 1, true); });
-    }, 500);
-  }
-
   // engine updates
   pollStatus();
   pollCatalog();
@@ -966,7 +911,9 @@ footer {
 """
 
 UI_PAGE: str = (
-    _PAGE.replace("/* model cells */\n", MODEL_CELLS_CSS + ENGINE_CSS)
+    _PAGE.replace("/* banner */\n", BANNER_CSS)
+    .replace("<!-- banner -->\n", banner("/"))
+    .replace("/* model cells */\n", MODEL_CELLS_CSS + ENGINE_CSS)
     .replace("  // model cells\n", MODEL_CELLS_JS)
     .replace("          <!-- engine head -->\n", ENGINE_HEAD)
     .replace("      <!-- engine buttons -->\n", ENGINE_BUTTONS)
