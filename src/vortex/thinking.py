@@ -90,7 +90,7 @@ class ThinkingStore:
                     )
                 validated[key] = value
             self._choices = validated
-        except (OSError, ValueError, TypeError) as exc:
+        except (OSError, ValueError, TypeError):
             logger.exception("Failed to load thinking store from %s", path)
             self._choices = {}
             self._path = None
