@@ -57,7 +57,9 @@ def test_a_finished_answer_counts_and_arrives_unchanged(
         route.respond(200, content=STREAM) if stream else route.respond(200, json=WHOLE)
         reply = client.post("/v1/chat/completions", json={"model": model, "messages": [], "stream": stream})
         sent = json.loads(route.calls.last.request.content)
-    assert sent == {"model": helpers.ALIAS, "messages": [], "stream": stream}, "nothing added to the question"
+    asked = {"model": helpers.ALIAS, "messages": [], "stream": stream}
+    thinking = {"chat_template_kwargs": {"enable_thinking": True}}
+    assert sent == {**asked, **thinking}, "only the thinking switch adds to the question"
     if stream:
         assert reply.content == STREAM
     else:

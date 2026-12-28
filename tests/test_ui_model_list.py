@@ -12,7 +12,7 @@ from vortex.ui import UI_PAGE
 cells, model, order, run = page_run.cells, page_run.model, page_run.order, page_run.run
 
 HEADINGS = ["Model", "Publisher", "Quant", "Runtime", "Extras", "Size", "Context",
-            "Endpoint", "Last used", "Added", "Actions"]
+            "Endpoint", "Last used", "Added", "Thinking", "Actions"]
 DAY = 86400
 
 

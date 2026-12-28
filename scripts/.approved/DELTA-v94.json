@@ -1,0 +1,100 @@
+{
+  "changed_contract_ids": [
+    "route:POST /api/models/{public_id}/thinking",
+    "src.vortex.thinking",
+    "src.vortex.thinking:ThinkingStore",
+    "src.vortex.thinking:with_thinking",
+    "src.vortex.thinking_routes",
+    "src.vortex.thinking_routes:register_thinking_routes",
+    "src.vortex.ui_thinking",
+    "src.vortex.ui_thinking:THINKING_CSS",
+    "src.vortex.ui_thinking:THINKING_JS"
+  ],
+  "changed_tests": [
+    "tests/test_live_speed_api.py::test_a_finished_answer_counts_and_arrives_unchanged[False-auto]",
+    "tests/test_live_speed_api.py::test_a_finished_answer_counts_and_arrives_unchanged[False-m1]",
+    "tests/test_live_speed_api.py::test_a_finished_answer_counts_and_arrives_unchanged[True-auto]",
+    "tests/test_live_speed_api.py::test_a_finished_answer_counts_and_arrives_unchanged[True-m1]",
+    "tests/test_models_table_fits.py::test_the_name_leaves_room_for_the_thinking_switch",
+    "tests/test_thinking.py::test_a_choice_survives_a_restart",
+    "tests/test_thinking.py::test_a_file_that_cannot_be_read_is_left_alone",
+    "tests/test_thinking.py::test_an_empty_field_says_nothing",
+    "tests/test_thinking.py::test_empty_template_settings_say_nothing",
+    "tests/test_thinking.py::test_engines_that_do_not_think_unasked_start_off",
+    "tests/test_thinking.py::test_off_asks_the_model_not_to_think",
+    "tests/test_thinking.py::test_on_asks_the_model_to_think",
+    "tests/test_thinking.py::test_the_file_holds_only_what_was_chosen",
+    "tests/test_thinking.py::test_the_other_template_settings_stay",
+    "tests/test_thinking.py::test_the_request_that_says_something_itself_wins",
+    "tests/test_thinking.py::test_without_a_file_the_choice_still_works",
+    "tests/test_thinking_api.py::test_automatic_choice_uses_each_models_own_switch",
+    "tests/test_thinking_api.py::test_off_reaches_the_model_on_the_next_request",
+    "tests/test_thinking_api.py::test_the_apps_own_choice_reaches_the_model_unchanged",
+    "tests/test_thinking_api.py::test_the_list_shows_the_switch_and_a_restart_keeps_it",
+    "tests/test_thinking_routes.py::test_an_unknown_model_is_refused",
+    "tests/test_thinking_routes.py::test_only_true_or_false_is_taken",
+    "tests/test_thinking_routes.py::test_the_switch_goes_off_and_on",
+    "tests/test_ui_context.py::test_placeholder_rows_span_the_wider_table",
+    "tests/test_ui_thinking.py::test_a_press_shows_at_once_and_is_sent",
+    "tests/test_ui_thinking.py::test_a_switch_that_fails_goes_back_and_says_so",
+    "tests/test_ui_thinking.py::test_each_row_shows_its_own_switch_loaded_or_not",
+    "tests/test_ui_thinking.py::test_the_page_has_the_switch_in_its_list",
+    "tests/test_ui_thinking.py::test_the_script_has_the_cell_and_the_switch",
+    "tests/test_ui_thinking.py::test_the_switch_has_its_own_look_for_every_state"
+  ],
+  "retired_tests": [],
+  "verdict_only_tests": [
+    "tests/test_ui_model_list.py::test_a_dot_beside_the_name_tells_the_state",
+    "tests/test_ui_model_list.py::test_added_shows_a_short_date_with_the_year",
+    "tests/test_ui_model_list.py::test_an_estimated_context_is_marked_with_a_tilde",
+    "tests/test_ui_model_list.py::test_dates_sort_newest_first_and_blanks_stay_last",
+    "tests/test_ui_model_list.py::test_last_used_counts_back_and_then_shows_the_date",
+    "tests/test_ui_model_list.py::test_loaded_models_come_first_whatever_the_sort",
+    "tests/test_ui_model_list.py::test_progress_shows_where_the_button_was_clicked",
+    "tests/test_ui_model_list.py::test_the_clicked_row_changes_before_the_server_list_does",
+    "tests/test_ui_model_list.py::test_the_columns_and_their_order",
+    "tests/test_ui_model_list.py::test_the_endpoint_box_shows_the_port_and_copies_the_address"
+  ],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/vortex/thinking.py",
+    "src/vortex/thinking_routes.py",
+    "src/vortex/app.py",
+    "src/vortex/ui_thinking.py",
+    "src/vortex/ui_model_style.py",
+    "src/vortex/ui.py"
+  ],
+  "inventory_files": [
+    "src/vortex/thinking.py",
+    "src/vortex/thinking_routes.py",
+    "src/vortex/app.py",
+    "src/vortex/ui_thinking.py",
+    "src/vortex/ui_model_style.py",
+    "src/vortex/ui.py"
+  ],
+  "file_rules": {
+    "smoke_checks": {},
+    "no_edit_files": {},
+    "prototype_refs": {},
+    "modules": {
+      "src/vortex/thinking.py": {
+        "exports": [
+          "ThinkingStore",
+          "with_thinking"
+        ]
+      },
+      "src/vortex/thinking_routes.py": {
+        "exports": [
+          "register_thinking_routes"
+        ]
+      },
+      "src/vortex/ui_thinking.py": {
+        "exports": [
+          "THINKING_CSS",
+          "THINKING_JS"
+        ]
+      }
+    }
+  }
+}

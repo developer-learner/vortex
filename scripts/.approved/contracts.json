@@ -1,23 +1,22 @@
 {
-  "erd_version": 93,
+  "erd_version": 94,
   "files": [
-    "src/vortex/banner_state.py",
-    "src/vortex/banner_script.py",
-    "src/vortex/banner_ui.py",
-    "src/vortex/ui_model_style.py",
-    "src/vortex/ui.py",
-    "src/vortex/speed_ui.py"
-  ],
-  "changed_files": [
-    "src/vortex/speed_ui.py"
-  ],
-  "no_edit_files": [
-    "src/vortex/banner_state.py",
-    "src/vortex/banner_script.py",
-    "src/vortex/banner_ui.py",
+    "src/vortex/thinking.py",
+    "src/vortex/thinking_routes.py",
+    "src/vortex/app.py",
+    "src/vortex/ui_thinking.py",
     "src/vortex/ui_model_style.py",
     "src/vortex/ui.py"
   ],
+  "changed_files": [
+    "src/vortex/thinking.py",
+    "src/vortex/thinking_routes.py",
+    "src/vortex/app.py",
+    "src/vortex/ui_thinking.py",
+    "src/vortex/ui_model_style.py",
+    "src/vortex/ui.py"
+  ],
+  "no_edit_files": [],
   "entry_points": [
     "src.vortex.ui",
     "src.vortex.ui:UI_PAGE",
@@ -166,42 +165,37 @@
     "src.vortex.banner_script:BANNER_SCRIPT",
     "src.vortex.banner_ui",
     "src.vortex.banner_ui:BANNER_CSS",
-    "src.vortex.banner_ui:banner"
+    "src.vortex.banner_ui:banner",
+    "src.vortex.thinking",
+    "src.vortex.thinking:ThinkingStore",
+    "src.vortex.thinking:with_thinking",
+    "src.vortex.thinking_routes",
+    "src.vortex.thinking_routes:register_thinking_routes",
+    "src.vortex.ui_thinking",
+    "src.vortex.ui_thinking:THINKING_CSS",
+    "src.vortex.ui_thinking:THINKING_JS"
   ],
-  "externals": [
-    {
-      "id": "external:brew-info-formulae",
-      "probe": "brew info --json=v2 --formula incoai/tap/splash ddalcu/mlx-serve/mlx-serve youssofal/mtplx/mtplx llama.cpp",
-      "capture": "captures/brew-info-formulae.json",
-      "notes": "Live, 2026-12-27; fields trimmed."
-    },
-    {
-      "id": "external:brew-info-omlx",
-      "probe": "brew info --json=v2 --cask omlx",
-      "capture": "captures/brew-info-omlx.json",
-      "notes": "Live, 2026-12-27; fields trimmed. oMLX was installed by hand, so `installed` is null and the current version is read from the app."
-    }
-  ],
-  "test_mapping": {},
-  "smoke_checks": {},
   "modules": {
-    "src/vortex/banner_state.py": {
+    "src/vortex/thinking.py": {
       "exports": [
-        "BANNER_STATE_JS"
+        "ThinkingStore",
+        "with_thinking"
       ]
     },
-    "src/vortex/banner_script.py": {
+    "src/vortex/thinking_routes.py": {
       "exports": [
-        "BANNER_SCRIPT"
+        "register_thinking_routes"
       ]
     },
-    "src/vortex/banner_ui.py": {
+    "src/vortex/ui_thinking.py": {
       "exports": [
-        "BANNER_CSS",
-        "banner"
+        "THINKING_CSS",
+        "THINKING_JS"
       ]
     }
   },
+  "smoke_checks": {},
+  "test_mapping": {},
   "routes": [
     {
       "id": "route:GET /",
@@ -350,6 +344,26 @@
       "method": "POST",
       "path": "/api/live-speed",
       "file": "src/vortex/live_routes.py"
+    },
+    {
+      "id": "route:POST /api/models/{public_id}/thinking",
+      "method": "POST",
+      "path": "/api/models/{public_id}/thinking",
+      "file": "src/vortex/thinking_routes.py"
+    }
+  ],
+  "externals": [
+    {
+      "id": "external:brew-info-formulae",
+      "probe": "brew info --json=v2 --formula incoai/tap/splash ddalcu/mlx-serve/mlx-serve youssofal/mtplx/mtplx llama.cpp",
+      "capture": "captures/brew-info-formulae.json",
+      "notes": "Live, 2026-12-27; fields trimmed."
+    },
+    {
+      "id": "external:brew-info-omlx",
+      "probe": "brew info --json=v2 --cask omlx",
+      "capture": "captures/brew-info-omlx.json",
+      "notes": "Live, 2026-12-27; fields trimmed. oMLX was installed by hand, so `installed` is null and the current version is read from the app."
     }
   ]
 }

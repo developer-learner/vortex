@@ -1,0 +1,63 @@
+<<<<<<< SEARCH
+from .speed_routes import register_speed_routes
+from .ui import UI_PAGE
+=======
+from .speed_routes import register_speed_routes
+from .thinking import ThinkingStore, with_thinking
+from .thinking_routes import register_thinking_routes
+from .ui import UI_PAGE
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    live_speed_path: Path | None = None,
+) -> FastAPI:
+=======
+    live_speed_path: Path | None = None,
+    thinking_path: Path | None = None,
+) -> FastAPI:
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        live_speed_path = live_speed_path or _REPO_ROOT / "data/live-speed.json"
+=======
+        live_speed_path = live_speed_path or _REPO_ROOT / "data/live-speed.json"
+        thinking_path = thinking_path or _REPO_ROOT / "data/thinking.json"
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    live = LiveSpeed(SpeedAverages(live_speed_path))
+=======
+    live = LiveSpeed(SpeedAverages(live_speed_path))
+    thinking = ThinkingStore(thinking_path)
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+                forwarded = {**request_body, "model": entry.upstream_alias or entry.public_id}
+=======
+                forwarded = {**with_thinking(request_body, thinking.is_on(entry.public_id, entry.engine)), "model": entry.upstream_alias or entry.public_id}
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        forwarded = {**body, "model": entry.upstream_alias or entry.public_id}
+=======
+        forwarded = {**with_thinking(body, thinking.is_on(entry.public_id, entry.engine)), "model": entry.upstream_alias or entry.public_id}
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+                **history.view(e.public_id),
+                "state": manager.entry_state(e, active_by_id.get(e.public_id), occupants),
+=======
+                **history.view(e.public_id),
+                "thinking": thinking.is_on(e.public_id, e.engine),
+                "state": manager.entry_state(e, active_by_id.get(e.public_id), occupants),
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    @app.get("/api/catalog")
+    def catalog_view() -> dict:
+=======
+    register_thinking_routes(app, catalog, thinking)
+
+    @app.get("/api/catalog")
+    def catalog_view() -> dict:
+>>>>>>> REPLACE

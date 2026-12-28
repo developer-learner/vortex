@@ -1,0 +1,66 @@
+<<<<<<< SEARCH
+from .ui_model_cells import MODEL_CELLS_JS
+from .ui_model_style import MODEL_CELLS_CSS
+=======
+from .ui_model_cells import MODEL_CELLS_JS
+from .ui_model_style import MODEL_CELLS_CSS
+from .ui_thinking import THINKING_CSS, THINKING_JS
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        <th class="sortable" data-col="added">Added</th>
+        <th>Actions</th>
+=======
+        <th class="sortable" data-col="added">Added</th>
+        <th title="Off: quicker answers. An app that asks for thinking itself still gets it.">Thinking</th>
+        <th>Actions</th>
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+      <tr class="empty"><td colspan="11">loading…</td></tr>
+    </tbody>
+  </table>
+  <section id="enginewrappers">
+=======
+      <tr class="empty"><td colspan="12">loading…</td></tr>
+    </tbody>
+  </table>
+  <section id="enginewrappers">
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+      rows.innerHTML = '<tr class="empty"><td colspan="11">no models in catalog</td></tr>';
+=======
+      rows.innerHTML = '<tr class="empty"><td colspan="12">no models in catalog</td></tr>';
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+      html += "<td>" + addedCell(m) + "</td>";
+      var rmBtn = (m.origin === "local")
+=======
+      html += "<td>" + addedCell(m) + "</td>";
+      html += "<td>" + thinkingCell(m) + "</td>";
+      var rmBtn = (m.origin === "local")
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    var act = btn.getAttribute("data-act");
+    var id = btn.getAttribute("data-id");
+    if (act === "remove-model") {
+=======
+    var act = btn.getAttribute("data-act");
+    var id = btn.getAttribute("data-id");
+    if (act === "thinking") {
+      setThinking(id, btn.getAttribute("aria-checked") !== "true");
+      return;
+    }
+    if (act === "remove-model") {
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    .replace("/* model cells */\n", MODEL_CELLS_CSS + ENGINE_CSS)
+    .replace("  // model cells\n", MODEL_CELLS_JS)
+=======
+    .replace("/* model cells */\n", MODEL_CELLS_CSS + THINKING_CSS + ENGINE_CSS)
+    .replace("  // model cells\n", MODEL_CELLS_JS + THINKING_JS)
+>>>>>>> REPLACE

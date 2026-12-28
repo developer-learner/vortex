@@ -60,6 +60,8 @@ from .residency import Residency
 from .restart import spawn_relauncher
 from .speed_averages import SpeedAverages
 from .speed_routes import register_speed_routes
+from .thinking import ThinkingStore, with_thinking
+from .thinking_routes import register_thinking_routes
 from .ui import UI_PAGE
 
 logger = logging.getLogger(__name__)
@@ -79,15 +81,18 @@ def build_app(
     history_path: Path | None = None,
     engine_updates: EngineUpdates | None = None,
     live_speed_path: Path | None = None,
+    thinking_path: Path | None = None,
 ) -> FastAPI:
     if catalog is None:
         local_catalog_path = local_catalog_path or _REPO_ROOT / "config/catalog.local.json"
         catalog = load_catalog(_REPO_ROOT / "config/catalog.json", local_path=local_catalog_path)
         history_path = history_path or _REPO_ROOT / "data/model-history.json"
         live_speed_path = live_speed_path or _REPO_ROOT / "data/live-speed.json"
+        thinking_path = thinking_path or _REPO_ROOT / "data/thinking.json"
 
     history = ModelHistory(history_path)
     live = LiveSpeed(SpeedAverages(live_speed_path))
+    thinking = ThinkingStore(thinking_path)
 
     def _persist() -> None:
         history.note(e.public_id for e in catalog.entries)
@@ -202,7 +207,7 @@ def build_app(
                 stream_flag: bool,
                 request_body: dict[str, object],
             ) -> Response | tuple[int, bytes, str] | str | None:
-                forwarded = {**request_body, "model": entry.upstream_alias or entry.public_id}
+                forwarded = {**with_thinking(request_body, thinking.is_on(entry.public_id, entry.engine)), "model": entry.upstream_alias or entry.public_id}
                 if stream_flag:
                     client = MeteredClient(live.begin(entry.public_id))
                     try:
@@ -308,7 +313,7 @@ def build_app(
                 return failure(409, "model_changed", "The loaded model is not the one asked for.", "model_changed")
         # The client addresses the model by its public_id; the runtime knows it
         # by its own upstream_alias. Remap before forwarding (both paths).
-        forwarded = {**body, "model": entry.upstream_alias or entry.public_id}
+        forwarded = {**with_thinking(body, thinking.is_on(entry.public_id, entry.engine)), "model": entry.upstream_alias or entry.public_id}
 
         if stream:
             # Open the upstream and inspect its status BEFORE returning a 200
@@ -366,6 +371,8 @@ def build_app(
             media_type=upstream.headers.get("content-type", "application/json"),
         )
 
+    register_thinking_routes(app, catalog, thinking)
+
     @app.get("/api/catalog")
     def catalog_view() -> dict:
         active_by_id = {e.public_id: ops.active_for(e.public_id) for e in catalog.entries}
@@ -381,6 +388,7 @@ def build_app(
                 "ctx_source": ctx_source,
                 "in_memory": residency.view(e, occupant),
                 **history.view(e.public_id),
+                "thinking": thinking.is_on(e.public_id, e.engine),
                 "state": manager.entry_state(e, active_by_id.get(e.public_id), occupants),
                 "publisher": e.publisher or publisher_for(
                     [p for p in (e.source_path, *e.launch_command) if p], e.upstream_alias
