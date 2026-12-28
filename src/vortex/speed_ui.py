@@ -65,7 +65,7 @@ td.model { white-space: normal; min-width: 230px; }
 .old-label { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 4px;
   border: 1px solid var(--warn); color: var(--warn); font-size: 10px; letter-spacing: 0.04em;
   text-transform: uppercase; vertical-align: middle; cursor: help; }
-td.old { opacity: 0.55; }
+td.old .val, td.old .bar .fill { opacity: 0.55; }
 .dash { color: var(--dim); }
 .st { font-size: 12px; }
 .st.queued { color: var(--dim); }
@@ -101,7 +101,7 @@ footer { padding: 12px 20px; border-top: 1px solid var(--line); color: var(--dim
   </div>
 
   <table>
-    <thead>
+    <thead id="testhead">
       <tr>
         <th></th>
         <th class="sortable" data-col="model">Model</th>
@@ -327,7 +327,7 @@ document.getElementById("rows").addEventListener("change", function (e) {
   render();
 });
 
-document.querySelector("thead").addEventListener("click", function (e) {
+document.getElementById("testhead").addEventListener("click", function (e) {
   var th = e.target.closest ? e.target.closest("th.sortable") : null;
   if (!th) return;
   var k = th.getAttribute("data-col");
