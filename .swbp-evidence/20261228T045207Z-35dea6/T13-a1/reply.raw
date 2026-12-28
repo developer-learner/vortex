@@ -1,0 +1,45 @@
+<<<<<<< SEARCH
+"""
+
+from .tab_icon import ICON_LINK
+=======
+"""
+
+from .live_page import LIVE_PAGE_JS
+from .live_script import LIVE_JS
+from .live_switch import LIVE_SWITCH_JS
+from .live_ui import LIVE_CSS, LIVE_SWITCH, LIVE_VIEW
+
+from .tab_icon import ICON_LINK
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+</style>
+=======
+""" + LIVE_CSS + """</style>
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+  <h2>Best picks</h2>
+=======
+""" + LIVE_SWITCH + LIVE_VIEW + """  <div id="testview">
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    out wrong and the coder slows down.</b>
+=======
+    out wrong and the coder slows down.</b>
+  </div>
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+setInterval(poll, 2000);
+=======
+setInterval(function () { if (!liveOn) poll(); }, 2000);
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+</script>
+=======
+""" + LIVE_JS + LIVE_PAGE_JS + LIVE_SWITCH_JS + """</script>
+>>>>>>> REPLACE
