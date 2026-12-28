@@ -1,0 +1,30 @@
+Create `src/vortex/thinking.py`. Standard library only. Type every function; mypy checks this file. Two public names.
+
+`with_thinking(body: dict[str, object], on: bool) -> dict[str, object]` returns the request to send on. It never changes `body` or anything inside it.
+- The request already says something about thinking: return the same content, with nothing added. It says something when one of these fields is present and not None, at any value, also False or 0: `enable_thinking`, `reasoning_effort`, `reasoning`, `thinking`, `thinking_budget`, `thinking_token_budget`. The same names count inside `chat_template_kwargs`.
+- `chat_template_kwargs` that is neither an object nor None: return the same content, with nothing added.
+- Otherwise return a copy in which `chat_template_kwargs` also holds `enable_thinking`, set to `on`. Its other keys stay. If the field is missing or None, it becomes an object with only that key. When `on` is false, the copy also gets `thinking_budget` 0, at the top level, not inside.
+
+`class ThinkingStore` remembers what the user chose per model.
+- `__init__(self, path: Path | None)`: nothing is chosen at first. The file is a JSON object from model id to true or false. In this order:
+  1. `path` is None, or `path.exists()` is false: return. That is normal, not a fault: a later `switch` creates the file.
+  2. In one `try`, read it. If it is not an object, or a value is not a `bool`, raise `TypeError`. Then keep it.
+  3. One `except (OSError, ValueError, TypeError)`: log with `logger.exception`, keep nothing chosen, and set the kept path to None, so that this file is never written.
+- `is_on(self, public_id: str, engine: str) -> bool`: what the user chose; if nothing, False for the engines `mlx-serve` and `mlx-dspark`, which do not think unless asked, and True for any other.
+- `switch(self, public_id: str, on: bool) -> None`: keep the choice, then save, unless the kept path is None. Hold a `threading.Lock` for both. Save with sorted keys, make the folder if needed, write to a temporary file beside it and move that into place with `os.replace`, as `src/vortex/model_history.py` does. Log an `OSError` with `logger.exception`; do not raise it. Do not clean up the temporary file. Lint refuses `except` with only `pass`, a caught exception with an unused name, and `ValueError` for a wrong type.
+
+Write EXACTLY one file: src/vortex/thinking.py — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+Conventions for this Python file: type hints on every signature, never Any; stdlib logging for diagnostics (never print() as application logging; deliberate stdout/stderr at a CLI boundary is fine); pydantic for data shapes; domain errors get their own exception types, mapped to a transport error (e.g. HTTPException) only at the boundary; never a bare except; configuration from the environment, never a hardcoded secret.
+
+Reply with ONLY this, nothing before or after it:
+=== FILE: src/vortex/thinking.py ===
+<the complete file content>
+=== END FILE ===
+Your reply's VERY FIRST line must be the === FILE: line — unless the brief
+cannot be done as written: then reply with exactly one line and nothing else,
+=== SPEC PROBLEM: <one sentence naming the problem> ===, which is always
+better than working around the brief and is never counted against you.
+Do not analyze,
+plan, or explain anything — every design decision is already made in the
+brief; transcribe it into working code immediately.
