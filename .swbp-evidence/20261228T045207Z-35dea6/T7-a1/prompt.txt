@@ -1,0 +1,185 @@
+
+### interface (src/vortex/live_meter.py) — the whole file; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+"""One answer on its way to an app: counts what passes and changes none of it."""
+
+from __future__ import annotations
+
+from collections import deque
+from collections.abc import Callable
+
+from .speed_reader import Said, read_line, read_reply
+
+WINDOW_SECONDS = 3.0
+
+
+class Meter:
+    def __init__(
+        self,
+        model: str,
+        clock: Callable[[], float],
+        on: Callable[[], bool],
+        finish: Callable[..., None],
+    ) -> None:
+        self.model, self._clock, self._on, self._finish = model, clock, on, finish
+        self.began = self.heard = self.last = clock()
+        self.first: float | None = None
+        self.sharing = self.ended = False
+        self.chars = 0
+        self.tokens = self.seconds = 0.0
+        self._marks: deque[tuple[float, int]] = deque()
+        self._rest = b""
+
+    def feed(self, chunk: bytes) -> None:
+        self.heard = self._clock()
+        if not self._on():
+            self._rest = b""
+            return
+        *lines, self._rest = (self._rest + chunk).split(b"\n")
+        for line in lines:
+            self._take(read_line(line))
+
+    def whole(self, content: bytes) -> None:
+        """An answer in one piece: only the engine can say how long it wrote."""
+        if self._on():
+            self._take(read_reply(content))
+            self.first = None
+        self.end()
+
+    def end(self) -> None:
+        self._finish(self)
+
+    def _take(self, said: Said) -> None:
+        self.ended = self.ended or said.ended
+        self.tokens, self.seconds = said.tokens or self.tokens, said.seconds or self.seconds
+        if said.chars:
+            self.first = self.heard if self.first is None else self.first
+            self.last = self.heard
+            self.chars += said.chars
+            self._marks.append((self.heard, self.chars))
+
+    def rate(self) -> float | None:
+        """Characters a second over the last moments; None while it is too early to tell."""
+        now = self._clock()
+        while len(self._marks) > 1 and self._marks[1][0] <= now - WINDOW_SECONDS:
+            self._marks.popleft()
+        if not self._marks or now - self._marks[0][0] < 0.5:
+            return None
+        return (self.chars - self._marks[0][1]) / (now - self._marks[0][0])
+```
+
+### interface (src/vortex/live_speed.py) — the whole file; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+"""Live speed on real work: the switch, and what is being answered now."""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections.abc import Callable
+
+from .live_meter import Meter
+from .live_tally import Tally
+from .speed_averages import SpeedAverages
+
+STALE_SECONDS = 330.0  # longer than Vortex waits for a silent model
+
+
+class LiveSpeed:
+    def __init__(
+        self, averages: SpeedAverages, clock: Callable[[], float] = time.monotonic
+    ) -> None:
+        self.averages, self._tally, self._clock = averages, Tally(averages), clock
+        self._switched = clock()
+        self._running: list[Meter] = []
+        self._lock = threading.RLock()
+
+    def switch(self, on: bool) -> None:
+        with self._lock:
+            if on != self.averages.on:
+                self.averages.on, self._switched = on, self._clock()
+                self.averages.save()
+
+    def begin(self, model: str) -> Meter:
+        """Call before a message goes to the model, and `end` or `whole` after it."""
+        with self._lock:
+            meter = Meter(model, self._clock, lambda: self.averages.on, self._finish)
+            self._running.append(meter)
+            same = self._answering(model)
+            for one in same:
+                one.sharing = one.sharing or len(same) > 1
+            return meter
+
+    def now(self, model: str) -> tuple[int, float | None]:
+        """Answers under way, and tokens a second for each of them."""
+        with self._lock:
+            meters = self._answering(model)
+            rates = [r for r in (m.rate() for m in meters) if r is not None]
+            speed = sum(rates) / len(rates) / self._tally.size(model) if rates else None
+        return len(meters), None if speed is None else round(speed, 1)
+
+    def _answering(self, model: str) -> list[Meter]:
+        now = self._clock()
+        self._running = [m for m in self._running if now - m.heard < STALE_SECONDS]
+        return [m for m in self._running if m.model == model]
+
+    def _finish(self, meter: Meter) -> None:
+        """Only an answer measured from start to end counts."""
+        with self._lock:
+            if meter not in self._running:
+                return
+            self._running.remove(meter)
+            if self.averages.on and meter.ended and meter.began >= self._switched:
+                self._tally.add(meter)
+```
+Create `src/vortex/live_client.py` with exactly this content:
+```python
+"""The connection an answer comes in on. Closing it, however it went, ends the measuring."""
+
+from __future__ import annotations
+
+from types import TracebackType
+
+import httpx
+
+from .live_meter import Meter
+
+
+class MeteredClient(httpx.AsyncClient):
+    def __init__(self, meter: Meter) -> None:
+        super().__init__(timeout=httpx.Timeout(300.0))
+        self.meter = meter
+
+    async def aclose(self) -> None:
+        try:
+            await super().aclose()
+        finally:
+            self.meter.end()
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None = None,
+        exc_value: BaseException | None = None,
+        traceback: TracebackType | None = None,
+    ) -> None:
+        try:
+            await super().__aexit__(exc_type, exc_value, traceback)
+        finally:
+            self.meter.end()
+```
+
+Write EXACTLY one file: src/vortex/live_client.py — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+Conventions for this Python file: type hints on every signature, never Any; stdlib logging for diagnostics (never print() as application logging; deliberate stdout/stderr at a CLI boundary is fine); pydantic for data shapes; domain errors get their own exception types, mapped to a transport error (e.g. HTTPException) only at the boundary; never a bare except; configuration from the environment, never a hardcoded secret.
+
+Reply with ONLY this, nothing before or after it:
+=== FILE: src/vortex/live_client.py ===
+<the complete file content>
+=== END FILE ===
+Your reply's VERY FIRST line must be the === FILE: line — unless the brief
+cannot be done as written: then reply with exactly one line and nothing else,
+=== SPEC PROBLEM: <one sentence naming the problem> ===, which is always
+better than working around the brief and is never counted against you.
+Do not analyze,
+plan, or explain anything — every design decision is already made in the
+brief; transcribe it into working code immediately.
