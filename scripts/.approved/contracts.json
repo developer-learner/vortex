@@ -1,5 +1,5 @@
 {
-  "erd_version": 92,
+  "erd_version": 93,
   "files": [
     "src/vortex/banner_state.py",
     "src/vortex/banner_script.py",
@@ -9,14 +9,15 @@
     "src/vortex/speed_ui.py"
   ],
   "changed_files": [
+    "src/vortex/speed_ui.py"
+  ],
+  "no_edit_files": [
     "src/vortex/banner_state.py",
     "src/vortex/banner_script.py",
     "src/vortex/banner_ui.py",
     "src/vortex/ui_model_style.py",
-    "src/vortex/ui.py",
-    "src/vortex/speed_ui.py"
+    "src/vortex/ui.py"
   ],
-  "no_edit_files": [],
   "entry_points": [
     "src.vortex.ui",
     "src.vortex.ui:UI_PAGE",
@@ -167,6 +168,22 @@
     "src.vortex.banner_ui:BANNER_CSS",
     "src.vortex.banner_ui:banner"
   ],
+  "externals": [
+    {
+      "id": "external:brew-info-formulae",
+      "probe": "brew info --json=v2 --formula incoai/tap/splash ddalcu/mlx-serve/mlx-serve youssofal/mtplx/mtplx llama.cpp",
+      "capture": "captures/brew-info-formulae.json",
+      "notes": "Live, 2026-12-27; fields trimmed."
+    },
+    {
+      "id": "external:brew-info-omlx",
+      "probe": "brew info --json=v2 --cask omlx",
+      "capture": "captures/brew-info-omlx.json",
+      "notes": "Live, 2026-12-27; fields trimmed. oMLX was installed by hand, so `installed` is null and the current version is read from the app."
+    }
+  ],
+  "test_mapping": {},
+  "smoke_checks": {},
   "modules": {
     "src/vortex/banner_state.py": {
       "exports": [
@@ -185,22 +202,6 @@
       ]
     }
   },
-  "externals": [
-    {
-      "id": "external:brew-info-formulae",
-      "probe": "brew info --json=v2 --formula incoai/tap/splash ddalcu/mlx-serve/mlx-serve youssofal/mtplx/mtplx llama.cpp",
-      "capture": "captures/brew-info-formulae.json",
-      "notes": "Live, 2026-12-27; fields trimmed."
-    },
-    {
-      "id": "external:brew-info-omlx",
-      "probe": "brew info --json=v2 --cask omlx",
-      "capture": "captures/brew-info-omlx.json",
-      "notes": "Live, 2026-12-27; fields trimmed. oMLX was installed by hand, so `installed` is null and the current version is read from the app."
-    }
-  ],
-  "test_mapping": {},
-  "smoke_checks": {},
   "routes": [
     {
       "id": "route:GET /",
