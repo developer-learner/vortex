@@ -4,7 +4,7 @@ MODEL_CELLS_CSS: str = r"""main { max-width: 1600px; }
 #modelhead th, #rows td { padding: 8px 7px; }
 #modelhead th { white-space: nowrap; letter-spacing: 0.03em; }
 #rows td { font-size: 13px; }
-#rows td.model { min-width: 230px; }
+#rows td.model { min-width: 190px; }
 #rows .badge + .badge { margin-left: 4px; }
 .name { display: flex; align-items: baseline; }
 .name .status-dot { flex: none; margin-right: 10px; }
