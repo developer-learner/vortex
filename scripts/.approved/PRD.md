@@ -995,3 +995,8 @@ Like a car's speedometer: the speed of a model while it works, and its true aver
 - **AC-129:** WHEN the switch is set to Test Speed, THE SYSTEM SHALL stop measuring and keep the averages; WHEN it is set to Live Speed, it SHALL measure from that moment, also in the middle of an answer. An answer measured only in part SHALL not enter the averages. Measuring starts on.
 - **AC-130:** WHILE the switch is on Live Speed, the Speed page SHALL show one table with, per model that is loaded, answering or measured, the speed now, today, 7 days, all time, sharing and the wait for the first word.
 - **AC-131:** THE Speed page SHALL have one switch, at the top right, between Test Speed and Live Speed. WHILE it is on Test Speed the page SHALL show the speed test as before.
+
+## One banner on every page (v92)
+
+- **AC-132:** EVERY Vortex page SHALL have the same banner, in the same place and as wide as the page: the name, the tabs Models and Speed with the open one marked, the number of models loaded with the memory in use, Restart and Stop. It SHALL stay in view while the page scrolls.
+- **AC-133:** Restart and Stop SHALL work the same on every page and ask first. IF one fails, the banner SHALL say so. WHILE Vortex does not answer, the banner SHALL say that it is not running.

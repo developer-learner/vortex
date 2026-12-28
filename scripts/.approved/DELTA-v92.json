@@ -1,0 +1,72 @@
+{
+  "changed_contract_ids": [
+    "src.vortex.banner_script",
+    "src.vortex.banner_script:BANNER_SCRIPT",
+    "src.vortex.banner_state",
+    "src.vortex.banner_state:BANNER_STATE_JS",
+    "src.vortex.banner_ui",
+    "src.vortex.banner_ui:BANNER_CSS",
+    "src.vortex.banner_ui:banner",
+    "src.vortex.engine_ui:ENGINE_SECTION"
+  ],
+  "changed_tests": [
+    "tests/test_banner_on_models.py::test_the_models_page_has_the_shared_banner_once",
+    "tests/test_banner_on_models.py::test_the_models_page_is_as_wide_as_the_banner",
+    "tests/test_banner_on_speed.py::test_the_speed_page_has_the_shared_banner_once",
+    "tests/test_banner_on_speed.py::test_the_speed_page_is_as_wide_as_the_banner",
+    "tests/test_banner_script.py::test_a_restart_that_fails_says_so",
+    "tests/test_banner_script.py::test_both_buttons_are_wired",
+    "tests/test_banner_script.py::test_restart_waits_for_the_new_vortex_and_loads_the_page_again",
+    "tests/test_banner_script.py::test_stop_and_restart_ask_first",
+    "tests/test_banner_script.py::test_stop_stops_and_a_failure_is_shown",
+    "tests/test_banner_state.py::test_the_banner_says_what_is_loaded",
+    "tests/test_banner_state.py::test_the_banner_says_when_vortex_is_gone",
+    "tests/test_banner_state.py::test_the_words_for_a_missing_vortex_are_there",
+    "tests/test_banner_ui.py::test_only_the_open_tab_differs",
+    "tests/test_banner_ui.py::test_the_banner_stays_in_view_and_never_shifts",
+    "tests/test_models_table_fits.py::test_the_cells_leave_room_for_the_last_column"
+  ],
+  "retired_tests": [],
+  "verdict_only_tests": [],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/vortex/banner_state.py",
+    "src/vortex/banner_script.py",
+    "src/vortex/banner_ui.py",
+    "src/vortex/ui_model_style.py",
+    "src/vortex/ui.py",
+    "src/vortex/speed_ui.py"
+  ],
+  "inventory_files": [
+    "src/vortex/banner_state.py",
+    "src/vortex/banner_script.py",
+    "src/vortex/banner_ui.py",
+    "src/vortex/ui_model_style.py",
+    "src/vortex/ui.py",
+    "src/vortex/speed_ui.py"
+  ],
+  "file_rules": {
+    "smoke_checks": {},
+    "no_edit_files": {},
+    "prototype_refs": {},
+    "modules": {
+      "src/vortex/banner_state.py": {
+        "exports": [
+          "BANNER_STATE_JS"
+        ]
+      },
+      "src/vortex/banner_script.py": {
+        "exports": [
+          "BANNER_SCRIPT"
+        ]
+      },
+      "src/vortex/banner_ui.py": {
+        "exports": [
+          "BANNER_CSS",
+          "banner"
+        ]
+      }
+    }
+  }
+}
