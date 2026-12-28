@@ -4,6 +4,7 @@ Polls /api/speed every 2 s; the operator ticks up to 3 models and starts one
 run. No external resources — everything is inline.
 """
 
+from .banner_ui import BANNER_CSS, banner
 from .live_page import LIVE_PAGE_JS
 from .live_script import LIVE_JS
 from .live_switch import LIVE_SWITCH_JS
@@ -25,14 +26,7 @@ SPEED_PAGE: str = """<!DOCTYPE html>
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--fg);
   font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-header { padding: 14px 20px; border-bottom: 1px solid var(--line);
-  display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-header h1 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: 0.02em; }
-header .sub { color: var(--dim); font-size: 12px; }
-nav { display: flex; gap: 4px; margin-left: 18px; }
-nav a { color: var(--dim); text-decoration: none; padding: 4px 10px; border-radius: 4px; font-size: 13px; }
-nav a.on { color: var(--fg); background: var(--panel); border: 1px solid var(--line); }
-main { padding: 16px 20px 40px; max-width: 1280px; margin: 0 auto; }
+main { padding: 16px 20px 40px; max-width: 1600px; margin: 0 auto; }
 .banner { display: none; margin-bottom: 14px; padding: 8px 14px; border: 1px solid var(--warn);
   border-radius: 6px; color: var(--warn); background: rgba(210, 153, 34, 0.08); font-size: 13px; }
 .error { display: none; margin-bottom: 14px; padding: 8px 14px; border: 1px solid var(--danger);
@@ -86,7 +80,7 @@ button.primary { border-color: var(--ok); color: var(--ok); padding: 5px 14px; }
 .method b { color: var(--warn); font-weight: 400; }
 footer { padding: 12px 20px; border-top: 1px solid var(--line); color: var(--dim);
   font-size: 11px; text-align: center; }
-""" + LIVE_CSS + """</style>
+""" + BANNER_CSS + LIVE_CSS + """</style>
 </head>
 <body>
 <header>
@@ -136,7 +130,7 @@ footer { padding: 12px 20px; border-top: 1px solid var(--line); color: var(--dim
     out wrong and the coder slows down.</b>
   </div>
   </div>
-</main>
+""" + banner("/speed") + """</main>
 <footer>served by the daemon · results kept across restarts · click a column header to sort ▲/▼</footer>
 <script>
 var picked = [];
