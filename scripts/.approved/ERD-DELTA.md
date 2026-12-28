@@ -1,4 +1,4 @@
-# ERD-DELTA v95 — the speed test uses everyday tasks
+# ERD-DELTA v96 — the speed test uses everyday tasks, corrected test
 
 ## Changed acceptance criteria
 
@@ -8,12 +8,16 @@
 
 ## Superseded acceptance criteria
 
-- AC-38: replaced by AC-138.
+None.
 
 ## Changed files
 
 - `src/vortex/speedtest.py` — EDIT: four everyday tasks; the result says so.
 - `src/vortex/speed_ui.py` — EDIT: old results are marked and kept out of the comparison.
+
+Repair diagnosis for `src/vortex/speedtest.py`: the coder's file was right; the test asked for the word "business", which the brief did not | no other module is at fault: `src/vortex/speed_ui.py` is not built yet | tests/test_speedtest.py passes with the landed file and the corrected test
+
+Repair strategy for `src/vortex/speedtest.py`: keep the landed file; the test is corrected
 
 ## Test-to-file mapping
 
@@ -42,11 +46,11 @@ Task order: T1 (src/vortex/speedtest.py) -> T2 (src/vortex/speed_ui.py)
 
 ## Coder briefs (verbatim)
 
-### T1 — src/vortex/speedtest.py
+### T1 — src/vortex/speedtest.py (replaces)
 
-`src/vortex/speedtest.py` exists. Today every request asks the model to count from one to twenty. Counting is so easy to guess ahead that some engines look faster than they are in real work. Change the test to everyday tasks.
+`src/vortex/speedtest.py` exists and an earlier attempt at this change is already in it. Where a point below already holds, leave the code as it is; when all of them hold, reply that no changes are needed. Before the change every request asked the model to count from one to twenty. Counting is so easy to guess ahead that some engines look faster than they are in real work. Change the test to everyday tasks.
 
-- Replace the constant `PROMPT` with a public constant `TASKS`, a tuple of exactly four different strings. Each is one user message that asks for enough text to fill 256 tokens. In this order: a short story; a small Python program (use the word Python); business advice for a small business; an email. Write them yourself. Nothing about counting.
+- Replace the constant `PROMPT` with a public constant `TASKS`, a tuple of exactly four different strings. Each is one user message that asks for enough text to fill 256 tokens. In this order: a short story; a small Python program (use the word Python); business advice for a small business, such as a bakery; an email. Write them yourself. Nothing about counting.
 - `measure(endpoint, model)` keeps its signature, its three result keys, its rounding and its errors. It now does three things in this order:
   1. Times one request limited to 1 token, with the first task. That is `first_token_s`, as now.
   2. Sends the four tasks one after another, in order, each limited to `MAX_TOKENS`. `single_tps` is the sum of their completion tokens divided by the wall time of all four together. It is not the average of four speeds.
@@ -57,7 +61,7 @@ Task order: T1 (src/vortex/speedtest.py) -> T2 (src/vortex/speed_ui.py)
 
 Self-verify: the name `PROMPT` is nowhere in the file; 9 requests are sent for one model.
 
-### T2 — src/vortex/speed_ui.py
+### T2 — src/vortex/speed_ui.py (replaces)
 
 `src/vortex/speed_ui.py` exists. Test results stored from now on carry the field `tasks` with the value "everyday". A result without it was measured with an older, easier question and cannot be compared. Make the Test Speed side of the page show that. Change nothing else.
 

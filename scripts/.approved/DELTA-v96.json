@@ -1,0 +1,24 @@
+{
+  "changed_contract_ids": [],
+  "changed_tests": [
+    "tests/test_speedtest.py::test_the_tasks_are_everyday_work_not_counting"
+  ],
+  "retired_tests": [],
+  "verdict_only_tests": [],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/vortex/speedtest.py",
+    "src/vortex/speed_ui.py"
+  ],
+  "inventory_files": [
+    "src/vortex/speedtest.py",
+    "src/vortex/speed_ui.py"
+  ],
+  "file_rules": {
+    "smoke_checks": {},
+    "no_edit_files": {},
+    "prototype_refs": {},
+    "modules": {}
+  }
+}

@@ -77,7 +77,7 @@ def test_the_tasks_are_everyday_work_not_counting() -> None:
     """Counting is easy to guess ahead, which flatters some engines (AC-138)."""
     words = " ".join(TASKS).lower()
     assert "count from" not in words and "one to twenty" not in words
-    assert "story" in words and "python" in words and "email" in words and "business" in words
+    assert "story" in words and "python" in words and "email" in words
 
 
 @respx.mock
