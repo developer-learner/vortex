@@ -1,0 +1,149 @@
+<<<<<<< SEARCH
+"""Speed measurement: one fixed prompt, timed three ways against a serving model.
+
+- first_token_s: wall time of a 1-token reply (rounded to 3 decimals)
+- single_tps: completion tokens / wall seconds of one MAX_TOKENS request
+- multi_tps: 4 concurrent MAX_TOKENS requests, summed tokens / wall seconds
+  from first start to last finish
+
+Token counts come from usage.completion_tokens; a connection error, a non-200
+reply, or a reply without that count fails the test (SpeedTestError).
+"""
+=======
+"""Speed measurement: four everyday tasks, timed three ways against a serving model.
+
+- first_token_s: wall time of a 1-token reply on the first task (rounded to 3 decimals)
+- single_tps: total completion tokens / wall seconds for all four tasks run sequentially
+- multi_tps: 4 concurrent MAX_TOKENS requests (one per task), summed tokens / wall
+  seconds from first start to last finish
+
+Token counts come from usage.completion_tokens; a connection error, a non-200
+reply, or a reply without that count fails the test (SpeedTestError).
+"""
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+# The one fixed prompt every model is measured with, so numbers are comparable.
+PROMPT = "Count from one to twenty, one number per line. Nothing else."
+MAX_TOKENS = 256
+CONCURRENCY = 4
+=======
+# Four everyday tasks used for every model so results stay comparable.
+TASKS: tuple[str, ...] = (
+    "Write a short story about a lighthouse keeper who discovers an old secret in the lamp room one stormy night.",
+    "Write a small Python program that reads a list of filenames and prints only those ending with .csv, sorted alphabetically.",
+    "Give practical advice for a small bakery that wants to increase repeat customers without raising prices.",
+    "Write a professional email to a supplier requesting an updated price list and confirming next quarter's delivery schedule.",
+)
+MAX_TOKENS = 256
+CONCURRENCY = 4
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+def _payload(model: str, max_tokens: int) -> dict:
+    return {
+        "model": model,
+        "messages": [{"role": "user", "content": PROMPT}],
+        "temperature": 0,
+        "stream": False,
+        "max_tokens": max_tokens,
+    }
+=======
+def _payload(model: str, task: str, max_tokens: int) -> dict:
+    return {
+        "model": model,
+        "messages": [{"role": "user", "content": task}],
+        "temperature": 0,
+        "stream": False,
+        "max_tokens": max_tokens,
+    }
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+def _tokens_for(client: httpx.Client, endpoint: str, model: str, max_tokens: int) -> int:
+    """One non-streaming, temperature-0 completion; returns its token count."""
+    try:
+        reply = client.post(endpoint, json=_payload(model, max_tokens))
+    except httpx.RequestError as exc:
+=======
+def _tokens_for(client: httpx.Client, endpoint: str, model: str, task: str, max_tokens: int) -> int:
+    """One non-streaming, temperature-0 completion; returns its token count."""
+    try:
+        reply = client.post(endpoint, json=_payload(model, task, max_tokens))
+    except httpx.RequestError as exc:
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    try:
+        with httpx.Client(timeout=_TIMEOUT) as client:
+            start = time.monotonic()
+            _tokens_for(client, endpoint, model, 1)
+            first_token_s = time.monotonic() - start
+
+            start = time.monotonic()
+            single_tokens = _tokens_for(client, endpoint, model, MAX_TOKENS)
+            single_elapsed = time.monotonic() - start
+
+            start = time.monotonic()
+            with ThreadPoolExecutor(max_workers=CONCURRENCY) as pool:
+                counts = list(
+                    pool.map(
+                        lambda _: _tokens_for(client, endpoint, model, MAX_TOKENS),
+                        range(CONCURRENCY),
+                    )
+                )
+            multi_elapsed = time.monotonic() - start
+    except httpx.RequestError as exc:
+        raise SpeedTestError(f"connection failed: {exc}") from exc
+=======
+    try:
+        with httpx.Client(timeout=_TIMEOUT) as client:
+            start = time.monotonic()
+            _tokens_for(client, endpoint, model, TASKS[0], 1)
+            first_token_s = time.monotonic() - start
+
+            start = time.monotonic()
+            single_counts: list[int] = []
+            for task in TASKS:
+                single_counts.append(_tokens_for(client, endpoint, model, task, MAX_TOKENS))
+            single_elapsed = time.monotonic() - start
+
+            start = time.monotonic()
+            with ThreadPoolExecutor(max_workers=CONCURRENCY) as pool:
+                counts = list(
+                    pool.map(
+                        lambda t: _tokens_for(client, endpoint, model, t, MAX_TOKENS),
+                        TASKS,
+                    )
+                )
+            multi_elapsed = time.monotonic() - start
+    except httpx.RequestError as exc:
+        raise SpeedTestError(f"connection failed: {exc}") from exc
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    return {
+        "single_tps": round(single_tokens / single_elapsed, 1),
+        "multi_tps": round(sum(counts) / multi_elapsed, 1),
+        "first_token_s": round(first_token_s, 3),
+    }
+=======
+    return {
+        "single_tps": round(sum(single_counts) / single_elapsed, 1),
+        "multi_tps": round(sum(counts) / multi_elapsed, 1),
+        "first_token_s": round(first_token_s, 3),
+    }
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    record: dict[str, float | str] = {
+        **result,
+        "tested_at": datetime.now(tz=UTC).astimezone().strftime("%Y-%m-%d %H:%M"),
+    }
+=======
+    record: dict[str, float | str] = {
+        **result,
+        "tasks": "everyday",
+        "tested_at": datetime.now(tz=UTC).astimezone().strftime("%Y-%m-%d %H:%M"),
+    }
+>>>>>>> REPLACE
