@@ -1,0 +1,148 @@
+<<<<<<< SEARCH
+from .manager import BusyError, Manager, MemoryConflict
+=======
+from .live_client import MeteredClient
+from .live_routes import register_live_routes
+from .live_speed import LiveSpeed
+from .manager import BusyError, Manager, MemoryConflict
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+from .speed_routes import register_speed_routes
+=======
+from .speed_averages import SpeedAverages
+from .speed_routes import register_speed_routes
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    engine_updates: EngineUpdates | None = None,
+) -> FastAPI:
+=======
+    engine_updates: EngineUpdates | None = None,
+    live_speed_path: Path | None = None,
+) -> FastAPI:
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        history_path = history_path or _REPO_ROOT / "data/model-history.json"
+=======
+        history_path = history_path or _REPO_ROOT / "data/model-history.json"
+        live_speed_path = live_speed_path or _REPO_ROOT / "data/live-speed.json"
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    history = ModelHistory(history_path)
+=======
+    history = ModelHistory(history_path)
+    live = LiveSpeed(SpeedAverages(live_speed_path))
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+            residency.stop()
+=======
+            residency.stop()
+            live.averages.save()
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+                    client = httpx.AsyncClient(timeout=httpx.Timeout(300.0))
+                    try:
+                        upstream_request = client.build_request(
+=======
+                    client = MeteredClient(live.begin(entry.public_id))
+                    try:
+                        upstream_request = client.build_request(
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+                            async for chunk in upstream.aiter_bytes():
+                                yield chunk
+                        finally:
+                            await upstream.aclose()
+                            await client.aclose()
+=======
+                            async for chunk in upstream.aiter_bytes():
+                                client.meter.feed(chunk)
+                                yield chunk
+                        finally:
+                            await upstream.aclose()
+                            await client.aclose()
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+                    async with httpx.AsyncClient(timeout=httpx.Timeout(300.0)) as client:
+                        try:
+                            upstream = await client.post(
+                                entry.chat_endpoint,
+                                json=forwarded,
+                                headers={"Content-Type": "application/json"},
+                            )
+                        except httpx.ReadTimeout:
+                            return failure(504, "model_too_slow", "The model took too long to answer.", "upstream read timeout")
+                        except httpx.RequestError:
+                            return None
+=======
+                    async with MeteredClient(live.begin(entry.public_id)) as client:
+                        try:
+                            upstream = await client.post(
+                                entry.chat_endpoint,
+                                json=forwarded,
+                                headers={"Content-Type": "application/json"},
+                            )
+                        except httpx.ReadTimeout:
+                            return failure(504, "model_too_slow", "The model took too long to answer.", "upstream read timeout")
+                        except httpx.RequestError:
+                            return None
+                        client.meter.whole(upstream.content)
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+            client = httpx.AsyncClient(timeout=httpx.Timeout(300.0))
+            try:
+                upstream_request = client.build_request(
+                    "POST", entry.chat_endpoint, json=forwarded
+                )
+                upstream = await client.send(upstream_request, stream=True)
+=======
+            client = MeteredClient(live.begin(entry.public_id))
+            try:
+                upstream_request = client.build_request(
+                    "POST", entry.chat_endpoint, json=forwarded
+                )
+                upstream = await client.send(upstream_request, stream=True)
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+                    async for chunk in upstream.aiter_bytes():
+                        yield chunk
+                finally:
+                    await upstream.aclose()
+                    await client.aclose()
+=======
+                    async for chunk in upstream.aiter_bytes():
+                        client.meter.feed(chunk)
+                        yield chunk
+                finally:
+                    await upstream.aclose()
+                    await client.aclose()
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        try:
+            async with httpx.AsyncClient(timeout=httpx.Timeout(300.0)) as client:
+                upstream = await client.post(entry.chat_endpoint, json=forwarded, headers={"Content-Type": "application/json"})
+        except httpx.RequestError as exc:
+=======
+        try:
+            async with MeteredClient(live.begin(entry.public_id)) as client:
+                upstream = await client.post(entry.chat_endpoint, json=forwarded, headers={"Content-Type": "application/json"})
+                client.meter.whole(upstream.content)
+        except httpx.RequestError as exc:
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    register_engine_routes(app, manager, engine_updates or EngineUpdates(engine_users(manager)))
+=======
+    register_live_routes(app, catalog, live, lambda: {e.public_id for e in manager.client_ready()})
+    register_engine_routes(app, manager, engine_updates or EngineUpdates(engine_users(manager)))
+>>>>>>> REPLACE

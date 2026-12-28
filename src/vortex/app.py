@@ -41,6 +41,9 @@ from .lifecycle import (
     as_pid,
     log_stale_sidecars,
 )
+from .live_client import MeteredClient
+from .live_routes import register_live_routes
+from .live_speed import LiveSpeed
 from .manager import BusyError, Manager, MemoryConflict
 from .memory import (
     estimate_ram_total_gb,
@@ -55,6 +58,7 @@ from .mtplx_packs import discover_all_models
 from .operations import OperationStore
 from .residency import Residency
 from .restart import spawn_relauncher
+from .speed_averages import SpeedAverages
 from .speed_routes import register_speed_routes
 from .ui import UI_PAGE
 
@@ -74,13 +78,16 @@ def build_app(
     speed_results_path: Path | None = None,
     history_path: Path | None = None,
     engine_updates: EngineUpdates | None = None,
+    live_speed_path: Path | None = None,
 ) -> FastAPI:
     if catalog is None:
         local_catalog_path = local_catalog_path or _REPO_ROOT / "config/catalog.local.json"
         catalog = load_catalog(_REPO_ROOT / "config/catalog.json", local_path=local_catalog_path)
         history_path = history_path or _REPO_ROOT / "data/model-history.json"
+        live_speed_path = live_speed_path or _REPO_ROOT / "data/live-speed.json"
 
     history = ModelHistory(history_path)
+    live = LiveSpeed(SpeedAverages(live_speed_path))
 
     def _persist() -> None:
         history.note(e.public_id for e in catalog.entries)
@@ -131,6 +138,7 @@ def build_app(
             yield
         finally:
             residency.stop()
+            live.averages.save()
 
     app = FastAPI(title="Vortex", version="0.1.0", lifespan=lifespan)
 
@@ -196,7 +204,7 @@ def build_app(
             ) -> Response | tuple[int, bytes, str] | str | None:
                 forwarded = {**request_body, "model": entry.upstream_alias or entry.public_id}
                 if stream_flag:
-                    client = httpx.AsyncClient(timeout=httpx.Timeout(300.0))
+                    client = MeteredClient(live.begin(entry.public_id))
                     try:
                         upstream_request = client.build_request(
                             "POST", entry.chat_endpoint, json=forwarded
@@ -225,6 +233,7 @@ def build_app(
                     async def passthrough() -> AsyncIterator[bytes]:
                         try:
                             async for chunk in upstream.aiter_bytes():
+                                client.meter.feed(chunk)
                                 yield chunk
                         finally:
                             await upstream.aclose()
@@ -240,7 +249,7 @@ def build_app(
                         },
                     )
                 else:
-                    async with httpx.AsyncClient(timeout=httpx.Timeout(300.0)) as client:
+                    async with MeteredClient(live.begin(entry.public_id)) as client:
                         try:
                             upstream = await client.post(
                                 entry.chat_endpoint,
@@ -251,6 +260,7 @@ def build_app(
                             return failure(504, "model_too_slow", "The model took too long to answer.", "upstream read timeout")
                         except httpx.RequestError:
                             return None
+                        client.meter.whole(upstream.content)
                     if upstream.status_code != 200:
                         return (upstream.status_code, upstream.content, upstream.headers.get("content-type", "application/json"))
                     try:
@@ -304,7 +314,7 @@ def build_app(
             # Open the upstream and inspect its status BEFORE returning a 200
             # event-stream: an upstream rejection (404/503) must reach the client
             # as that status, not as a successful-looking SSE body.
-            client = httpx.AsyncClient(timeout=httpx.Timeout(300.0))
+            client = MeteredClient(live.begin(entry.public_id))
             try:
                 upstream_request = client.build_request(
                     "POST", entry.chat_endpoint, json=forwarded
@@ -330,6 +340,7 @@ def build_app(
             async def passthrough() -> AsyncIterator[bytes]:
                 try:
                     async for chunk in upstream.aiter_bytes():
+                        client.meter.feed(chunk)
                         yield chunk
                 finally:
                     await upstream.aclose()
@@ -342,8 +353,9 @@ def build_app(
             )
 
         try:
-            async with httpx.AsyncClient(timeout=httpx.Timeout(300.0)) as client:
+            async with MeteredClient(live.begin(entry.public_id)) as client:
                 upstream = await client.post(entry.chat_endpoint, json=forwarded, headers={"Content-Type": "application/json"})
+                client.meter.whole(upstream.content)
         except httpx.RequestError as exc:
             return failure(502, "model_failed", "The model could not be reached.", f"upstream connection failed: {exc}")
         if upstream.status_code == 200:
@@ -556,6 +568,7 @@ def build_app(
     register_speed_routes(
         app, catalog, manager, ops, speed_results_path or _REPO_ROOT / "data/speed-results.json"
     )
+    register_live_routes(app, catalog, live, lambda: {e.public_id for e in manager.client_ready()})
     register_engine_routes(app, manager, engine_updates or EngineUpdates(engine_users(manager)))
 
     return app
