@@ -1,8 +1,8 @@
-# ERD-DELTA v97 — the speed test uses everyday tasks, correct speed_ui.py
+# ERD-DELTA v98 — the Test Speed table sorts again
 
 ## Changed acceptance criteria
 
-- AC-140: old results are marked and not compared.
+- AC-140: old results are marked and not compared, also when sorting.
 
 ## Superseded acceptance criteria
 
@@ -10,9 +10,9 @@ None.
 
 ## Changed files
 
-- `src/vortex/speed_ui.py` — EDIT: the script runs; one scale for all bars.
+- `src/vortex/speed_ui.py` — EDIT: the table hears a click on its own head; dimmed cells keep their background.
 
-Repair diagnosis for `src/vortex/speed_ui.py`: escaped double quotes in the three speed cells lose their backslash in the Python text, so the browser reports a syntax error; the build machine has no node and could not see it | no other module is at fault: `src/vortex/speedtest.py` passes all its tests | tests/test_speed_everyday.py and tests/test_live_page.py pass on the Mac, where node runs the page
+Repair diagnosis for `src/vortex/speed_ui.py`: since the Live Speed table (v90) stands first in the page, the listener on the first `thead` hears the wrong table; the stand-in page of the tests gave any `thead` and could not see it | no other module is at fault: the Live Speed table listens on its own id | a click in a real browser sorts the table, and tests/test_speed_everyday.py passes
 
 Repair strategy for `src/vortex/speed_ui.py`: keep the landed file and correct the two things in the brief
 
@@ -21,6 +21,8 @@ Repair strategy for `src/vortex/speed_ui.py`: keep the landed file and correct t
 * `tests/test_speed_everyday.py::test_the_page_explains_the_tasks_and_the_mark`
     -> `src/vortex/speed_ui.py`
 * `tests/test_speed_everyday.py::test_no_quote_ends_a_piece_of_the_table_too_early`
+    -> `src/vortex/speed_ui.py`
+* `tests/test_speed_everyday.py::test_a_click_on_the_test_tables_own_head_sorts_it`
     -> `src/vortex/speed_ui.py`
 * `tests/test_speed_everyday.py::test_bars_share_one_scale`
     -> `src/vortex/speed_ui.py`
@@ -39,9 +41,9 @@ Task order: T2 (src/vortex/speed_ui.py)
 
 ### T2 — src/vortex/speed_ui.py (replaces)
 
-`src/vortex/speed_ui.py` exists and is nearly right. Correct two things in the script function `render`; change nothing else.
+`src/vortex/speed_ui.py` exists and is nearly right. Correct two things; change nothing else.
 
-- The page's script does not run: the browser stops with a syntax error at the three speed cells. The script stands inside a Python text, and Python removes the backslash from an escaped double quote. The browser then sees a double quote that ends the JavaScript text in the middle of the tag. Write these three cells so that no backslash is needed, in the way the neighboring lines that write a `class` or `title` do it. The cells of an old result must still have the class `old`; a cell of any other row must not.
-- The bars of all rows share one scale, as before this change: the highest `single_tps` and the highest `multi_tps` among all results, old ones included. At the moment old results are left out of that maximum, so their bars are too long, or nearly empty when there is no new result. Leaving old results out is right only for the best picks.
+- A click on a column title of the Test Speed table does not sort it. The page has two tables. The script listens on the first `thead` of the page, and that one belongs to Live Speed, which stands first. Give the `thead` of the Test Speed table, the one with the `sortable` titles inside `testview`, the id `testhead`, and let the script listen on that element, found by its id. What happens on a click stays as it is.
+- In a row that is ticked, the background of the dimmed cells of an old result differs from the rest of the row, because `td.old` makes the whole cell see-through, background included. Dim only what stands in the cell: the numbers, and the bar inside `.bar`. The cell's own background stays like its neighbors'. The class `old` stays on the cell, and the numbers must stay readable.
 
-Self-verify: there is no backslash followed by a double quote in the lines you changed, and each piece of JavaScript text there begins and ends with the same kind of quote.
+Self-verify: `testhead` occurs once in the HTML and once in the script; the script no longer looks for an element by the bare name `thead`.

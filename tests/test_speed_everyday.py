@@ -27,7 +27,7 @@ def show(rows: list[dict], sort: str = "") -> dict:
     script = SPEED_PAGE.split("<script>")[1].split("</script>")[0]
     place = stand_in.STAND_IN.replace("running: false, models: []", "running: false, models: ROWS")
     assert "models: ROWS" in place
-    click = (f"part('thead').on.click({{target: {{closest: function () {{ return "
+    click = (f"part('testhead').on.click({{target: {{closest: function () {{ return "
              f"{{getAttribute: function () {{ return '{sort}'; }}}}; }}}}}});" if sort else "")
     program = (f"var LIVE = {{on: false, models: []}}, ROWS = {json.dumps(rows)};{place}{script}\n"
                f"(async function () {{ await settle(); {click}"
@@ -53,6 +53,14 @@ def test_no_quote_ends_a_piece_of_the_table_too_early() -> None:
     text end in the middle of a tag: the whole script stops (AC-140)."""
     script = SPEED_PAGE.split("<script>")[1].split("</script>")[0]
     assert not re.search(r'"<[a-z]+ [a-z-]+="', script)
+
+
+def test_a_click_on_the_test_tables_own_head_sorts_it() -> None:
+    """The page has two tables; the click must be heard on the head of the Test
+    Speed table, not on the first head of the page, which is Live Speed (AC-140)."""
+    side = SPEED_PAGE[SPEED_PAGE.index('id="testview"'):]
+    assert SPEED_PAGE.count('<thead id="testhead">') == 1 and '<thead id="testhead">' in side
+    assert 'querySelector("thead")' not in SPEED_PAGE and 'getElementById("testhead")' in SPEED_PAGE
 
 
 @stand_in.with_node

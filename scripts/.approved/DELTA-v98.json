@@ -1,0 +1,32 @@
+{
+  "changed_contract_ids": [],
+  "changed_tests": [
+    "tests/test_speed_everyday.py::test_a_click_on_the_test_tables_own_head_sorts_it"
+  ],
+  "retired_tests": [],
+  "verdict_only_tests": [
+    "tests/test_speed_everyday.py::test_bars_share_one_scale",
+    "tests/test_speed_everyday.py::test_best_picks_use_new_results_only",
+    "tests/test_speed_everyday.py::test_no_quote_ends_a_piece_of_the_table_too_early",
+    "tests/test_speed_everyday.py::test_old_results_sort_after_new_ones_both_ways",
+    "tests/test_speed_everyday.py::test_only_old_results_are_marked",
+    "tests/test_speed_everyday.py::test_the_page_explains_the_tasks_and_the_mark"
+  ],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/vortex/speed_ui.py"
+  ],
+  "inventory_files": [
+    "src/vortex/speedtest.py",
+    "src/vortex/speed_ui.py"
+  ],
+  "file_rules": {
+    "smoke_checks": {},
+    "no_edit_files": [
+      "src/vortex/speedtest.py"
+    ],
+    "prototype_refs": {},
+    "modules": {}
+  }
+}
