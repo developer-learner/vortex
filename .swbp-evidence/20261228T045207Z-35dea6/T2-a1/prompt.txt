@@ -1,0 +1,136 @@
+
+### interface (src/vortex/speed_reader.py) — the whole file; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+"""Reads from a model's reply how much it wrote and how fast the engine says it was."""
+
+from __future__ import annotations
+
+import json
+from typing import NamedTuple
+
+
+class Said(NamedTuple):
+    """Zero means the reply did not say. `tokens` and `seconds` are the engine's own figures."""
+
+    chars: int = 0
+    tokens: float = 0.0
+    seconds: float = 0.0
+    ended: bool = False
+
+
+def _number(data: object, key: str) -> float:
+    value = data.get(key) if isinstance(data, dict) else None
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return 0.0
+    return max(float(value), 0.0)
+
+
+def _length(part: object) -> int:
+    """Characters written in a delta or a message: thinking, answer and tool calls."""
+    if isinstance(part, str):
+        return len(part)
+    if isinstance(part, list):
+        return sum(_length(item) for item in part)
+    if not isinstance(part, dict):
+        return 0
+    thinking = part.get("reasoning_content") or part.get("reasoning")
+    keys = ("content", "text", "tool_calls", "function", "arguments")
+    return _length(thinking) + sum(_length(part.get(key)) for key in keys)
+
+
+def read_reply(raw: bytes | str) -> Said:
+    """One JSON reply: a whole answer or one piece of a streamed answer."""
+    try:
+        data = json.loads(raw)
+    except (ValueError, RecursionError):
+        return Said()
+    if not isinstance(data, dict):
+        return Said()
+    listed = data.get("choices")
+    choices = [c for c in listed if isinstance(c, dict)] if isinstance(listed, list) else []
+    timings = data.get("timings")
+    seconds = _number(timings, "predicted_ms") / 1000
+    counted = _number(timings, "predicted_n") if seconds else 0.0
+    return Said(
+        chars=sum(_length(c.get("delta") or c.get("message")) for c in choices),
+        tokens=counted or _number(data.get("usage"), "completion_tokens"),
+        seconds=seconds if counted else 0.0,
+        ended=any(c.get("finish_reason") for c in choices),
+    )
+
+
+def read_line(line: bytes) -> Said:
+    """One line of a streamed answer; lines that carry no answer say nothing."""
+    if not line.startswith(b"data:"):
+        return Said()
+    body = line[5:].strip()
+    return Said(ended=True) if body.strip(b"[]") == b"DONE" else read_reply(body)
+```
+Create `src/vortex/speed_store.py` with exactly this content:
+```python
+"""Keeps the speeds measured on real work in one small file: counts and times, never text."""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+from pathlib import Path
+
+logger = logging.getLogger(__name__)
+
+# [tokens, seconds, answers, answers whose tokens were estimated]
+Total = list[float]
+# model -> "alone", "sharing", "wait" or a day such as "2026-12-28" -> total
+Totals = dict[str, dict[str, Total]]
+
+
+class SpeedStore:
+    def __init__(self, path: Path | None) -> None:
+        self._path = path
+
+    def load(self) -> tuple[bool, Totals]:
+        """The switch and the totals. A file that cannot be read is left as it is."""
+        if self._path is None or not self._path.exists():
+            return True, {}
+        try:
+            data = json.loads(self._path.read_text(encoding="utf-8"))
+            totals: Totals = {}
+            for model, kinds in data["models"].items():
+                totals[model] = {}
+                for kind, total in kinds.items():
+                    tokens, seconds, answers, guessed = (float(n) for n in total)
+                    totals[model][kind] = [tokens, seconds, answers, guessed]
+            return data["on"] is not False, totals
+        except (OSError, ValueError, TypeError, KeyError, AttributeError):
+            logger.exception("Could not read speeds from %s", self._path)
+            self._path = None
+            return True, {}
+
+    def save(self, on: bool, totals: Totals) -> None:
+        if self._path is None:
+            return
+        try:
+            self._path.parent.mkdir(parents=True, exist_ok=True)
+            temporary = self._path.with_suffix(".tmp")
+            temporary.write_text(json.dumps({"on": on, "models": totals}), encoding="utf-8")
+            os.replace(temporary, self._path)
+        except OSError:
+            logger.exception("Could not save speeds to %s", self._path)
+```
+
+Write EXACTLY one file: src/vortex/speed_store.py — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+Conventions for this Python file: type hints on every signature, never Any; stdlib logging for diagnostics (never print() as application logging; deliberate stdout/stderr at a CLI boundary is fine); pydantic for data shapes; domain errors get their own exception types, mapped to a transport error (e.g. HTTPException) only at the boundary; never a bare except; configuration from the environment, never a hardcoded secret.
+
+Reply with ONLY this, nothing before or after it:
+=== FILE: src/vortex/speed_store.py ===
+<the complete file content>
+=== END FILE ===
+Your reply's VERY FIRST line must be the === FILE: line — unless the brief
+cannot be done as written: then reply with exactly one line and nothing else,
+=== SPEC PROBLEM: <one sentence naming the problem> ===, which is always
+better than working around the brief and is never counted against you.
+Do not analyze,
+plan, or explain anything — every design decision is already made in the
+brief; transcribe it into working code immediately.
