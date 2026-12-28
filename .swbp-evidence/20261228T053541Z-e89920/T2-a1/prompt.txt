@@ -1,0 +1,102 @@
+
+### interface (src/vortex/banner_state.py) — the whole file; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+"""What the banner says on every page: the models loaded, the memory in use, an error."""
+
+__all__ = ["BANNER_STATE_JS"]
+
+BANNER_STATE_JS: str = """  function setError(msg) {
+    var box = document.getElementById("bannererror");
+    box.textContent = msg;
+    box.style.display = msg ? "block" : "none";
+  }
+
+  function showState() {
+    var el = document.getElementById("bannerstate");
+    fetch("/api/status")
+      .then(function (r) {
+        if (!r.ok) throw new Error("status " + r.status);
+        return r.json();
+      })
+      .then(function (s) {
+        var n = s.loaded.length;
+        el.className = n ? "state up" : "state";
+        el.textContent = (n === 0 ? "no model" : n === 1 ? "1 model" : n + " models") + " loaded · " +
+          Math.round(s.ram_used_gb) + " of " + Math.round(s.ram_total_gb) + " GB used";
+      })
+      .catch(function () {
+        el.className = "state off";
+        el.textContent = "Vortex is not running";
+      });
+  }
+
+  showState();
+  setInterval(showState, 2000);
+"""
+```
+Create `src/vortex/banner_script.py` with exactly this content:
+```python
+"""What the banner does on every page: Stop and Restart, and what it says."""
+
+from .banner_state import BANNER_STATE_JS
+
+__all__ = ["BANNER_SCRIPT"]
+
+BANNER_SCRIPT: str = """<script data-banner>
+(function () {
+""" + BANNER_STATE_JS + """
+  document.getElementById("stopvortex").addEventListener("click", function () {
+    setError("");
+    if (!confirm("Stop Vortex? This unloads all loaded models, freeing their RAM, and shuts down the server.")) return;
+    fetch("/api/shutdown", { method: "POST" })
+      .then(function (r) {
+        if (!r.ok) throw new Error("shutdown " + r.status);
+        showState();
+      })
+      .catch(function (e) { setError("Shutdown failed: " + e.message); });
+  });
+
+  document.getElementById("restartvortex").addEventListener("click", function () {
+    var btn = this;
+    setError("");
+    if (!confirm("Restart Vortex? This unloads all loaded models, freeing their RAM, then starts a clean server.")) return;
+    btn.disabled = true;
+    fetch("/api/restart", { method: "POST" })
+      .then(function (r) {
+        if (r.status === 409) throw new Error("a load or unload is in progress");
+        if (!r.ok) throw new Error("restart " + r.status);
+        waitForRestart(btn, 0, false);
+      })
+      .catch(function (e) { btn.disabled = false; setError("Restart failed: " + e.message); });
+  });
+  function waitForRestart(btn, tries, wentDown) {
+    if (tries > 90) { btn.disabled = false; setError("Restart failed: Vortex did not come back; check the daemon's logs"); return; }
+    setTimeout(function () {
+      fetch("/api/status")
+        .then(function (r) {
+          if (r.ok && (wentDown || tries >= 10)) { location.reload(); return; }
+          waitForRestart(btn, tries + 1, wentDown);
+        })
+        .catch(function () { waitForRestart(btn, tries + 1, true); });
+    }, 500);
+  }
+})();
+</script>
+"""
+```
+
+Write EXACTLY one file: src/vortex/banner_script.py — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+Conventions for this Python file: type hints on every signature, never Any; stdlib logging for diagnostics (never print() as application logging; deliberate stdout/stderr at a CLI boundary is fine); pydantic for data shapes; domain errors get their own exception types, mapped to a transport error (e.g. HTTPException) only at the boundary; never a bare except; configuration from the environment, never a hardcoded secret.
+
+Reply with ONLY this, nothing before or after it:
+=== FILE: src/vortex/banner_script.py ===
+<the complete file content>
+=== END FILE ===
+Your reply's VERY FIRST line must be the === FILE: line — unless the brief
+cannot be done as written: then reply with exactly one line and nothing else,
+=== SPEC PROBLEM: <one sentence naming the problem> ===, which is always
+better than working around the brief and is never counted against you.
+Do not analyze,
+plan, or explain anything — every design decision is already made in the
+brief; transcribe it into working code immediately.
