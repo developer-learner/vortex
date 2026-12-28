@@ -1,7 +1,7 @@
 """Styling and icon constants for the model cells UI."""
 
 MODEL_CELLS_CSS: str = r"""main { max-width: 1600px; }
-#modelhead th, #rows td { padding: 8px; }
+#modelhead th, #rows td { padding: 8px 7px; }
 #modelhead th { white-space: nowrap; letter-spacing: 0.03em; }
 #rows td { font-size: 13px; }
 #rows td.model { min-width: 230px; }
