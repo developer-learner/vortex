@@ -1,0 +1,5 @@
+<<<<<<< SEARCH
+td.old .val, td.old .bar .fill { opacity: 0.55; }
+=======
+td.old .val, td.old .bar .fill, td.old > td.cell { opacity: 0.55; }
+>>>>>>> REPLACE

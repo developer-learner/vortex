@@ -1,0 +1,23 @@
+<<<<<<< SEARCH
+  <table>
+    <thead>
+      <tr>
+        <th></th>
+=======
+  <table>
+    <thead id="testhead">
+      <tr>
+        <th></th>
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+document.querySelector("thead").addEventListener("click", function (e) {
+=======
+document.getElementById("testhead").addEventListener("click", function (e) {
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+td.old { opacity: 0.55; }
+=======
+td.old .val, td.old .bar .fill { opacity: 0.55; }
+>>>>>>> REPLACE

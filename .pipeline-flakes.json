@@ -1,0 +1,17 @@
+{
+  "nodes": {
+    "tests/test_engine_routes.py::test_loaded_and_starting_models_use_their_engine": [
+      {
+        "isolation_passes": 2,
+        "spec_version": 97
+      }
+    ],
+    "tests/test_serve.py::test_single_slot_load_in_flight_rejects_unload": [
+      {
+        "isolation_passes": 2,
+        "spec_version": 97
+      }
+    ]
+  },
+  "schema_version": 1
+}

@@ -787,3 +787,24 @@
 ## Results
 
   Full frozen TPM suite green against spec v94 (on-demand regression check, D-112). Feature built and validated. Existing tests: no regressions — 38 passed, 0 skipped, 0 known failing.
+
+## Results
+
+  Delta-mapped frozen tests green against spec v96 — feature done (verdict scope: mapped tests only, D-112). Feature built and validated. Existing tests: no regressions — 38 passed, 0 skipped, 0 known failing.
+
+## Results
+
+  SUCCESS WITH ACCEPTED FLAKE — not a clean run: tests/test_engine_routes.py::test_loaded_and_starting_models_use_their_engine, tests/test_serve.py::test_single_slot_load_in_flight_rejects_unload failed in the verdict run and passed on the re-runs, which is evidence of a flake, not proof (D-220). Delta-mapped frozen tests green against spec v97 — feature done (verdict scope: mapped tests only, D-112). Feature built and validated.
+WARNING (D-77): carried-forward node(s) failed in the full run — accepted as a flake on re-run evidence, not proven harmless (tests/test_engine_routes.py::test_loaded_and_starting_models_use_their_engine: 2/2 isolated passes; tests/test_serve.py::test_single_slot_load_in_flight_rejects_unload: 2/2 isolated passes; suite-order re-run green). Occurrences are tracked; the threshold routes a recurring test defect to the TPM. Existing tests: no regressions — 38 passed, 0 skipped, 0 known failing.
+
+## Results
+
+  Delta-mapped frozen tests green against spec v98 — feature done (verdict scope: mapped tests only, D-112). Feature built and validated. Existing tests: no regressions — 38 passed, 0 skipped, 0 known failing.
+
+## Results
+
+  Delta-mapped frozen tests green against spec v99 — feature done (verdict scope: mapped tests only, D-112). Feature built and validated. Existing tests: no regressions — 38 passed, 0 skipped, 0 known failing.
+
+## Results
+
+  Delta-mapped frozen tests green against spec v100 — feature done (verdict scope: mapped tests only, D-112). Feature built and validated. Existing tests: no regressions — 38 passed, 0 skipped, 0 known failing.

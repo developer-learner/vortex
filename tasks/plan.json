@@ -1,113 +1,36 @@
 {
-  "version": 1,
-  "erd_version": 94,
+  "version": 6,
+  "erd_version": 100,
   "tasks": [
     {
       "id": "T1",
-      "file": "src/vortex/thinking.py",
+      "file": "src/vortex/speedtest.py",
       "depends_on": [],
-      "brief": "Create `src/vortex/thinking.py`. Standard library only. Type every function; mypy checks this file. Two public names.\n\n`with_thinking(body: dict[str, object], on: bool) -> dict[str, object]` returns the request to send on. It never changes `body` or anything inside it.\n- The request already says something about thinking: return the same content, with nothing added. It says something when one of these fields is present and not None, at any value, also False or 0: `enable_thinking`, `reasoning_effort`, `reasoning`, `thinking`, `thinking_budget`, `thinking_token_budget`. The same names count inside `chat_template_kwargs`.\n- `chat_template_kwargs` that is neither an object nor None: return the same content, with nothing added.\n- Otherwise return a copy in which `chat_template_kwargs` also holds `enable_thinking`, set to `on`. Its other keys stay. If the field is missing or None, it becomes an object with only that key. When `on` is false, the copy also gets `thinking_budget` 0, at the top level, not inside.\n\n`class ThinkingStore` remembers what the user chose per model.\n- `__init__(self, path: Path | None)`: nothing is chosen at first. The file is a JSON object from model id to true or false. In this order:\n  1. `path` is None, or `path.exists()` is false: return. That is normal, not a fault: a later `switch` creates the file.\n  2. In one `try`, read it. If it is not an object, or a value is not a `bool`, raise `TypeError`. Then keep it.\n  3. One `except (OSError, ValueError, TypeError)`: log with `logger.exception`, keep nothing chosen, and set the kept path to None, so that this file is never written.\n- `is_on(self, public_id: str, engine: str) -> bool`: what the user chose; if nothing, False for the engines `mlx-serve` and `mlx-dspark`, which do not think unless asked, and True for any other.\n- `switch(self, public_id: str, on: bool) -> None`: keep the choice, then save, unless the kept path is None. Hold a `threading.Lock` for both. Save with sorted keys, make the folder if needed, write to a temporary file beside it and move that into place with `os.replace`, as `src/vortex/model_history.py` does. Log an `OSError` with `logger.exception`; do not raise it. Do not clean up the temporary file. Lint refuses `except` with only `pass`, a caught exception with an unused name, and `ValueError` for a wrong type.",
-      "contracts": [
-        "src.vortex.thinking",
-        "src.vortex.thinking:ThinkingStore",
-        "src.vortex.thinking:with_thinking"
-      ],
+      "brief": "`src/vortex/speedtest.py` exists and an earlier attempt at this change is already in it. Where a point below already holds, leave the code as it is; when all of them hold, reply that no changes are needed. Before the change every request asked the model to count from one to twenty. Counting is so easy to guess ahead that some engines look faster than they are in real work. Change the test to everyday tasks.\n\n- Replace the constant `PROMPT` with a public constant `TASKS`, a tuple of exactly four different strings. Each is one user message that asks for enough text to fill 256 tokens. In this order: a short story; a small Python program (use the word Python); business advice for a small business, such as a bakery; an email. Write them yourself. Nothing about counting.\n- `measure(endpoint, model)` keeps its signature, its three result keys, its rounding and its errors. It now does three things in this order:\n  1. Times one request limited to 1 token, with the first task. That is `first_token_s`, as now.\n  2. Sends the four tasks one after another, in order, each limited to `MAX_TOKENS`. `single_tps` is the sum of their completion tokens divided by the wall time of all four together. It is not the average of four speeds.\n  3. Sends the same four tasks at the same time, one request per task, each limited to `MAX_TOKENS`. `multi_tps` is worked out as now.\n- Every request still has one user message, temperature 0 and no streaming. The helpers that build and send a request need to be told which task to ask.\n- `save_result` also puts the field `tasks` with the value \"everyday\" in the stored and returned record, beside `tested_at`. `load_results` stays as it is: a record without `tasks` is an old one and is left alone.\n- `MAX_TOKENS` stays 256 and `CONCURRENCY` stays 4. Bring the text at the top of the file and the comment on the prompt in line with the new behavior.\n\nSelf-verify: the name `PROMPT` is nowhere in the file; 9 requests are sent for one model.",
+      "contracts": [],
       "tests": [
-        "tests/test_thinking.py::test_a_choice_survives_a_restart",
-        "tests/test_thinking.py::test_a_file_that_cannot_be_read_is_left_alone",
-        "tests/test_thinking.py::test_an_empty_field_says_nothing",
-        "tests/test_thinking.py::test_empty_template_settings_say_nothing",
-        "tests/test_thinking.py::test_engines_that_do_not_think_unasked_start_off",
-        "tests/test_thinking.py::test_off_asks_the_model_not_to_think",
-        "tests/test_thinking.py::test_on_asks_the_model_to_think",
-        "tests/test_thinking.py::test_the_file_holds_only_what_was_chosen",
-        "tests/test_thinking.py::test_the_other_template_settings_stay",
-        "tests/test_thinking.py::test_the_request_that_says_something_itself_wins",
-        "tests/test_thinking.py::test_without_a_file_the_choice_still_works"
+        "tests/test_speedtest.py::test_a_saved_result_says_which_tasks_it_was_measured_with",
+        "tests/test_speedtest.py::test_measure_asks_everyday_tasks_one_by_one_then_together",
+        "tests/test_speedtest.py::test_one_at_a_time_is_all_tokens_over_all_time",
+        "tests/test_speedtest.py::test_the_tasks_are_everyday_work_not_counting"
       ]
     },
     {
       "id": "T2",
-      "file": "src/vortex/thinking_routes.py",
+      "file": "src/vortex/speed_ui.py",
       "depends_on": [
         "T1"
       ],
-      "brief": "Create `src/vortex/thinking_routes.py`, in the manner of `src/vortex/live_routes.py`.\n\n`register_thinking_routes(app: FastAPI, catalog: Catalog, thinking: ThinkingStore) -> None` adds one route to `app`: `POST /api/models/{public_id}/thinking`.\n- The request body is a pydantic model at module level with one required field `on` of type `StrictBool`, so that anything but true or false gets 422.\n- If `catalog.by_public_id(public_id)` finds nothing: `HTTPException` 404 with detail \"unknown\", and nothing is switched.\n- Otherwise call `thinking.switch` and answer with `public_id` and `thinking`, the state now: `thinking.is_on` of the `public_id` and the found entry's `engine`.\n\n`Catalog` comes from `.catalog`, `ThinkingStore` from `.thinking`. The route function returns `dict`.",
-      "contracts": [
-        "route:POST /api/models/{public_id}/thinking",
-        "src.vortex.thinking_routes",
-        "src.vortex.thinking_routes:register_thinking_routes"
-      ],
-      "tests": [
-        "tests/test_thinking_routes.py::test_an_unknown_model_is_refused",
-        "tests/test_thinking_routes.py::test_only_true_or_false_is_taken",
-        "tests/test_thinking_routes.py::test_the_switch_goes_off_and_on"
-      ]
-    },
-    {
-      "id": "T3",
-      "file": "src/vortex/app.py",
-      "depends_on": [
-        "T1",
-        "T2"
-      ],
-      "brief": "`src/vortex/app.py` exists and is right. Make only these edits; change nothing else.\n\n1. Import `ThinkingStore` and `with_thinking` from `.thinking`, and `register_thinking_routes` from `.thinking_routes`, after the import from `.speed_routes`.\n2. `build_app` gets one more argument at the end, after `live_speed_path`: `thinking_path`, of type `Path | None`, None by default.\n3. Where `live_speed_path` gets its standard value because no catalog was given, `thinking_path` gets one in the same way: `data/thinking.json` under `_REPO_ROOT`.\n4. After the line that makes `live`, make `thinking`, a `ThinkingStore` on `thinking_path`.\n5. A request is sent on in two places, each a line that begins with `forwarded = {**`: one inside `_try_candidate` (from `request_body`) and one for a named model (from `body`). In both, spread the result of `with_thinking` instead of the request itself, with `thinking.is_on` of that `entry`'s `public_id` and `engine`. `\"model\"` stays the last key, as now.\n6. In `catalog_view`, each row gets the key `\"thinking\"` with `thinking.is_on` of that model's `public_id` and `engine`, directly after the line that spreads `history.view`.\n7. Directly before the line `@app.get(\"/api/catalog\")`, call `register_thinking_routes` with `app`, `catalog` and `thinking`.",
+      "brief": "`src/vortex/speed_ui.py` exists and is nearly right. Correct one thing; change nothing else.\n\n- The time under \"First word\" of an old result must look as dim as its other two numbers. The style now has a part, `td.old > td.cell`, that never matches: `old` and `cell` stand on the same table cell, and a cell is never inside another cell. Remove that part.\n- In `render`, the first-word time stands directly in its table cell. Put the time, with its unit, in an inline element of its own inside the cell, with a new class name of your choice, for new and old results alike. A row without a result keeps its dash as it is.\n- Extend the rule that dims `td.old .val` so that it also dims that new element inside `td.old`. Do not make the table cell itself see-through: its background must stay like its neighbors'.\n\nSelf-verify: the new class name occurs in the style and in `render`; the first-word time of a new result has no rule that dims it.",
       "contracts": [],
       "tests": [
-        "tests/test_live_speed_api.py::test_a_finished_answer_counts_and_arrives_unchanged[False-auto]",
-        "tests/test_live_speed_api.py::test_a_finished_answer_counts_and_arrives_unchanged[False-m1]",
-        "tests/test_live_speed_api.py::test_a_finished_answer_counts_and_arrives_unchanged[True-auto]",
-        "tests/test_live_speed_api.py::test_a_finished_answer_counts_and_arrives_unchanged[True-m1]",
-        "tests/test_thinking_api.py::test_automatic_choice_uses_each_models_own_switch",
-        "tests/test_thinking_api.py::test_off_reaches_the_model_on_the_next_request",
-        "tests/test_thinking_api.py::test_the_apps_own_choice_reaches_the_model_unchanged",
-        "tests/test_thinking_api.py::test_the_list_shows_the_switch_and_a_restart_keeps_it"
-      ]
-    },
-    {
-      "id": "T4",
-      "file": "src/vortex/ui_thinking.py",
-      "depends_on": [
-        "T3"
-      ],
-      "brief": "Create `src/vortex/ui_thinking.py` with two string constants, `THINKING_CSS` and `THINKING_JS` (raw). No imports. A blank first line is fine. Both end with a line break: no `strip`.\n\n`THINKING_CSS` styles a switch: a button with class `tk` that holds an empty `<i>` (the track; `i::after` is the knob) and a `<span>` with the word. Colours only as `var(--name)`: ok, line, dim, fg, accent. Exactly these selectors, one space before each `{`:\n- `.tk` : inline-flex, centred, gap 6px, padding 3px 0, no border or background, 12px text in `--dim`.\n- `.tk i` : 28px by 16px, radius 8px, position relative, does not shrink, background `--line`, 1px inset line in `--dim`.\n- `.tk i::after` : empty content, absolute, left and top 3px, 10px round, background `--dim`, 0.15s transition on `left`.\n- `.tk span` : min-width 20px, left-aligned.\n- `.tk[aria-checked=true]` : text in `--fg`. Its `i`: background `--ok`, no inset line. Its `i::after`: left 15px, background `--fg`.\n- `.tk:hover:not(:disabled)` : text in `--accent`. Its `i`: a 1px outline in `--accent`, 1px away.\n- `.tk:focus-visible` : a 2px outline in `--accent`, 3px away, radius 4px.\n- `.tk:disabled` : opacity 0.4, cursor not-allowed.\n\n`THINKING_JS` goes among the functions of the page's script and uses its `esc`, `renderRows`, `setError` and `lastModels` (the rows shown). No arrow functions. Indent by two spaces: each function starts a line with `  function `. It holds:\n- a variable: an object from model id to the state asked for, not yet answered.\n- `function thinkingCell(m)`: returns the HTML of one switch. While `m.public_id` awaits an answer, it shows the state asked for and is `disabled`. Otherwise it is on unless `m.thinking` is false. The button has `type=\"button\"`, `class=\"tk\"`, `role=\"switch\"`, `data-act=\"thinking\"`, `data-id` with the id, `aria-checked` \"true\" or \"false\", and `aria-label` \"Thinking for \" and the id. Pass the id through `esc` both times. Inside: the empty `<i></i>` and a `<span>` with `On` or `Off`.\n- `function setThinking(id, on)`: note the state and call `renderRows(lastModels)`. Then POST the JSON `{on: on}` to `/api/models/` + `encodeURIComponent(id)` + `/thinking` with a JSON content type. If ok, copy `thinking` from the answer to that model in `lastModels` and call `setError(null)`. If not ok, or the request fails, call `setError` with a text beginning with \"Thinking was not changed: \". Either way, then forget the state asked for and call `renderRows(lastModels)`.",
-      "contracts": [
-        "src.vortex.ui_thinking",
-        "src.vortex.ui_thinking:THINKING_CSS",
-        "src.vortex.ui_thinking:THINKING_JS"
-      ],
-      "tests": [
-        "tests/test_ui_thinking.py::test_the_script_has_the_cell_and_the_switch",
-        "tests/test_ui_thinking.py::test_the_switch_has_its_own_look_for_every_state"
-      ]
-    },
-    {
-      "id": "T5",
-      "file": "src/vortex/ui_model_style.py",
-      "depends_on": [
-        "T4"
-      ],
-      "brief": "`src/vortex/ui_model_style.py` exists and is right. Make one edit: in the rule for `#rows td.model`, the minimum width becomes 190px instead of 230px. Change nothing else.",
-      "contracts": [],
-      "tests": [
-        "tests/test_models_table_fits.py::test_the_name_leaves_room_for_the_thinking_switch"
-      ]
-    },
-    {
-      "id": "T6",
-      "file": "src/vortex/ui.py",
-      "depends_on": [
-        "T4",
-        "T5"
-      ],
-      "brief": "`src/vortex/ui.py` exists and is right. Make only these edits; change nothing else.\n\n1. Import `THINKING_CSS` and `THINKING_JS` from `.ui_thinking`, after the import from `.ui_model_style`.\n2. In the head of the model table (`modelhead`), add a column between Added and Actions: a `<th>` without a class, so not sortable, with the text `Thinking` and the `title` \"Off: quicker answers. An app that asks for thinking itself still gets it.\"\n3. The two placeholder rows of that table (\"loading\u2026\" and \"no models in catalog\") span 12 columns instead of 11.\n4. In `renderRows`, add a cell with `thinkingCell(m)` between the cell with `addedCell(m)` and the line that begins with `var rmBtn`.\n5. In the click handler of `rows`, directly before the line `if (act === \"remove-model\") {`, handle `act` equal to \"thinking\": call `setThinking(id, on)`, where `on` is true when the button's `aria-checked` is not \"true\"; then return.\n6. At the end, in `UI_PAGE`, put `THINKING_CSS` between `MODEL_CELLS_CSS` and `ENGINE_CSS`, and put `THINKING_JS` directly after `MODEL_CELLS_JS`.",
-      "contracts": [],
-      "tests": [
-        "tests/test_ui_context.py::test_placeholder_rows_span_the_wider_table",
-        "tests/test_ui_thinking.py::test_a_press_shows_at_once_and_is_sent",
-        "tests/test_ui_thinking.py::test_a_switch_that_fails_goes_back_and_says_so",
-        "tests/test_ui_thinking.py::test_each_row_shows_its_own_switch_loaded_or_not",
-        "tests/test_ui_thinking.py::test_the_page_has_the_switch_in_its_list"
+        "tests/test_speed_everyday.py::test_a_click_on_the_test_tables_own_head_sorts_it",
+        "tests/test_speed_everyday.py::test_bars_share_one_scale",
+        "tests/test_speed_everyday.py::test_best_picks_use_new_results_only",
+        "tests/test_speed_everyday.py::test_no_quote_ends_a_piece_of_the_table_too_early",
+        "tests/test_speed_everyday.py::test_old_results_sort_after_new_ones_both_ways",
+        "tests/test_speed_everyday.py::test_only_old_results_are_marked",
+        "tests/test_speed_everyday.py::test_the_page_explains_the_tasks_and_the_mark"
       ]
     }
   ]
