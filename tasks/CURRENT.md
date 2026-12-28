@@ -804,3 +804,7 @@ WARNING (D-77): carried-forward node(s) failed in the full run — accepted as a
 ## Results
 
   Delta-mapped frozen tests green against spec v99 — feature done (verdict scope: mapped tests only, D-112). Feature built and validated. Existing tests: no regressions — 38 passed, 0 skipped, 0 known failing.
+
+## Results
+
+  Delta-mapped frozen tests green against spec v100 — feature done (verdict scope: mapped tests only, D-112). Feature built and validated. Existing tests: no regressions — 38 passed, 0 skipped, 0 known failing.
