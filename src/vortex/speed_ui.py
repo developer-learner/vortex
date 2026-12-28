@@ -65,7 +65,7 @@ td.model { white-space: normal; min-width: 230px; }
 .old-label { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 4px;
   border: 1px solid var(--warn); color: var(--warn); font-size: 10px; letter-spacing: 0.04em;
   text-transform: uppercase; vertical-align: middle; cursor: help; }
-td.old .val, td.old .bar .fill, td.old > td.cell { opacity: 0.55; }
+td.old .val, td.old .bar .fill, td.old .ft { opacity: 0.55; }
 .dash { color: var(--dim); }
 .st { font-size: 12px; }
 .st.queued { color: var(--dim); }
@@ -287,7 +287,7 @@ function render() {
     var oc = res != null && isOld(res) ? " old" : "";
     html += '<td class="cell' + oc + '">' + (res == null ? dash() : bar(res.single_tps, maxS)) + '</td>';
     html += '<td class="cell' + oc + '">' + (res == null ? dash() : bar(res.multi_tps, maxM)) + '</td>';
-    html += '<td class="cell' + oc + '">' + (res == null ? dash() : res.first_token_s + " s") + '</td>';
+    html += '<td class="cell' + oc + '">' + (res == null ? dash() : '<span class="ft">' + res.first_token_s + " s</span>") + '</td>';
     html += "<td>" + (res == null ? dash() : esc(res.tested_at) +
       (isOld(res) ? '<span class="old-label" title="Measured with an easier question — test again to compare">old test</span>' : "")) + "</td>";
     html += '<td class="status">' + statusCell(row) + "</td></tr>";

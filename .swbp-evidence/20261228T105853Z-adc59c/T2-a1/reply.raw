@@ -1,0 +1,11 @@
+<<<<<<< SEARCH
+td.old .val, td.old .bar .fill, td.old > td.cell { opacity: 0.55; }
+=======
+td.old .val, td.old .bar .fill, td.old .ft { opacity: 0.55; }
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    html += '<td class="cell' + oc + '">' + (res == null ? dash() : res.first_token_s + " s") + '</td>';
+=======
+    html += '<td class="cell' + oc + '">' + (res == null ? dash() : '<span class="ft">' + res.first_token_s + " s</span>") + '</td>';
+>>>>>>> REPLACE
