@@ -1,5 +1,5 @@
 {
-  "erd_version": 98,
+  "erd_version": 99,
   "files": [
     "src/vortex/speedtest.py",
     "src/vortex/speed_ui.py"

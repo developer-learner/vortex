@@ -1,8 +1,8 @@
-# ERD-DELTA v98 — the Test Speed table sorts again
+# ERD-DELTA v99 — the first word of an old result is dimmed too
 
 ## Changed acceptance criteria
 
-- AC-140: old results are marked and not compared, also when sorting.
+- AC-140: all three speeds of an old result are dimmed.
 
 ## Superseded acceptance criteria
 
@@ -10,11 +10,11 @@ None.
 
 ## Changed files
 
-- `src/vortex/speed_ui.py` — EDIT: the table hears a click on its own head; dimmed cells keep their background.
+- `src/vortex/speed_ui.py` — EDIT: the first-word time of an old result is dimmed.
 
-Repair diagnosis for `src/vortex/speed_ui.py`: since the Live Speed table (v90) stands first in the page, the listener on the first `thead` hears the wrong table; the stand-in page of the tests gave any `thead` and could not see it | no other module is at fault: the Live Speed table listens on its own id | a click in a real browser sorts the table, and tests/test_speed_everyday.py passes
+Repair diagnosis for `src/vortex/speed_ui.py`: the style dims `.val` and the bar, and the first-word cell has neither, so its time stays bright | no other module is at fault: only the style and that cell are involved | in a browser all three speeds of an old result look dimmed, and tests/test_speed_everyday.py passes
 
-Repair strategy for `src/vortex/speed_ui.py`: keep the landed file and correct the two things in the brief
+Repair strategy for `src/vortex/speed_ui.py`: keep the landed file and correct the one thing in the brief
 
 ## Test-to-file mapping
 
@@ -41,9 +41,8 @@ Task order: T2 (src/vortex/speed_ui.py)
 
 ### T2 — src/vortex/speed_ui.py (replaces)
 
-`src/vortex/speed_ui.py` exists and is nearly right. Correct two things; change nothing else.
+`src/vortex/speed_ui.py` exists and is nearly right. Correct one thing; change nothing else.
 
-- A click on a column title of the Test Speed table does not sort it. The page has two tables. The script listens on the first `thead` of the page, and that one belongs to Live Speed, which stands first. Give the `thead` of the Test Speed table, the one with the `sortable` titles inside `testview`, the id `testhead`, and let the script listen on that element, found by its id. What happens on a click stays as it is.
-- In a row that is ticked, the background of the dimmed cells of an old result differs from the rest of the row, because `td.old` makes the whole cell see-through, background included. Dim only what stands in the cell: the numbers, and the bar inside `.bar`. The cell's own background stays like its neighbors'. The class `old` stays on the cell, and the numbers must stay readable.
+- In a row with an old result, the times under "First word" are as bright as those of a new result, while the other two speeds are dimmed. The first-word cell holds plain text, with neither `.val` nor a bar in it, so the rule for `td.old` does not reach it. Make it look as dim as the other two numbers. As before, the cell's own background must not become see-through: a ticked row keeps one even background. The first-word times of new results stay bright, and `.val` keeps its fixed width in the bars only.
 
-Self-verify: `testhead` occurs once in the HTML and once in the script; the script no longer looks for an element by the bare name `thead`.
+Self-verify: the numbers in the other two cells are not dimmed twice.
