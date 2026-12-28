@@ -265,7 +265,7 @@ function render() {
   paintSortHeaders();
   var maxS = 0, maxM = 0;
   models.forEach(function (row) {
-    if (row.result != null && !isOld(row.result)) {
+    if (row.result != null) {
       maxS = Math.max(maxS, row.result.single_tps);
       maxM = Math.max(maxM, row.result.multi_tps);
     }
@@ -285,9 +285,9 @@ function render() {
       ' <span class="dash">· ' + esc(row.runtime) + "</span></td>";
     html += "<td>" + (row.ram_estimate_gb == null ? dash() : row.ram_estimate_gb + " GiB") + "</td>";
     var oc = res != null && isOld(res) ? " old" : "";
-    html += "<td class=\"cell" + oc + "\">" + (res == null ? dash() : bar(res.single_tps, maxS)) + "</td>";
-    html += "<td class=\"cell" + oc + "\">" + (res == null ? dash() : bar(res.multi_tps, maxM)) + "</td>";
-    html += "<td class=\"cell" + oc + "\">" + (res == null ? dash() : res.first_token_s + " s") + "</td>";
+    html += '<td class="cell' + oc + '">' + (res == null ? dash() : bar(res.single_tps, maxS)) + '</td>';
+    html += '<td class="cell' + oc + '">' + (res == null ? dash() : bar(res.multi_tps, maxM)) + '</td>';
+    html += '<td class="cell' + oc + '">' + (res == null ? dash() : res.first_token_s + " s") + '</td>';
     html += "<td>" + (res == null ? dash() : esc(res.tested_at) +
       (isOld(res) ? '<span class="old-label" title="Measured with an easier question — test again to compare">old test</span>' : "")) + "</td>";
     html += '<td class="status">' + statusCell(row) + "</td></tr>";

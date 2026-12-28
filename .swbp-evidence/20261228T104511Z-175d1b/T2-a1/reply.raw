@@ -1,0 +1,25 @@
+<<<<<<< SEARCH
+  models.forEach(function (row) {
+    if (row.result != null && !isOld(row.result)) {
+      maxS = Math.max(maxS, row.result.single_tps);
+      maxM = Math.max(maxM, row.result.multi_tps);
+    }
+  });
+=======
+  models.forEach(function (row) {
+    if (row.result != null) {
+      maxS = Math.max(maxS, row.result.single_tps);
+      maxM = Math.max(maxM, row.result.multi_tps);
+    }
+  });
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    html += "<td class=\"cell" + oc + "\">" + (res == null ? dash() : bar(res.single_tps, maxS)) + "</td>";
+    html += "<td class=\"cell" + oc + "\">" + (res == null ? dash() : bar(res.multi_tps, maxM)) + "</td>";
+    html += "<td class=\"cell" + oc + "\">" + (res == null ? dash() : res.first_token_s + " s") + "</td>";
+=======
+    html += '<td class="cell' + oc + '">' + (res == null ? dash() : bar(res.single_tps, maxS)) + '</td>';
+    html += '<td class="cell' + oc + '">' + (res == null ? dash() : bar(res.multi_tps, maxM)) + '</td>';
+    html += '<td class="cell' + oc + '">' + (res == null ? dash() : res.first_token_s + " s") + '</td>';
+>>>>>>> REPLACE
