@@ -8,7 +8,6 @@ from .live_page import LIVE_PAGE_JS
 from .live_script import LIVE_JS
 from .live_switch import LIVE_SWITCH_JS
 from .live_ui import LIVE_CSS, LIVE_SWITCH, LIVE_VIEW
-
 from .tab_icon import ICON_LINK
 
 SPEED_PAGE: str = """<!DOCTYPE html>
