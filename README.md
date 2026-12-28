@@ -29,6 +29,10 @@ with `"model": "auto"`. Say in the messages how the answer should look. Vortex
 picks a loaded model, tries another if it fails, and names the one that answered
 in the `X-Vortex-Model` header. An app that needs one special model sends its id.
 
+Each model has a Thinking switch on the Models page: Off gives quicker answers. A
+request that says something about thinking itself, such as `reasoning_effort` or
+`chat_template_kwargs: {"enable_thinking": true}`, always wins over the switch.
+
 | `error.code` | Status | What the app does |
 |---|---|---|
 | `no_model_loaded` | 503 | try again later |
