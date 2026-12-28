@@ -1,6 +1,6 @@
 {
-  "version": 5,
-  "erd_version": 99,
+  "version": 6,
+  "erd_version": 100,
   "tasks": [
     {
       "id": "T1",
@@ -21,7 +21,7 @@
       "depends_on": [
         "T1"
       ],
-      "brief": "`src/vortex/speed_ui.py` exists and is nearly right. Correct one thing; change nothing else.\n\n- In a row with an old result, the times under \"First word\" are as bright as those of a new result, while the other two speeds are dimmed. The first-word cell holds plain text, with neither `.val` nor a bar in it, so the rule for `td.old` does not reach it. Make it look as dim as the other two numbers. As before, the cell's own background must not become see-through: a ticked row keeps one even background. The first-word times of new results stay bright, and `.val` keeps its fixed width in the bars only.\n\nSelf-verify: the numbers in the other two cells are not dimmed twice.",
+      "brief": "`src/vortex/speed_ui.py` exists and is nearly right. Correct one thing; change nothing else.\n\n- The time under \"First word\" of an old result must look as dim as its other two numbers. The style now has a part, `td.old > td.cell`, that never matches: `old` and `cell` stand on the same table cell, and a cell is never inside another cell. Remove that part.\n- In `render`, the first-word time stands directly in its table cell. Put the time, with its unit, in an inline element of its own inside the cell, with a new class name of your choice, for new and old results alike. A row without a result keeps its dash as it is.\n- Extend the rule that dims `td.old .val` so that it also dims that new element inside `td.old`. Do not make the table cell itself see-through: its background must stay like its neighbors'.\n\nSelf-verify: the new class name occurs in the style and in `render`; the first-word time of a new result has no rule that dims it.",
       "contracts": [],
       "tests": [
         "tests/test_speed_everyday.py::test_a_click_on_the_test_tables_own_head_sorts_it",
