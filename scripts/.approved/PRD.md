@@ -1011,3 +1011,9 @@ Out of scope: thinking levels (low, high), a context setting, temperature, and t
 - **AC-135:** IF a request says anything about thinking itself, THE SYSTEM SHALL leave it unchanged, whatever the switch says. An empty (null) field says nothing.
 - **AC-136:** THE SYSTEM SHALL keep the switches over a restart, show them in `/api/catalog` as `thinking`, and change one with `POST /api/models/{public_id}/thinking`. An unknown model SHALL get 404 and a value other than true or false 422. IF the file with the switches cannot be read, THE SYSTEM SHALL treat every model as never changed and leave the file as it is.
 - **AC-137:** THE model list SHALL show the switch in its own column before Actions, with the word On or Off. WHEN it is pressed, it SHALL show the new state at once and wait for the answer. IF the change fails, it SHALL go back and the page SHALL say so.
+
+## The speed test uses everyday tasks (v95)
+
+- **AC-138:** WHEN a speed test runs against a serving model, THE SYSTEM SHALL send one request limited to 1 token, then four everyday tasks (a short story, a small Python program, business advice, an email) one after another, each limited to 256 tokens, then the same four tasks at the same time, all with temperature 0 and no streaming, and SHALL report `single_tps` (the completion tokens of the four tasks done one after another over their total wall time), `multi_tps` (the total completion tokens of the four done at the same time over the wall time from the first start to the last finish) and `first_token_s` (the 1-token request's wall time, rounded to milliseconds).
+- **AC-139:** THE stored result of a test SHALL carry `tasks` "everyday". A result stored before, which has no `tasks`, SHALL stay readable.
+- **AC-140:** WHILE a model's result was measured before the everyday tasks, THE Speed page SHALL mark it "old test", dim its speeds, leave it out of the best picks, and list it after the new results when sorting by a speed.

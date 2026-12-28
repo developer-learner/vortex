@@ -1,20 +1,12 @@
 {
-  "erd_version": 94,
+  "erd_version": 95,
   "files": [
-    "src/vortex/thinking.py",
-    "src/vortex/thinking_routes.py",
-    "src/vortex/app.py",
-    "src/vortex/ui_thinking.py",
-    "src/vortex/ui_model_style.py",
-    "src/vortex/ui.py"
+    "src/vortex/speedtest.py",
+    "src/vortex/speed_ui.py"
   ],
   "changed_files": [
-    "src/vortex/thinking.py",
-    "src/vortex/thinking_routes.py",
-    "src/vortex/app.py",
-    "src/vortex/ui_thinking.py",
-    "src/vortex/ui_model_style.py",
-    "src/vortex/ui.py"
+    "src/vortex/speedtest.py",
+    "src/vortex/speed_ui.py"
   ],
   "no_edit_files": [],
   "entry_points": [
@@ -49,7 +41,6 @@
     "src.vortex.speedtest:save_result",
     "src.vortex.speedtest:MAX_TOKENS",
     "src.vortex.speedtest:CONCURRENCY",
-    "src.vortex.speedtest:PROMPT",
     "src.vortex.speed_runner",
     "src.vortex.speed_runner:SpeedRun",
     "src.vortex.speed_runner:SpeedRunBusy",
@@ -173,29 +164,26 @@
     "src.vortex.thinking_routes:register_thinking_routes",
     "src.vortex.ui_thinking",
     "src.vortex.ui_thinking:THINKING_CSS",
-    "src.vortex.ui_thinking:THINKING_JS"
+    "src.vortex.ui_thinking:THINKING_JS",
+    "src.vortex.speedtest:TASKS"
   ],
-  "modules": {
-    "src/vortex/thinking.py": {
-      "exports": [
-        "ThinkingStore",
-        "with_thinking"
-      ]
+  "externals": [
+    {
+      "id": "external:brew-info-formulae",
+      "probe": "brew info --json=v2 --formula incoai/tap/splash ddalcu/mlx-serve/mlx-serve youssofal/mtplx/mtplx llama.cpp",
+      "capture": "captures/brew-info-formulae.json",
+      "notes": "Live, 2026-12-27; fields trimmed."
     },
-    "src/vortex/thinking_routes.py": {
-      "exports": [
-        "register_thinking_routes"
-      ]
-    },
-    "src/vortex/ui_thinking.py": {
-      "exports": [
-        "THINKING_CSS",
-        "THINKING_JS"
-      ]
+    {
+      "id": "external:brew-info-omlx",
+      "probe": "brew info --json=v2 --cask omlx",
+      "capture": "captures/brew-info-omlx.json",
+      "notes": "Live, 2026-12-27; fields trimmed. oMLX was installed by hand, so `installed` is null and the current version is read from the app."
     }
-  },
-  "smoke_checks": {},
+  ],
   "test_mapping": {},
+  "smoke_checks": {},
+  "modules": {},
   "routes": [
     {
       "id": "route:GET /",
@@ -350,20 +338,6 @@
       "method": "POST",
       "path": "/api/models/{public_id}/thinking",
       "file": "src/vortex/thinking_routes.py"
-    }
-  ],
-  "externals": [
-    {
-      "id": "external:brew-info-formulae",
-      "probe": "brew info --json=v2 --formula incoai/tap/splash ddalcu/mlx-serve/mlx-serve youssofal/mtplx/mtplx llama.cpp",
-      "capture": "captures/brew-info-formulae.json",
-      "notes": "Live, 2026-12-27; fields trimmed."
-    },
-    {
-      "id": "external:brew-info-omlx",
-      "probe": "brew info --json=v2 --cask omlx",
-      "capture": "captures/brew-info-omlx.json",
-      "notes": "Live, 2026-12-27; fields trimmed. oMLX was installed by hand, so `installed` is null and the current version is read from the app."
     }
   ]
 }
