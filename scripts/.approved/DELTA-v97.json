@@ -1,0 +1,26 @@
+{
+  "changed_contract_ids": [],
+  "changed_tests": [
+    "tests/test_speed_everyday.py::test_bars_share_one_scale",
+    "tests/test_speed_everyday.py::test_no_quote_ends_a_piece_of_the_table_too_early"
+  ],
+  "retired_tests": [],
+  "verdict_only_tests": [],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/vortex/speed_ui.py"
+  ],
+  "inventory_files": [
+    "src/vortex/speedtest.py",
+    "src/vortex/speed_ui.py"
+  ],
+  "file_rules": {
+    "smoke_checks": {},
+    "no_edit_files": [
+      "src/vortex/speedtest.py"
+    ],
+    "prototype_refs": {},
+    "modules": {}
+  }
+}

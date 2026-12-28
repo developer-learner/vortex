@@ -1,14 +1,15 @@
 {
-  "erd_version": 96,
+  "erd_version": 97,
   "files": [
     "src/vortex/speedtest.py",
     "src/vortex/speed_ui.py"
   ],
   "changed_files": [
-    "src/vortex/speedtest.py",
     "src/vortex/speed_ui.py"
   ],
-  "no_edit_files": [],
+  "no_edit_files": [
+    "src/vortex/speedtest.py"
+  ],
   "entry_points": [
     "src.vortex.ui",
     "src.vortex.ui:UI_PAGE",

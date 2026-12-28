@@ -48,6 +48,20 @@ def test_the_page_explains_the_tasks_and_the_mark() -> None:
     assert re.search(r"\.old\b[^{]*\{", SPEED_PAGE), "old numbers need their own look"
 
 
+def test_no_quote_ends_a_piece_of_the_table_too_early() -> None:
+    """Python drops the backslash of an escaped quote, and the browser then sees the
+    text end in the middle of a tag: the whole script stops (AC-140)."""
+    script = SPEED_PAGE.split("<script>")[1].split("</script>")[0]
+    assert not re.search(r'"<[a-z]+ [a-z-]+="', script)
+
+
+@stand_in.with_node
+def test_bars_share_one_scale() -> None:
+    """The longest bar is the highest speed in the table, old or new (AC-140)."""
+    html = show([row("new", 100), row("old", 200, None)])["rows"]
+    assert re.findall(r"width:(\d+)%", html) == ["50", "50", "100", "100"]
+
+
 @stand_in.with_node
 def test_only_old_results_are_marked() -> None:
     html = show([row("new", 100), row("old", 200, None), row("none", None)])["rows"]
