@@ -83,13 +83,7 @@ footer { padding: 12px 20px; border-top: 1px solid var(--line); color: var(--dim
 """ + BANNER_CSS + LIVE_CSS + """</style>
 </head>
 <body>
-<header>
-  <h1>vortex</h1>
-  <span class="sub">speed</span>
-  <nav><a href="/">Models</a><a class="on">Speed</a></nav>
-  <span class="sub" style="margin-left:auto">:9000</span>
-</header>
-<main>
+""" + banner("/speed") + """<main>
   <div class="banner" id="runbanner">Speed test running — loading and unloading are paused until it finishes.</div>
   <div class="error" id="error"></div>
 
@@ -130,7 +124,7 @@ footer { padding: 12px 20px; border-top: 1px solid var(--line); color: var(--dim
     out wrong and the coder slows down.</b>
   </div>
   </div>
-""" + banner("/speed") + """</main>
+</main>
 <footer>served by the daemon · results kept across restarts · click a column header to sort ▲/▼</footer>
 <script>
 var picked = [];

@@ -1,0 +1,21 @@
+<<<<<<< SEARCH
+<body>
+<header>
+  <h1>vortex</h1>
+  <span class="sub">speed</span>
+  <nav><a href="/">Models</a><a class="on">Speed</a></nav>
+  <span class="sub" style="margin-left:auto">:9000</span>
+</header>
+<main>
+=======
+<body>
+""" + banner("/speed") + """<main>
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+""" + banner("/speed") + """</main>
+<footer>
+=======
+</main>
+<footer>
+>>>>>>> REPLACE
