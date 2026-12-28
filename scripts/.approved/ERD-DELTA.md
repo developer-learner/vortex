@@ -1,4 +1,4 @@
-# ERD-DELTA v99 — the first word of an old result is dimmed too
+# ERD-DELTA v100 — the first word of an old result is dimmed too
 
 ## Changed acceptance criteria
 
@@ -12,7 +12,7 @@ None.
 
 - `src/vortex/speed_ui.py` — EDIT: the first-word time of an old result is dimmed.
 
-Repair diagnosis for `src/vortex/speed_ui.py`: the style dims `.val` and the bar, and the first-word cell has neither, so its time stays bright | no other module is at fault: only the style and that cell are involved | in a browser all three speeds of an old result look dimmed, and tests/test_speed_everyday.py passes
+Repair diagnosis for `src/vortex/speed_ui.py`: the rule `td.old > td.cell` looks for a cell inside a cell, which never exists, so the first-word time stays bright | no other module is at fault: only the style and that cell are involved | in a browser the first-word time of an old result has the same strength as its other two numbers
 
 Repair strategy for `src/vortex/speed_ui.py`: keep the landed file and correct the one thing in the brief
 
@@ -43,6 +43,8 @@ Task order: T2 (src/vortex/speed_ui.py)
 
 `src/vortex/speed_ui.py` exists and is nearly right. Correct one thing; change nothing else.
 
-- In a row with an old result, the times under "First word" are as bright as those of a new result, while the other two speeds are dimmed. The first-word cell holds plain text, with neither `.val` nor a bar in it, so the rule for `td.old` does not reach it. Make it look as dim as the other two numbers. As before, the cell's own background must not become see-through: a ticked row keeps one even background. The first-word times of new results stay bright, and `.val` keeps its fixed width in the bars only.
+- The time under "First word" of an old result must look as dim as its other two numbers. The style now has a part, `td.old > td.cell`, that never matches: `old` and `cell` stand on the same table cell, and a cell is never inside another cell. Remove that part.
+- In `render`, the first-word time stands directly in its table cell. Put the time, with its unit, in an inline element of its own inside the cell, with a new class name of your choice, for new and old results alike. A row without a result keeps its dash as it is.
+- Extend the rule that dims `td.old .val` so that it also dims that new element inside `td.old`. Do not make the table cell itself see-through: its background must stay like its neighbors'.
 
-Self-verify: the numbers in the other two cells are not dimmed twice.
+Self-verify: the new class name occurs in the style and in `render`; the first-word time of a new result has no rule that dims it.
