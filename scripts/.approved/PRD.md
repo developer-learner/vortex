@@ -1000,3 +1000,14 @@ Like a car's speedometer: the speed of a model while it works, and its true aver
 
 - **AC-132:** EVERY Vortex page SHALL have the same banner, in the same place and as wide as the page: the name, the tabs Models and Speed with the open one marked, the number of models loaded with the memory in use, Restart and Stop. It SHALL stay in view while the page scrolls.
 - **AC-133:** Restart and Stop SHALL work the same on every page and ask first. IF one fails, the banner SHALL say so. WHILE Vortex does not answer, the banner SHALL say that it is not running.
+
+## Thinking switch per model (v94)
+
+Thinking makes answers slower and is not always wanted. The user decides per model; an app that has its own opinion keeps it.
+
+Out of scope: thinking levels (low, high), a context setting, temperature, and the speed test, which stays as it is.
+
+- **AC-134:** THE SYSTEM SHALL have a Thinking switch for each model, loaded or not. Until the user changes it, it SHALL be off for a model whose engine is `mlx-serve` or `mlx-dspark`, which do not think unless asked, and on for every other. WHILE it is off, THE SYSTEM SHALL ask the model not to think, by adding `enable_thinking` false to `chat_template_kwargs` and `thinking_budget` 0 (some models obey only that) to each request through `/v1/chat/completions`, streamed or whole, from the next request on and without a reload. WHILE it is on, THE SYSTEM SHALL ask the model to think, by adding only `enable_thinking` true to `chat_template_kwargs` in the same way. For `model: "auto"` each model tried SHALL follow its own switch.
+- **AC-135:** IF a request says anything about thinking itself, THE SYSTEM SHALL leave it unchanged, whatever the switch says. An empty (null) field says nothing.
+- **AC-136:** THE SYSTEM SHALL keep the switches over a restart, show them in `/api/catalog` as `thinking`, and change one with `POST /api/models/{public_id}/thinking`. An unknown model SHALL get 404 and a value other than true or false 422. IF the file with the switches cannot be read, THE SYSTEM SHALL treat every model as never changed and leave the file as it is.
+- **AC-137:** THE model list SHALL show the switch in its own column before Actions, with the word On or Off. WHEN it is pressed, it SHALL show the new state at once and wait for the answer. IF the change fails, it SHALL go back and the page SHALL say so.

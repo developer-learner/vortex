@@ -17,8 +17,8 @@ def test_the_model_list_has_a_sortable_context_column() -> None:
 
 
 def test_placeholder_rows_span_the_wider_table() -> None:
-    assert 'colspan="10"' not in UI_PAGE
-    assert UI_PAGE.count('colspan="11"') == 2
+    assert 'colspan="11"' not in UI_PAGE
+    assert UI_PAGE.count('colspan="12"') == 2
 
 
 def test_the_cell_marks_estimates_and_unknowns() -> None:
