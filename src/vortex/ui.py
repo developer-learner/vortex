@@ -8,6 +8,7 @@ from .engine_ui import ENGINE_BUTTONS, ENGINE_CSS, ENGINE_HEAD
 from .tab_icon import ICON_LINK
 from .ui_model_cells import MODEL_CELLS_JS
 from .ui_model_style import MODEL_CELLS_CSS
+from .ui_thinking import THINKING_CSS, THINKING_JS
 
 _PAGE: str = """<!DOCTYPE html>
 <html lang="en">
@@ -268,11 +269,12 @@ footer {
         <th class="sortable" data-col="endpoint">Endpoint</th>
         <th class="sortable" data-col="used">Last used</th>
         <th class="sortable" data-col="added">Added</th>
+        <th title="Off: quicker answers. An app that asks for thinking itself still gets it.">Thinking</th>
         <th>Actions</th>
       </tr>
     </thead>
     <tbody id="rows">
-      <tr class="empty"><td colspan="11">loading…</td></tr>
+      <tr class="empty"><td colspan="12">loading…</td></tr>
     </tbody>
   </table>
   <section id="enginewrappers">
@@ -491,7 +493,7 @@ footer {
     markPending(lastModels);
     paintSortHeaders();
     if (!models || !models.length) {
-      rows.innerHTML = '<tr class="empty"><td colspan="11">no models in catalog</td></tr>';
+      rows.innerHTML = '<tr class="empty"><td colspan="12">no models in catalog</td></tr>';
       return;
     }
     models = sortModels(models);
@@ -532,6 +534,7 @@ footer {
       html += "<td>" + endpointCell(m) + "</td>";
       html += "<td>" + usedCell(m) + "</td>";
       html += "<td>" + addedCell(m) + "</td>";
+      html += "<td>" + thinkingCell(m) + "</td>";
       var rmBtn = (m.origin === "local")
         ? '<button data-act="remove-model" data-id="' + esc(m.public_id) + '">Remove</button>'
         : "";
@@ -736,6 +739,10 @@ footer {
     if (!btn) return;
     var act = btn.getAttribute("data-act");
     var id = btn.getAttribute("data-id");
+    if (act === "thinking") {
+      setThinking(id, btn.getAttribute("aria-checked") !== "true");
+      return;
+    }
     if (act === "remove-model") {
       if (!confirm("Remove " + id + " from Vortex? The model files are not deleted.")) return;
       fetch("/api/catalog/" + encodeURIComponent(id), { method: "DELETE" })
@@ -913,8 +920,8 @@ footer {
 UI_PAGE: str = (
     _PAGE.replace("/* banner */\n", BANNER_CSS)
     .replace("<!-- banner -->\n", banner("/"))
-    .replace("/* model cells */\n", MODEL_CELLS_CSS + ENGINE_CSS)
-    .replace("  // model cells\n", MODEL_CELLS_JS)
+    .replace("/* model cells */\n", MODEL_CELLS_CSS + THINKING_CSS + ENGINE_CSS)
+    .replace("  // model cells\n", MODEL_CELLS_JS + THINKING_JS)
     .replace("          <!-- engine head -->\n", ENGINE_HEAD)
     .replace("      <!-- engine buttons -->\n", ENGINE_BUTTONS)
     .replace("  // engine updates\n", ENGINE_CELLS_JS + ENGINE_JS)
