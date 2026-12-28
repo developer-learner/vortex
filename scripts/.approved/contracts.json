@@ -1,38 +1,22 @@
 {
-  "erd_version": 91,
+  "erd_version": 93,
   "files": [
-    "src/vortex/speed_reader.py",
-    "src/vortex/speed_store.py",
-    "src/vortex/speed_averages.py",
-    "src/vortex/live_meter.py",
-    "src/vortex/live_tally.py",
-    "src/vortex/live_speed.py",
-    "src/vortex/live_client.py",
-    "src/vortex/live_routes.py",
-    "src/vortex/live_ui.py",
-    "src/vortex/live_script.py",
-    "src/vortex/live_page.py",
-    "src/vortex/live_switch.py",
-    "src/vortex/speed_ui.py",
-    "src/vortex/app.py"
+    "src/vortex/banner_state.py",
+    "src/vortex/banner_script.py",
+    "src/vortex/banner_ui.py",
+    "src/vortex/ui_model_style.py",
+    "src/vortex/ui.py",
+    "src/vortex/speed_ui.py"
   ],
   "changed_files": [
-    "src/vortex/live_client.py"
+    "src/vortex/speed_ui.py"
   ],
   "no_edit_files": [
-    "src/vortex/speed_reader.py",
-    "src/vortex/speed_store.py",
-    "src/vortex/speed_averages.py",
-    "src/vortex/live_meter.py",
-    "src/vortex/live_tally.py",
-    "src/vortex/live_speed.py",
-    "src/vortex/live_routes.py",
-    "src/vortex/live_ui.py",
-    "src/vortex/live_script.py",
-    "src/vortex/live_page.py",
-    "src/vortex/live_switch.py",
-    "src/vortex/speed_ui.py",
-    "src/vortex/app.py"
+    "src/vortex/banner_state.py",
+    "src/vortex/banner_script.py",
+    "src/vortex/banner_ui.py",
+    "src/vortex/ui_model_style.py",
+    "src/vortex/ui.py"
   ],
   "entry_points": [
     "src.vortex.ui",
@@ -137,7 +121,6 @@
     "src.vortex.engine_routes:register_engine_routes",
     "src.vortex.engine_ui",
     "src.vortex.engine_ui:ENGINE_CSS",
-    "src.vortex.engine_ui:ENGINE_SECTION",
     "src.vortex.engine_script",
     "src.vortex.engine_script:ENGINE_JS",
     "src.vortex.engine_cells",
@@ -176,7 +159,14 @@
     "src.vortex.live_page",
     "src.vortex.live_page:LIVE_PAGE_JS",
     "src.vortex.live_switch",
-    "src.vortex.live_switch:LIVE_SWITCH_JS"
+    "src.vortex.live_switch:LIVE_SWITCH_JS",
+    "src.vortex.banner_state",
+    "src.vortex.banner_state:BANNER_STATE_JS",
+    "src.vortex.banner_script",
+    "src.vortex.banner_script:BANNER_SCRIPT",
+    "src.vortex.banner_ui",
+    "src.vortex.banner_ui:BANNER_CSS",
+    "src.vortex.banner_ui:banner"
   ],
   "externals": [
     {
@@ -195,73 +185,20 @@
   "test_mapping": {},
   "smoke_checks": {},
   "modules": {
-    "src/vortex/speed_reader.py": {
+    "src/vortex/banner_state.py": {
       "exports": [
-        "Said",
-        "read_line",
-        "read_reply"
+        "BANNER_STATE_JS"
       ]
     },
-    "src/vortex/speed_store.py": {
+    "src/vortex/banner_script.py": {
       "exports": [
-        "SpeedStore",
-        "Total",
-        "Totals"
+        "BANNER_SCRIPT"
       ]
     },
-    "src/vortex/speed_averages.py": {
+    "src/vortex/banner_ui.py": {
       "exports": [
-        "SAVE_EVERY",
-        "SpeedAverages"
-      ]
-    },
-    "src/vortex/live_meter.py": {
-      "exports": [
-        "Meter"
-      ]
-    },
-    "src/vortex/live_tally.py": {
-      "exports": [
-        "CHARS_PER_TOKEN",
-        "Tally"
-      ]
-    },
-    "src/vortex/live_speed.py": {
-      "exports": [
-        "LiveSpeed",
-        "STALE_SECONDS"
-      ]
-    },
-    "src/vortex/live_client.py": {
-      "exports": [
-        "MeteredClient"
-      ]
-    },
-    "src/vortex/live_routes.py": {
-      "exports": [
-        "register_live_routes"
-      ]
-    },
-    "src/vortex/live_ui.py": {
-      "exports": [
-        "LIVE_CSS",
-        "LIVE_SWITCH",
-        "LIVE_VIEW"
-      ]
-    },
-    "src/vortex/live_script.py": {
-      "exports": [
-        "LIVE_JS"
-      ]
-    },
-    "src/vortex/live_page.py": {
-      "exports": [
-        "LIVE_PAGE_JS"
-      ]
-    },
-    "src/vortex/live_switch.py": {
-      "exports": [
-        "LIVE_SWITCH_JS"
+        "BANNER_CSS",
+        "banner"
       ]
     }
   },

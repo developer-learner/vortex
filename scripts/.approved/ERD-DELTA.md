@@ -1,8 +1,8 @@
-# ERD-DELTA v91 — live speed, how the connection is opened
+# ERD-DELTA v93 — one banner, correct speed_ui.py
 
 ## Changed acceptance criteria
 
-- AC-127: answers are measured and unchanged (the connection).
+- AC-132: one banner on every page (Speed).
 
 ## Superseded acceptance criteria
 
@@ -10,63 +10,52 @@ None.
 
 ## Changed files
 
-- `src/vortex/live_client.py` — EDIT: opens an `httpx.AsyncClient` instead of being one.
+- `src/vortex/speed_ui.py` — EDIT: the shared banner at the top instead of at the end.
 
-Repair diagnosis for `src/vortex/live_client.py`: it is a subclass made when the module is loaded, so the standing tests that put their own `httpx.AsyncClient` in place never see the connection | no other module is at fault: `src/vortex/app.py` uses it the same way before and after | tests/test_auto_model.py and tests/test_answers_api.py pass with the new content
+Repair diagnosis for `src/vortex/speed_ui.py`: the landed file has the shared banner before `</main>` and still has its own old header after `<body>` | no other module is at fault: the five finished files pass their tests | tests/test_banner_on_speed.py passes after the 2 replacements in the brief
 
-Repair strategy for `src/vortex/live_client.py`: replace the file with the content in the brief
+Repair strategy for `src/vortex/speed_ui.py`: keep the landed file and apply only the literal replacements in the brief
 
 ## Test-to-file mapping
 
-* `tests/test_live_client.py::test_closing_the_connection_ends_the_measuring`
-    -> `src/vortex/live_client.py`
+* `tests/test_banner_on_speed.py::test_the_speed_page_has_the_shared_banner_once`
+    -> `src/vortex/speed_ui.py`
 
 ## Task DAG
 
-Task order: T7 (src/vortex/live_client.py)
+Task order: T6 (src/vortex/speed_ui.py)
 
 ## Coder briefs (verbatim)
 
-### T7 — src/vortex/live_client.py (replaces)
+### T6 — src/vortex/speed_ui.py (replaces)
 
-Replace the whole content of `src/vortex/live_client.py` with exactly this:
-```python
-"""The connection an answer comes in on. Closing it, however it went, ends the measuring."""
+`src/vortex/speed_ui.py` exists and is nearly right: the banner stands at the end of the page and has to go to the top.
+Make only these 2 edits, each a literal replacement of lines that occur once; change nothing else.
 
-from __future__ import annotations
+1. Replace
+```
+<body>
+<header>
+  <h1>vortex</h1>
+  <span class="sub">speed</span>
+  <nav><a href="/">Models</a><a class="on">Speed</a></nav>
+  <span class="sub" style="margin-left:auto">:9000</span>
+</header>
+<main>
+```
+with
+```
+<body>
+""" + banner("/speed") + """<main>
+```
 
-from typing import Self
-
-import httpx
-
-from .live_meter import Meter
-
-
-class MeteredClient:
-    """An httpx.AsyncClient for one answer, with the meter that counts it."""
-
-    def __init__(self, meter: Meter) -> None:
-        self.meter = meter
-        self._client = httpx.AsyncClient(timeout=httpx.Timeout(300.0))
-
-    def build_request(self, method: str, url: str, json: object) -> httpx.Request:
-        return self._client.build_request(method, url, json=json)
-
-    async def send(self, request: httpx.Request, stream: bool) -> httpx.Response:
-        return await self._client.send(request, stream=stream)
-
-    async def post(self, url: str, json: object, headers: dict[str, str]) -> httpx.Response:
-        return await self._client.post(url, json=json, headers=headers)
-
-    async def aclose(self) -> None:
-        try:
-            await self._client.aclose()
-        finally:
-            self.meter.end()
-
-    async def __aenter__(self) -> Self:
-        return self
-
-    async def __aexit__(self, *_error: object) -> None:
-        await self.aclose()
+2. Replace
+```
+""" + banner("/speed") + """</main>
+<footer>
+```
+with
+```
+</main>
+<footer>
 ```

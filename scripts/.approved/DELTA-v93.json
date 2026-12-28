@@ -1,0 +1,48 @@
+{
+  "changed_contract_ids": [],
+  "changed_tests": [],
+  "retired_tests": [],
+  "verdict_only_tests": [],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/vortex/speed_ui.py"
+  ],
+  "inventory_files": [
+    "src/vortex/banner_state.py",
+    "src/vortex/banner_script.py",
+    "src/vortex/banner_ui.py",
+    "src/vortex/ui_model_style.py",
+    "src/vortex/ui.py",
+    "src/vortex/speed_ui.py"
+  ],
+  "file_rules": {
+    "smoke_checks": {},
+    "no_edit_files": [
+      "src/vortex/banner_state.py",
+      "src/vortex/banner_script.py",
+      "src/vortex/banner_ui.py",
+      "src/vortex/ui_model_style.py",
+      "src/vortex/ui.py"
+    ],
+    "prototype_refs": {},
+    "modules": {
+      "src/vortex/banner_state.py": {
+        "exports": [
+          "BANNER_STATE_JS"
+        ]
+      },
+      "src/vortex/banner_script.py": {
+        "exports": [
+          "BANNER_SCRIPT"
+        ]
+      },
+      "src/vortex/banner_ui.py": {
+        "exports": [
+          "BANNER_CSS",
+          "banner"
+        ]
+      }
+    }
+  }
+}

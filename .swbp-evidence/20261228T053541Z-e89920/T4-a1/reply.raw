@@ -1,0 +1,5 @@
+<<<<<<< SEARCH
+#modelhead th, #rows td { padding: 8px; }
+=======
+#modelhead th, #rows td { padding: 8px 7px; }
+>>>>>>> REPLACE
