@@ -739,6 +739,20 @@
           "fingerprint": "6d9a5f8c51b7c0900493797331ea415df39c647cc4c2911046462ec20402b2fe"
         }
       }
+    },
+    "97": {
+      "tasks": {
+        "T1": {
+          "file": "src/vortex/speedtest.py",
+          "file_sha256": "810d3ddc3f9ad7deb0d35eceeba335631d1bd2167cba9515cb2e817d6d652fdf",
+          "fingerprint": "4d9f33fa59d1747e63c0fd1c1436b055aaad8a62e2c2eff7af73e55f60a266ef"
+        },
+        "T2": {
+          "file": "src/vortex/speed_ui.py",
+          "file_sha256": "7e281142e33e01e9473e566319391bb178728bfcbba8f4bc57086da16dc7fc9b",
+          "fingerprint": "60c5b2e7d1c78f7162ed640a712b745a583ab5aab7064b7cf0e8f83b5a6cebae"
+        }
+      }
     }
   }
 }
