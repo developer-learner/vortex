@@ -1,6 +1,6 @@
 {
-  "version": 3,
-  "erd_version": 97,
+  "version": 4,
+  "erd_version": 98,
   "tasks": [
     {
       "id": "T1",
@@ -21,9 +21,10 @@
       "depends_on": [
         "T1"
       ],
-      "brief": "`src/vortex/speed_ui.py` exists and is nearly right. Correct two things in the script function `render`; change nothing else.\n\n- The page's script does not run: the browser stops with a syntax error at the three speed cells. The script stands inside a Python text, and Python removes the backslash from an escaped double quote. The browser then sees a double quote that ends the JavaScript text in the middle of the tag. Write these three cells so that no backslash is needed, in the way the neighboring lines that write a `class` or `title` do it. The cells of an old result must still have the class `old`; a cell of any other row must not.\n- The bars of all rows share one scale, as before this change: the highest `single_tps` and the highest `multi_tps` among all results, old ones included. At the moment old results are left out of that maximum, so their bars are too long, or nearly empty when there is no new result. Leaving old results out is right only for the best picks.\n\nSelf-verify: there is no backslash followed by a double quote in the lines you changed, and each piece of JavaScript text there begins and ends with the same kind of quote.",
+      "brief": "`src/vortex/speed_ui.py` exists and is nearly right. Correct two things; change nothing else.\n\n- A click on a column title of the Test Speed table does not sort it. The page has two tables. The script listens on the first `thead` of the page, and that one belongs to Live Speed, which stands first. Give the `thead` of the Test Speed table, the one with the `sortable` titles inside `testview`, the id `testhead`, and let the script listen on that element, found by its id. What happens on a click stays as it is.\n- In a row that is ticked, the background of the dimmed cells of an old result differs from the rest of the row, because `td.old` makes the whole cell see-through, background included. Dim only what stands in the cell: the numbers, and the bar inside `.bar`. The cell's own background stays like its neighbors'. The class `old` stays on the cell, and the numbers must stay readable.\n\nSelf-verify: `testhead` occurs once in the HTML and once in the script; the script no longer looks for an element by the bare name `thead`.",
       "contracts": [],
       "tests": [
+        "tests/test_speed_everyday.py::test_a_click_on_the_test_tables_own_head_sorts_it",
         "tests/test_speed_everyday.py::test_bars_share_one_scale",
         "tests/test_speed_everyday.py::test_best_picks_use_new_results_only",
         "tests/test_speed_everyday.py::test_no_quote_ends_a_piece_of_the_table_too_early",
