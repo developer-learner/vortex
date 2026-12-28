@@ -1,0 +1,216 @@
+
+### interface (src/vortex/speed_reader.py) — the whole file; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+"""Reads from a model's reply how much it wrote and how fast the engine says it was."""
+
+from __future__ import annotations
+
+import json
+from typing import NamedTuple
+
+
+class Said(NamedTuple):
+    """Zero means the reply did not say. `tokens` and `seconds` are the engine's own figures."""
+
+    chars: int = 0
+    tokens: float = 0.0
+    seconds: float = 0.0
+    ended: bool = False
+
+
+def _number(data: object, key: str) -> float:
+    value = data.get(key) if isinstance(data, dict) else None
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return 0.0
+    return max(float(value), 0.0)
+
+
+def _length(part: object) -> int:
+    """Characters written in a delta or a message: thinking, answer and tool calls."""
+    if isinstance(part, str):
+        return len(part)
+    if isinstance(part, list):
+        return sum(_length(item) for item in part)
+    if not isinstance(part, dict):
+        return 0
+    thinking = part.get("reasoning_content") or part.get("reasoning")
+    keys = ("content", "text", "tool_calls", "function", "arguments")
+    return _length(thinking) + sum(_length(part.get(key)) for key in keys)
+
+
+def read_reply(raw: bytes | str) -> Said:
+    """One JSON reply: a whole answer or one piece of a streamed answer."""
+    try:
+        data = json.loads(raw)
+    except (ValueError, RecursionError):
+        return Said()
+    if not isinstance(data, dict):
+        return Said()
+    listed = data.get("choices")
+    choices = [c for c in listed if isinstance(c, dict)] if isinstance(listed, list) else []
+    timings = data.get("timings")
+    seconds = _number(timings, "predicted_ms") / 1000
+    counted = _number(timings, "predicted_n") if seconds else 0.0
+    return Said(
+        chars=sum(_length(c.get("delta") or c.get("message")) for c in choices),
+        tokens=counted or _number(data.get("usage"), "completion_tokens"),
+        seconds=seconds if counted else 0.0,
+        ended=any(c.get("finish_reason") for c in choices),
+    )
+
+
+def read_line(line: bytes) -> Said:
+    """One line of a streamed answer; lines that carry no answer say nothing."""
+    if not line.startswith(b"data:"):
+        return Said()
+    body = line[5:].strip()
+    return Said(ended=True) if body.strip(b"[]") == b"DONE" else read_reply(body)
+```
+
+### interface (src/vortex/speed_averages.py) — the whole file; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+"""Average speed of each model on real work."""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+from .speed_store import SpeedStore, Total
+
+SAVE_EVERY = 5.0
+NOTHING: Total = [0.0, 0.0, 0.0, 0.0]
+
+
+def _speed(totals: list[Total]) -> dict[str, object] | None:
+    tokens, seconds, answers, guessed = (sum(t[i] for t in totals) for i in range(4))
+    if not seconds:
+        return None
+    return {"tps": round(tokens / seconds, 1), "answers": int(answers), "about": guessed > 0}
+
+
+class SpeedAverages:
+    def __init__(self, path: Path | None = None, clock: Callable[[], float] = time.time) -> None:
+        self._store, self._clock, self._saved = SpeedStore(path), clock, 0.0
+        self.on, self._totals = self._store.load()
+        self._lock = threading.RLock()
+
+    def _days(self) -> list[str]:
+        today = datetime.fromtimestamp(self._clock(), tz=UTC).astimezone().date()
+        return [(today - timedelta(days=n)).isoformat() for n in range(7)]
+
+    def add(self, model: str, kind: str, total: Total) -> None:
+        with self._lock:
+            kinds, days = self._totals.setdefault(model, {}), self._days()
+            for key in (kind, days[0]) if kind == "alone" else (kind,):
+                old = kinds.get(key, NOTHING)
+                kinds[key] = [a + b for a, b in zip(old, total, strict=True)]
+            for key in [k for k in kinds if k[0].isdigit() and k not in days]:
+                del kinds[key]
+            if abs(self._clock() - self._saved) >= SAVE_EVERY:
+                self.save()
+
+    def view(self, model: str) -> dict[str, object]:
+        with self._lock:
+            kinds, days = dict(self._totals.get(model, {})), self._days()
+        wait = kinds.get("wait")
+        return {
+            "today": _speed([kinds.get(days[0], NOTHING)]),
+            "week": _speed([kinds.get(day, NOTHING) for day in days]),
+            "all_time": _speed([kinds.get("alone", NOTHING)]),
+            "sharing": _speed([kinds.get("sharing", NOTHING)]),
+            "first_word_s": round(wait[1] / wait[2], 2) if wait and wait[2] else None,
+        }
+
+    def save(self) -> None:
+        with self._lock:
+            self._saved = self._clock()
+            self._store.save(self.on, self._totals)
+```
+Create `src/vortex/live_meter.py` with exactly this content:
+```python
+"""One answer on its way to an app: counts what passes and changes none of it."""
+
+from __future__ import annotations
+
+from collections import deque
+from collections.abc import Callable
+
+from .speed_reader import Said, read_line, read_reply
+
+WINDOW_SECONDS = 3.0
+
+
+class Meter:
+    def __init__(
+        self,
+        model: str,
+        clock: Callable[[], float],
+        on: Callable[[], bool],
+        finish: Callable[..., None],
+    ) -> None:
+        self.model, self._clock, self._on, self._finish = model, clock, on, finish
+        self.began = self.heard = self.last = clock()
+        self.first: float | None = None
+        self.sharing = self.ended = False
+        self.chars = 0
+        self.tokens = self.seconds = 0.0
+        self._marks: deque[tuple[float, int]] = deque()
+        self._rest = b""
+
+    def feed(self, chunk: bytes) -> None:
+        self.heard = self._clock()
+        if not self._on():
+            self._rest = b""
+            return
+        *lines, self._rest = (self._rest + chunk).split(b"\n")
+        for line in lines:
+            self._take(read_line(line))
+
+    def whole(self, content: bytes) -> None:
+        """An answer in one piece: only the engine can say how long it wrote."""
+        if self._on():
+            self._take(read_reply(content))
+            self.first = None
+        self.end()
+
+    def end(self) -> None:
+        self._finish(self)
+
+    def _take(self, said: Said) -> None:
+        self.ended = self.ended or said.ended
+        self.tokens, self.seconds = said.tokens or self.tokens, said.seconds or self.seconds
+        if said.chars:
+            self.first = self.heard if self.first is None else self.first
+            self.last = self.heard
+            self.chars += said.chars
+            self._marks.append((self.heard, self.chars))
+
+    def rate(self) -> float | None:
+        """Characters a second over the last moments; None while it is too early to tell."""
+        now = self._clock()
+        while len(self._marks) > 1 and self._marks[1][0] <= now - WINDOW_SECONDS:
+            self._marks.popleft()
+        if not self._marks or now - self._marks[0][0] < 0.5:
+            return None
+        return (self.chars - self._marks[0][1]) / (now - self._marks[0][0])
+```
+
+Write EXACTLY one file: src/vortex/live_meter.py — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+Conventions for this Python file: type hints on every signature, never Any; stdlib logging for diagnostics (never print() as application logging; deliberate stdout/stderr at a CLI boundary is fine); pydantic for data shapes; domain errors get their own exception types, mapped to a transport error (e.g. HTTPException) only at the boundary; never a bare except; configuration from the environment, never a hardcoded secret.
+
+Reply with ONLY this, nothing before or after it:
+=== FILE: src/vortex/live_meter.py ===
+<the complete file content>
+=== END FILE ===
+Your reply's VERY FIRST line must be the === FILE: line — unless the brief
+cannot be done as written: then reply with exactly one line and nothing else,
+=== SPEC PROBLEM: <one sentence naming the problem> ===, which is always
+better than working around the brief and is never counted against you.
+Do not analyze,
+plan, or explain anything — every design decision is already made in the
+brief; transcribe it into working code immediately.
