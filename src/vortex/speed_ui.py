@@ -62,6 +62,10 @@ td.model { white-space: normal; min-width: 230px; }
 .badge { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 4px;
   border: 1px solid var(--ok); color: var(--ok); font-size: 10px; letter-spacing: 0.04em;
   text-transform: uppercase; vertical-align: middle; }
+.old-label { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 4px;
+  border: 1px solid var(--warn); color: var(--warn); font-size: 10px; letter-spacing: 0.04em;
+  text-transform: uppercase; vertical-align: middle; cursor: help; }
+td.old { opacity: 0.55; }
 .dash { color: var(--dim); }
 .st { font-size: 12px; }
 .st.queued { color: var(--dim); }
@@ -117,9 +121,8 @@ footer { padding: 12px 20px; border-top: 1px solid var(--line); color: var(--dim
     Tick up to 3 models, then start the test. Each model is tested in turn: a model that isn't
     loaded is loaded first and unloaded afterwards; a model that won't fit next to what's loaded
     is skipped — nothing else is ever unloaded to make room.<br>
-    Measured with the same fixed prompt, up to 256 tokens, temperature 0. "One at a time" = one
-    request (what a coding run feels like); "Four at once" = four requests together, total tokens
-    ÷ time; "First word" = time for a 1-token reply. Speed only, not answer quality.<br>
+    Each model does the same four everyday tasks (a story, a small program, business advice, an email),
+    up to 256 tokens each, at temperature 0. "One at a time" = one task after another; "Four at once" = all four together, total tokens ÷ time; "First word" = the time for a 1-token reply. "old test" marks a result from an earlier, easier question — test that model again before comparing. Speed only, not answer quality.<br>
     <b>Don't run a speed test during a pipeline milestone — both use the GPU, so the numbers come
     out wrong and the coder slows down.</b>
   </div>
@@ -150,6 +153,8 @@ function esc(s) {
 }
 
 var RESULT_FIELD = { single: "single_tps", multi: "multi_tps", first: "first_token_s", tested: "tested_at" };
+
+function isOld(res) { return res != null && res.tasks !== "everyday"; }
 
 function sortValue(row, col) {
   if (col === "model") return String(row.display_name || row.public_id).toLowerCase();
@@ -191,7 +196,7 @@ function bar(v, max) {
 function bestPick(key, low) {
   var best = null;
   models.forEach(function (row) {
-    if (row.result == null) return;
+    if (row.result == null || isOld(row.result)) return;
     if (best == null) { best = row; return; }
     var bv = low ? best.result[key] : -best.result[key];
     var rv = low ? row.result[key] : -row.result[key];
@@ -240,6 +245,18 @@ function render() {
     if (av == null && bv == null) return order[a.public_id] - order[b.public_id];
     if (av == null) return 1;
     if (bv == null) return -1;
+    if ((sortKey === "single" || sortKey === "multi" || sortKey === "first") &&
+        (isOld(a.result) || isOld(b.result))) {
+      var ao = isOld(a.result), bo = isOld(b.result);
+      if (ao && !bo) return 1;
+      if (!ao && bo) return -1;
+      if (ao && bo) {
+        var co = typeof av === "number" && typeof bv === "number"
+          ? av - bv
+          : String(av).localeCompare(String(bv), undefined, { numeric: true });
+        return co !== 0 ? co * sortDir : order[a.public_id] - order[b.public_id];
+      }
+    }
     var c = typeof av === "number" && typeof bv === "number"
       ? av - bv
       : String(av).localeCompare(String(bv), undefined, { numeric: true });
@@ -248,7 +265,7 @@ function render() {
   paintSortHeaders();
   var maxS = 0, maxM = 0;
   models.forEach(function (row) {
-    if (row.result != null) {
+    if (row.result != null && !isOld(row.result)) {
       maxS = Math.max(maxS, row.result.single_tps);
       maxM = Math.max(maxM, row.result.multi_tps);
     }
@@ -267,10 +284,12 @@ function render() {
     html += "<td>" + esc(row.quant || "—") +
       ' <span class="dash">· ' + esc(row.runtime) + "</span></td>";
     html += "<td>" + (row.ram_estimate_gb == null ? dash() : row.ram_estimate_gb + " GiB") + "</td>";
-    html += "<td>" + (res == null ? dash() : bar(res.single_tps, maxS)) + "</td>";
-    html += "<td>" + (res == null ? dash() : bar(res.multi_tps, maxM)) + "</td>";
-    html += "<td>" + (res == null ? dash() : res.first_token_s + " s") + "</td>";
-    html += "<td>" + (res == null ? dash() : esc(res.tested_at)) + "</td>";
+    var oc = res != null && isOld(res) ? " old" : "";
+    html += "<td class=\"cell" + oc + "\">" + (res == null ? dash() : bar(res.single_tps, maxS)) + "</td>";
+    html += "<td class=\"cell" + oc + "\">" + (res == null ? dash() : bar(res.multi_tps, maxM)) + "</td>";
+    html += "<td class=\"cell" + oc + "\">" + (res == null ? dash() : res.first_token_s + " s") + "</td>";
+    html += "<td>" + (res == null ? dash() : esc(res.tested_at) +
+      (isOld(res) ? '<span class="old-label" title="Measured with an easier question — test again to compare">old test</span>' : "")) + "</td>";
     html += '<td class="status">' + statusCell(row) + "</td></tr>";
   });
   document.getElementById("rows").innerHTML = html;
