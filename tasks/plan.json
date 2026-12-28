@@ -1,6 +1,6 @@
 {
-  "version": 4,
-  "erd_version": 98,
+  "version": 5,
+  "erd_version": 99,
   "tasks": [
     {
       "id": "T1",
@@ -21,7 +21,7 @@
       "depends_on": [
         "T1"
       ],
-      "brief": "`src/vortex/speed_ui.py` exists and is nearly right. Correct two things; change nothing else.\n\n- A click on a column title of the Test Speed table does not sort it. The page has two tables. The script listens on the first `thead` of the page, and that one belongs to Live Speed, which stands first. Give the `thead` of the Test Speed table, the one with the `sortable` titles inside `testview`, the id `testhead`, and let the script listen on that element, found by its id. What happens on a click stays as it is.\n- In a row that is ticked, the background of the dimmed cells of an old result differs from the rest of the row, because `td.old` makes the whole cell see-through, background included. Dim only what stands in the cell: the numbers, and the bar inside `.bar`. The cell's own background stays like its neighbors'. The class `old` stays on the cell, and the numbers must stay readable.\n\nSelf-verify: `testhead` occurs once in the HTML and once in the script; the script no longer looks for an element by the bare name `thead`.",
+      "brief": "`src/vortex/speed_ui.py` exists and is nearly right. Correct one thing; change nothing else.\n\n- In a row with an old result, the times under \"First word\" are as bright as those of a new result, while the other two speeds are dimmed. The first-word cell holds plain text, with neither `.val` nor a bar in it, so the rule for `td.old` does not reach it. Make it look as dim as the other two numbers. As before, the cell's own background must not become see-through: a ticked row keeps one even background. The first-word times of new results stay bright, and `.val` keeps its fixed width in the bars only.\n\nSelf-verify: the numbers in the other two cells are not dimmed twice.",
       "contracts": [],
       "tests": [
         "tests/test_speed_everyday.py::test_a_click_on_the_test_tables_own_head_sorts_it",
