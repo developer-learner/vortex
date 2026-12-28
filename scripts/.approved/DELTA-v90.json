@@ -1,0 +1,196 @@
+{
+  "changed_contract_ids": [
+    "route:GET /api/live-speed",
+    "route:POST /api/live-speed",
+    "src.vortex.live_client",
+    "src.vortex.live_client:MeteredClient",
+    "src.vortex.live_meter",
+    "src.vortex.live_meter:Meter",
+    "src.vortex.live_page",
+    "src.vortex.live_page:LIVE_PAGE_JS",
+    "src.vortex.live_routes",
+    "src.vortex.live_routes:register_live_routes",
+    "src.vortex.live_script",
+    "src.vortex.live_script:LIVE_JS",
+    "src.vortex.live_speed",
+    "src.vortex.live_speed:LiveSpeed",
+    "src.vortex.live_speed:STALE_SECONDS",
+    "src.vortex.live_switch",
+    "src.vortex.live_switch:LIVE_SWITCH_JS",
+    "src.vortex.live_tally",
+    "src.vortex.live_tally:CHARS_PER_TOKEN",
+    "src.vortex.live_tally:Tally",
+    "src.vortex.live_ui",
+    "src.vortex.live_ui:LIVE_CSS",
+    "src.vortex.live_ui:LIVE_SWITCH",
+    "src.vortex.live_ui:LIVE_VIEW",
+    "src.vortex.speed_averages",
+    "src.vortex.speed_averages:SAVE_EVERY",
+    "src.vortex.speed_averages:SpeedAverages",
+    "src.vortex.speed_reader",
+    "src.vortex.speed_reader:Said",
+    "src.vortex.speed_reader:read_line",
+    "src.vortex.speed_reader:read_reply",
+    "src.vortex.speed_store",
+    "src.vortex.speed_store:SpeedStore",
+    "src.vortex.speed_store:Total",
+    "src.vortex.speed_store:Totals"
+  ],
+  "changed_tests": [
+    "tests/test_live_client.py::test_closing_the_connection_ends_the_measuring",
+    "tests/test_live_meter.py::test_nothing_is_counted_while_the_switch_is_off",
+    "tests/test_live_meter.py::test_pieces_cut_anywhere_count_the_same",
+    "tests/test_live_page.py::test_a_quiet_or_starting_model_says_so",
+    "tests/test_live_page.py::test_a_switch_that_fails_says_so_and_stays",
+    "tests/test_live_page.py::test_live_speed_asks_every_second_and_leaves_the_test_side_alone",
+    "tests/test_live_page.py::test_live_speed_shows_now_and_every_average_in_one_table",
+    "tests/test_live_page.py::test_models_in_use_come_first_and_a_click_sorts",
+    "tests/test_live_page.py::test_names_are_shown_as_text",
+    "tests/test_live_page.py::test_the_page_has_one_switch_between_two_sides",
+    "tests/test_live_page.py::test_the_switch_changes_the_side_and_the_measuring",
+    "tests/test_live_routes.py::test_models_that_are_loaded_busy_or_measured_are_listed",
+    "tests/test_live_script.py::test_now_and_the_averages_stand_side_by_side",
+    "tests/test_live_speed.py::test_a_streamed_answer_shows_live_and_then_counts",
+    "tests/test_live_speed.py::test_an_answer_handed_over_in_one_go_has_no_speed",
+    "tests/test_live_speed.py::test_an_answer_nobody_ended_is_forgotten",
+    "tests/test_live_speed.py::test_an_answer_that_breaks_off_does_not_count",
+    "tests/test_live_speed.py::test_answers_at_the_same_time_count_as_sharing",
+    "tests/test_live_speed.py::test_switching_to_the_same_side_changes_nothing",
+    "tests/test_live_speed.py::test_the_engines_own_time_wins_and_whole_answers_need_it",
+    "tests/test_live_speed.py::test_the_live_speed_follows_the_last_moments_only",
+    "tests/test_live_speed.py::test_the_switch_works_in_the_middle_of_an_answer",
+    "tests/test_live_speed.py::test_without_a_count_the_average_says_it_is_estimated",
+    "tests/test_live_speed_api.py::test_a_failed_answer_leaves_nothing_under_way",
+    "tests/test_live_speed_api.py::test_a_finished_answer_counts_and_arrives_unchanged",
+    "tests/test_live_speed_api.py::test_closing_vortex_saves_the_averages",
+    "tests/test_live_speed_api.py::test_the_switch_stops_measuring_and_keeps_the_averages",
+    "tests/test_live_switch.py::test_the_switch_sends_its_side_and_the_page_asks_every_second",
+    "tests/test_live_table.py::test_the_table_is_drawn_and_sorted_by_its_heads",
+    "tests/test_live_tally.py::test_an_impossible_speed_is_left_out",
+    "tests/test_live_tally.py::test_the_models_own_count_replaces_the_estimate",
+    "tests/test_live_ui.py::test_the_switch_names_both_sides_and_the_view_starts_hidden",
+    "tests/test_speed_averages.py::test_an_average_is_all_tokens_over_all_writing_time",
+    "tests/test_speed_averages.py::test_days_leave_the_week_and_stay_in_all_time",
+    "tests/test_speed_averages.py::test_sharing_waiting_and_estimates_are_kept_apart",
+    "tests/test_speed_averages.py::test_the_averages_and_the_switch_survive_a_restart",
+    "tests/test_speed_reader.py::test_a_piece_of_a_stream_counts_thinking_answer_and_tool_calls",
+    "tests/test_speed_reader.py::test_anything_else_says_nothing",
+    "tests/test_speed_reader.py::test_the_end_of_a_stream_is_seen",
+    "tests/test_speed_reader.py::test_the_engines_own_figures_are_read",
+    "tests/test_speed_store.py::test_a_file_that_cannot_be_read_is_left_alone",
+    "tests/test_speed_store.py::test_a_place_that_cannot_be_written_stops_nothing",
+    "tests/test_speed_store.py::test_what_is_saved_is_read_back"
+  ],
+  "retired_tests": [],
+  "verdict_only_tests": [],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/vortex/speed_reader.py",
+    "src/vortex/speed_store.py",
+    "src/vortex/speed_averages.py",
+    "src/vortex/live_meter.py",
+    "src/vortex/live_tally.py",
+    "src/vortex/live_speed.py",
+    "src/vortex/live_client.py",
+    "src/vortex/live_routes.py",
+    "src/vortex/live_ui.py",
+    "src/vortex/live_script.py",
+    "src/vortex/live_page.py",
+    "src/vortex/live_switch.py",
+    "src/vortex/speed_ui.py",
+    "src/vortex/app.py"
+  ],
+  "inventory_files": [
+    "src/vortex/speed_reader.py",
+    "src/vortex/speed_store.py",
+    "src/vortex/speed_averages.py",
+    "src/vortex/live_meter.py",
+    "src/vortex/live_tally.py",
+    "src/vortex/live_speed.py",
+    "src/vortex/live_client.py",
+    "src/vortex/live_routes.py",
+    "src/vortex/live_ui.py",
+    "src/vortex/live_script.py",
+    "src/vortex/live_page.py",
+    "src/vortex/live_switch.py",
+    "src/vortex/speed_ui.py",
+    "src/vortex/app.py"
+  ],
+  "file_rules": {
+    "smoke_checks": {},
+    "no_edit_files": {},
+    "prototype_refs": {},
+    "modules": {
+      "src/vortex/speed_reader.py": {
+        "exports": [
+          "Said",
+          "read_line",
+          "read_reply"
+        ]
+      },
+      "src/vortex/speed_store.py": {
+        "exports": [
+          "SpeedStore",
+          "Total",
+          "Totals"
+        ]
+      },
+      "src/vortex/speed_averages.py": {
+        "exports": [
+          "SAVE_EVERY",
+          "SpeedAverages"
+        ]
+      },
+      "src/vortex/live_meter.py": {
+        "exports": [
+          "Meter"
+        ]
+      },
+      "src/vortex/live_tally.py": {
+        "exports": [
+          "CHARS_PER_TOKEN",
+          "Tally"
+        ]
+      },
+      "src/vortex/live_speed.py": {
+        "exports": [
+          "LiveSpeed",
+          "STALE_SECONDS"
+        ]
+      },
+      "src/vortex/live_client.py": {
+        "exports": [
+          "MeteredClient"
+        ]
+      },
+      "src/vortex/live_routes.py": {
+        "exports": [
+          "register_live_routes"
+        ]
+      },
+      "src/vortex/live_ui.py": {
+        "exports": [
+          "LIVE_CSS",
+          "LIVE_SWITCH",
+          "LIVE_VIEW"
+        ]
+      },
+      "src/vortex/live_script.py": {
+        "exports": [
+          "LIVE_JS"
+        ]
+      },
+      "src/vortex/live_page.py": {
+        "exports": [
+          "LIVE_PAGE_JS"
+        ]
+      },
+      "src/vortex/live_switch.py": {
+        "exports": [
+          "LIVE_SWITCH_JS"
+        ]
+      }
+    }
+  }
+}

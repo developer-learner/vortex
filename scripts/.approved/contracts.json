@@ -1,10 +1,36 @@
 {
-  "erd_version": 89,
+  "erd_version": 90,
   "files": [
-    "src/vortex/engine_script.py"
+    "src/vortex/speed_reader.py",
+    "src/vortex/speed_store.py",
+    "src/vortex/speed_averages.py",
+    "src/vortex/live_meter.py",
+    "src/vortex/live_tally.py",
+    "src/vortex/live_speed.py",
+    "src/vortex/live_client.py",
+    "src/vortex/live_routes.py",
+    "src/vortex/live_ui.py",
+    "src/vortex/live_script.py",
+    "src/vortex/live_page.py",
+    "src/vortex/live_switch.py",
+    "src/vortex/speed_ui.py",
+    "src/vortex/app.py"
   ],
   "changed_files": [
-    "src/vortex/engine_script.py"
+    "src/vortex/speed_reader.py",
+    "src/vortex/speed_store.py",
+    "src/vortex/speed_averages.py",
+    "src/vortex/live_meter.py",
+    "src/vortex/live_tally.py",
+    "src/vortex/live_speed.py",
+    "src/vortex/live_client.py",
+    "src/vortex/live_routes.py",
+    "src/vortex/live_ui.py",
+    "src/vortex/live_script.py",
+    "src/vortex/live_page.py",
+    "src/vortex/live_switch.py",
+    "src/vortex/speed_ui.py",
+    "src/vortex/app.py"
   ],
   "no_edit_files": [],
   "entry_points": [
@@ -116,28 +142,109 @@
     "src.vortex.engine_cells",
     "src.vortex.engine_cells:ENGINE_CELLS_JS",
     "src.vortex.engine_ui:ENGINE_BUTTONS",
-    "src.vortex.engine_ui:ENGINE_HEAD"
+    "src.vortex.engine_ui:ENGINE_HEAD",
+    "src.vortex.speed_reader",
+    "src.vortex.speed_reader:Said",
+    "src.vortex.speed_reader:read_line",
+    "src.vortex.speed_reader:read_reply",
+    "src.vortex.speed_store",
+    "src.vortex.speed_store:SpeedStore",
+    "src.vortex.speed_store:Total",
+    "src.vortex.speed_store:Totals",
+    "src.vortex.speed_averages",
+    "src.vortex.speed_averages:SAVE_EVERY",
+    "src.vortex.speed_averages:SpeedAverages",
+    "src.vortex.live_meter",
+    "src.vortex.live_meter:Meter",
+    "src.vortex.live_tally",
+    "src.vortex.live_tally:CHARS_PER_TOKEN",
+    "src.vortex.live_tally:Tally",
+    "src.vortex.live_speed",
+    "src.vortex.live_speed:LiveSpeed",
+    "src.vortex.live_speed:STALE_SECONDS",
+    "src.vortex.live_client",
+    "src.vortex.live_client:MeteredClient",
+    "src.vortex.live_routes",
+    "src.vortex.live_routes:register_live_routes",
+    "src.vortex.live_ui",
+    "src.vortex.live_ui:LIVE_CSS",
+    "src.vortex.live_ui:LIVE_SWITCH",
+    "src.vortex.live_ui:LIVE_VIEW",
+    "src.vortex.live_script",
+    "src.vortex.live_script:LIVE_JS",
+    "src.vortex.live_page",
+    "src.vortex.live_page:LIVE_PAGE_JS",
+    "src.vortex.live_switch",
+    "src.vortex.live_switch:LIVE_SWITCH_JS"
   ],
-  "externals": [
-    {
-      "id": "external:brew-info-formulae",
-      "probe": "brew info --json=v2 --formula incoai/tap/splash ddalcu/mlx-serve/mlx-serve youssofal/mtplx/mtplx llama.cpp",
-      "capture": "captures/brew-info-formulae.json",
-      "notes": "Live, 2026-12-27; fields trimmed."
-    },
-    {
-      "id": "external:brew-info-omlx",
-      "probe": "brew info --json=v2 --cask omlx",
-      "capture": "captures/brew-info-omlx.json",
-      "notes": "Live, 2026-12-27; fields trimmed. oMLX was installed by hand, so `installed` is null and the current version is read from the app."
-    }
-  ],
-  "test_mapping": {},
-  "smoke_checks": {},
   "modules": {
-    "src/vortex/engine_script.py": {
+    "src/vortex/speed_reader.py": {
       "exports": [
-        "ENGINE_JS"
+        "Said",
+        "read_line",
+        "read_reply"
+      ]
+    },
+    "src/vortex/speed_store.py": {
+      "exports": [
+        "SpeedStore",
+        "Total",
+        "Totals"
+      ]
+    },
+    "src/vortex/speed_averages.py": {
+      "exports": [
+        "SAVE_EVERY",
+        "SpeedAverages"
+      ]
+    },
+    "src/vortex/live_meter.py": {
+      "exports": [
+        "Meter"
+      ]
+    },
+    "src/vortex/live_tally.py": {
+      "exports": [
+        "CHARS_PER_TOKEN",
+        "Tally"
+      ]
+    },
+    "src/vortex/live_speed.py": {
+      "exports": [
+        "LiveSpeed",
+        "STALE_SECONDS"
+      ]
+    },
+    "src/vortex/live_client.py": {
+      "exports": [
+        "MeteredClient"
+      ]
+    },
+    "src/vortex/live_routes.py": {
+      "exports": [
+        "register_live_routes"
+      ]
+    },
+    "src/vortex/live_ui.py": {
+      "exports": [
+        "LIVE_CSS",
+        "LIVE_SWITCH",
+        "LIVE_VIEW"
+      ]
+    },
+    "src/vortex/live_script.py": {
+      "exports": [
+        "LIVE_JS"
+      ]
+    },
+    "src/vortex/live_page.py": {
+      "exports": [
+        "LIVE_PAGE_JS"
+      ]
+    },
+    "src/vortex/live_switch.py": {
+      "exports": [
+        "LIVE_SWITCH_JS"
       ]
     }
   },
@@ -277,6 +384,34 @@
       "method": "POST",
       "path": "/api/engine-updates/cancel",
       "file": "src/vortex/engine_routes.py"
+    },
+    {
+      "id": "route:GET /api/live-speed",
+      "method": "GET",
+      "path": "/api/live-speed",
+      "file": "src/vortex/live_routes.py"
+    },
+    {
+      "id": "route:POST /api/live-speed",
+      "method": "POST",
+      "path": "/api/live-speed",
+      "file": "src/vortex/live_routes.py"
     }
-  ]
+  ],
+  "externals": [
+    {
+      "id": "external:brew-info-formulae",
+      "probe": "brew info --json=v2 --formula incoai/tap/splash ddalcu/mlx-serve/mlx-serve youssofal/mtplx/mtplx llama.cpp",
+      "capture": "captures/brew-info-formulae.json",
+      "notes": "Live, 2026-12-27; fields trimmed."
+    },
+    {
+      "id": "external:brew-info-omlx",
+      "probe": "brew info --json=v2 --cask omlx",
+      "capture": "captures/brew-info-omlx.json",
+      "notes": "Live, 2026-12-27; fields trimmed. oMLX was installed by hand, so `installed` is null and the current version is read from the app."
+    }
+  ],
+  "test_mapping": {},
+  "smoke_checks": {}
 }

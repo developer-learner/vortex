@@ -985,3 +985,13 @@ mlx-dspark, LM Studio, Ollama and the llama.cpp built from source.
 
 - **AC-125:** THE SYSTEM SHALL offer engine updates in the Engine wrappers table and in no other section. UNTIL a scan has ended in the open page, THE SYSTEM SHALL show that table as it was, with a Scan for updates button. AFTER a scan, THE SYSTEM SHALL add Latest, a tick box and Status after Version, with every newer version ticked. The boxes and Update SHALL show only WHILE an engine in the table has a newer version. WHEN the page is loaded again, the added columns SHALL be hidden until the next scan, unless an update runs. THE SYSTEM SHALL update only ticked engines that have a row.
 - **AC-126:** THE SYSTEM SHALL list Splash among the engine wrappers.
+
+## Live speed on real work (v90)
+
+Like a car's speedometer: the speed of a model while it works, and its true average over days.
+
+- **AC-127:** THE SYSTEM SHALL measure each answer that passes through `/v1/chat/completions`, streamed or whole, named model or `auto`, and SHALL leave the question sent to the model and the answer sent to the app unchanged. IF an answer fails or breaks off, THE SYSTEM SHALL not count it.
+- **AC-128:** THE SYSTEM SHALL keep for each model the average speed on real work for today, 7 days and all time, as tokens divided by time spent writing, with the number of answers, and keep answers that shared the model apart. It SHALL use the engine's own count and time when given and mark an average as estimated when an engine gave no count. A whole answer without the engine's own time is left out. The averages and the switch SHALL survive a restart. Only counts and times are stored.
+- **AC-129:** WHEN the switch is set to Test Speed, THE SYSTEM SHALL stop measuring and keep the averages; WHEN it is set to Live Speed, it SHALL measure from that moment, also in the middle of an answer. An answer measured only in part SHALL not enter the averages. Measuring starts on.
+- **AC-130:** WHILE the switch is on Live Speed, the Speed page SHALL show one table with, per model that is loaded, answering or measured, the speed now, today, 7 days, all time, sharing and the wait for the first word.
+- **AC-131:** THE Speed page SHALL have one switch, at the top right, between Test Speed and Live Speed. WHILE it is on Test Speed the page SHALL show the speed test as before.
