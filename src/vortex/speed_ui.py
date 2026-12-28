@@ -4,6 +4,10 @@ Polls /api/speed every 2 s; the operator ticks up to 3 models and starts one
 run. No external resources — everything is inline.
 """
 
+from .live_page import LIVE_PAGE_JS
+from .live_script import LIVE_JS
+from .live_switch import LIVE_SWITCH_JS
+from .live_ui import LIVE_CSS, LIVE_SWITCH, LIVE_VIEW
 from .tab_icon import ICON_LINK
 
 SPEED_PAGE: str = """<!DOCTYPE html>
@@ -82,7 +86,7 @@ button.primary { border-color: var(--ok); color: var(--ok); padding: 5px 14px; }
 .method b { color: var(--warn); font-weight: 400; }
 footer { padding: 12px 20px; border-top: 1px solid var(--line); color: var(--dim);
   font-size: 11px; text-align: center; }
-</style>
+""" + LIVE_CSS + """</style>
 </head>
 <body>
 <header>
@@ -95,7 +99,7 @@ footer { padding: 12px 20px; border-top: 1px solid var(--line); color: var(--dim
   <div class="banner" id="runbanner">Speed test running — loading and unloading are paused until it finishes.</div>
   <div class="error" id="error"></div>
 
-  <h2>Best picks</h2>
+""" + LIVE_SWITCH + LIVE_VIEW + """  <div id="testview">
   <div class="picks" id="picks"></div>
 
   <div class="toolbar">
@@ -130,6 +134,7 @@ footer { padding: 12px 20px; border-top: 1px solid var(--line); color: var(--dim
     ÷ time; "First word" = time for a 1-token reply. Speed only, not answer quality.<br>
     <b>Don't run a speed test during a pipeline milestone — both use the GPU, so the numbers come
     out wrong and the coder slows down.</b>
+  </div>
   </div>
 </main>
 <footer>served by the daemon · results kept across restarts · click a column header to sort ▲/▼</footer>
@@ -304,7 +309,7 @@ function poll() {
     err.style.display = "block";
   });
 }
-setInterval(poll, 2000);
+setInterval(function () { if (!liveOn) poll(); }, 2000);
 poll();
 
 document.getElementById("rows").addEventListener("change", function (e) {
@@ -341,7 +346,7 @@ document.getElementById("testsel").addEventListener("click", function () {
     el.style.display = "block";
   });
 });
-</script>
+""" + LIVE_JS + LIVE_PAGE_JS + LIVE_SWITCH_JS + """</script>
 </body>
 </html>
 """

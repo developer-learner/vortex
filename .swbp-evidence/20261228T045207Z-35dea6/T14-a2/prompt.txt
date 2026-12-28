@@ -1,0 +1,923 @@
+
+### existing (src/vortex/app.py)
+```
+"""Vortex — one place that owns every local LLM on this machine.
+
+Two surfaces:
+- Universal (OpenAI Chat Completions): /v1/models, /v1/chat/completions
+- Management: /api/catalog, /api/status, /api/models/{id}/load, .../unload,
+  /api/operations/{id}
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import random
+import signal
+import sys
+import time
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+import httpx
+import psutil  # type: ignore[import-untyped]
+from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.responses import JSONResponse, StreamingResponse
+from starlette.background import BackgroundTask
+
+from .answers import clean_answer, failure
+from .catalog import Catalog, CatalogEntry, load_catalog, save_local_entries
+from .catalog_routes import register_catalog_routes
+from .context_limits import ContextLimits, cover_running
+from .discovery import DiscoveredModel, Wrapper, discover_wrappers
+from .engine_routes import engine_users, register_engine_routes
+from .engine_updates import EngineUpdates
+from .labels import publisher_for
+from .lifecycle import (
+    SCAN_UNKNOWN,
+    Lifecycle,
+    PortConflictError,
+    SidecarStore,
+    as_pid,
+    log_stale_sidecars,
+)
+from .manager import BusyError, Manager, MemoryConflict
+from .memory import (
+    estimate_ram_total_gb,
+    estimate_ram_used_gb,
+    loadable_gb,
+    model_rss_gb,
+    ram_used_source,
+)
+from .model_history import ModelHistory
+from .model_identity import describe_model
+from .mtplx_packs import discover_all_models
+from .operations import OperationStore
+from .residency import Residency
+from .restart import spawn_relauncher
+from .speed_routes import register_speed_routes
+from .ui import UI_PAGE
+
+logger = logging.getLogger(__name__)
+
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def build_app(
+    catalog: Catalog | None = None,
+    sidecar_dir: Path | None = None,
+    wrapper_discovery=discover_wrappers,
+    model_discovery=discover_all_models,
+    on_shutdown: Callable[[], None] | None = None,
+    on_restart: Callable[[], None] | None = None,
+    local_catalog_path: Path | None = None,
+    speed_results_path: Path | None = None,
+    history_path: Path | None = None,
+    engine_updates: EngineUpdates | None = None,
+) -> FastAPI:
+    if catalog is None:
+        local_catalog_path = local_catalog_path or _REPO_ROOT / "config/catalog.local.json"
+        catalog = load_catalog(_REPO_ROOT / "config/catalog.json", local_path=local_catalog_path)
+        history_path = history_path or _REPO_ROOT / "data/model-history.json"
+
+    history = ModelHistory(history_path)
+
+    def _persist() -> None:
+        history.note(e.public_id for e in catalog.entries)
+        if local_catalog_path is not None:
+            save_local_entries(catalog, local_catalog_path)
+        model_cache.clear()
+
+    sidecars = SidecarStore(sidecar_dir or _REPO_ROOT / "data/sidecars")
+    ops = OperationStore()
+    lifecycle = Lifecycle(catalog, sidecars)
+    limits = ContextLimits()
+
+    def _ready(entry: CatalogEntry) -> None:
+        limits.start(entry, lifecycle.occupying_pid)
+        history.used(entry.public_id)
+
+    manager = Manager(
+        catalog, lifecycle, ops,
+        on_ready=_ready,
+        scan_all=lifecycle.occupying_pids,
+    )
+
+    def _default_stop() -> None:
+        os.kill(os.getpid(), signal.SIGTERM)
+
+    stop_daemon = on_shutdown or _default_stop
+
+    def _default_restart() -> None:
+        spawn_relauncher(os.getpid(), [sys.executable, *sys.argv], os.getcwd())
+        psutil.Process(os.getpid()).terminate()
+
+    restart_daemon = on_restart or _default_restart
+    log_stale_sidecars(sidecars, catalog)
+    cover_running(limits, catalog, lifecycle)
+    wrapper_cache: dict[str, tuple[float, list[Wrapper]]] = {}
+    model_cache: dict[str, tuple[float, list[DiscoveredModel]]] = {}
+
+    residency = Residency()
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        history.note(e.public_id for e in catalog.entries)
+        residency.start(
+            lambda: [e for e in catalog.entries if lifecycle.is_verified(e)],
+            lifecycle.occupying_pid,
+        )
+        try:
+            yield
+        finally:
+            residency.stop()
+
+    app = FastAPI(title="Vortex", version="0.1.0", lifespan=lifespan)
+
+    @app.get("/")
+    def dashboard() -> Response:
+        """Operator dashboard shell; JS polls /api/* client-side."""
+        return Response(content=UI_PAGE, media_type="text/html")
+
+    @app.get("/v1/models")
+    def list_v1_models() -> dict:
+        ready = manager.client_ready()
+        data = []
+        for e in ready:
+            item: dict[str, object] = {
+                "id": e.public_id,
+                "object": "model",
+                "owned_by": e.runtime,
+            }
+            item.update(describe_model(e))
+            data.append(item)
+        return {"object": "list", "data": data}
+
+    @app.post("/v1/chat/completions")
+    async def chat_completions(request: Request) -> Response:
+        try:
+            body = await request.json()
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            return JSONResponse(
+                status_code=400,
+                content={"error": {"message": "invalid JSON body",
+                                   "type": "invalid_request_error"}},
+            )
+        if not isinstance(body, dict):
+            return JSONResponse(
+                status_code=400,
+                content={"error": {"message": "body must be a JSON object",
+                                   "type": "invalid_request_error"}},
+            )
+        model = body.get("model")
+        stream = bool(body.get("stream", False))
+
+        if model == "auto":
+            ready = [e for e in manager.client_ready() if ops.active_for(e.public_id) is None]
+            if ready:
+                occupants = manager.occupants()
+                candidates = [
+                    e
+                    for e in ready
+                    if residency.view(e, occupants.get(e.public_id, SCAN_UNKNOWN)) is not False
+                ]
+            else:
+                candidates = []
+            if not candidates:
+                return failure(503, "no_model_loaded", "No model is loaded in Vortex.", "no_model_loaded")
+            random.shuffle(candidates)
+
+            last_http_error: tuple[int, bytes, str] | None = None
+
+            async def _try_candidate(
+                entry: CatalogEntry,
+                stream_flag: bool,
+                request_body: dict[str, object],
+            ) -> Response | tuple[int, bytes, str] | str | None:
+                forwarded = {**request_body, "model": entry.upstream_alias or entry.public_id}
+                if stream_flag:
+                    client = httpx.AsyncClient(timeout=httpx.Timeout(300.0))
+                    try:
+                        upstream_request = client.build_request(
+                            "POST", entry.chat_endpoint, json=forwarded
+                        )
+                        upstream = await client.send(upstream_request, stream=True)
+                    except httpx.ReadTimeout:
+                        await client.aclose()
+                        return failure(504, "model_too_slow", "The model took too long to answer.", "upstream read timeout")
+                    except httpx.RequestError:
+                        await client.aclose()
+                        return None
+                    if upstream.status_code != 200:
+                        try:
+                            await upstream.aread()
+                        except httpx.ReadTimeout:
+                            return failure(504, "model_too_slow", "The model took too long to answer.", "upstream read timeout")
+                        except httpx.RequestError:
+                            return None
+                        finally:
+                            await upstream.aclose()
+                            await client.aclose()
+                        return (upstream.status_code, upstream.content, upstream.headers.get("content-type", "application/json"))
+
+                    history.used(entry.public_id)
+
+                    async def passthrough() -> AsyncIterator[bytes]:
+                        try:
+                            async for chunk in upstream.aiter_bytes():
+                                yield chunk
+                        finally:
+                            await upstream.aclose()
+                            await client.aclose()
+
+                    return StreamingResponse(
+                        passthrough(),
+                        media_type="text/event-stream",
+                        headers={
+                            "Cache-Control": "no-cache",
+                            "X-Accel-Buffering": "no",
+                            "X-Vortex-Model": entry.public_id,
+                        },
+                    )
+                else:
+                    async with httpx.AsyncClient(timeout=httpx.Timeout(300.0)) as client:
+                        try:
+                            upstream = await client.post(
+                                entry.chat_endpoint,
+                                json=forwarded,
+                                headers={"Content-Type": "application/json"},
+                            )
+                        except httpx.ReadTimeout:
+                            return failure(504, "model_too_slow", "The model took too long to answer.", "upstream read timeout")
+                        except httpx.RequestError:
+                            return None
+                    if upstream.status_code != 200:
+                        return (upstream.status_code, upstream.content, upstream.headers.get("content-type", "application/json"))
+                    try:
+                        response_data: object = json.loads(upstream.content)
+                    except (json.JSONDecodeError, UnicodeDecodeError):
+                        response_data = None
+                    if not isinstance(response_data, dict):
+                        return "blank"
+                    problem = clean_answer(response_data)
+                    if problem is not None:
+                        return problem
+                    history.used(entry.public_id)
+                    response_data["model"] = entry.public_id
+                    return Response(
+                        content=json.dumps(response_data).encode("utf-8"),
+                        status_code=200,
+                        media_type=upstream.headers.get("content-type", "application/json"),
+                        headers={"X-Vortex-Model": entry.public_id},
+                    )
+
+            no_answer = False
+            for candidate_entry in candidates:
+                result = await _try_candidate(candidate_entry, stream, body)
+                if isinstance(result, tuple):
+                    last_http_error = result
+                elif result == "cut_off":
+                    return failure(502, "no_answer", "The model reached the length limit before it answered. Raise max_tokens.", "no answer before the length limit")
+                elif isinstance(result, str):
+                    no_answer = True
+                elif result is not None:
+                    return result
+            if last_http_error is not None:
+                return Response(content=last_http_error[1], status_code=last_http_error[0], media_type=last_http_error[2])
+            if no_answer:
+                return failure(502, "no_answer", "The model gave an empty answer.", "no answer from any loaded model")
+            return failure(502, "model_failed", "No loaded model could be reached.", "all loaded models failed")
+
+        entry = catalog.by_public_id(model) if model else None
+        if entry is None or manager.entry_state(entry, ops.active_for(entry.public_id)) != "ready":
+            return failure(404, "model_not_available", f"Model {model!r} is not available: it is not loaded in Vortex.", f"model {model!r} is not loaded")
+        identity_header = request.headers.get("X-Vortex-Model-Identity")
+        if identity_header is not None:
+            expected = describe_model(entry)["identity"]
+            if identity_header != expected:
+                return failure(409, "model_changed", "The loaded model is not the one asked for.", "model_changed")
+        # The client addresses the model by its public_id; the runtime knows it
+        # by its own upstream_alias. Remap before forwarding (both paths).
+        forwarded = {**body, "model": entry.upstream_alias or entry.public_id}
+
+        if stream:
+            # Open the upstream and inspect its status BEFORE returning a 200
+            # event-stream: an upstream rejection (404/503) must reach the client
+            # as that status, not as a successful-looking SSE body.
+            client = httpx.AsyncClient(timeout=httpx.Timeout(300.0))
+            try:
+                upstream_request = client.build_request(
+                    "POST", entry.chat_endpoint, json=forwarded
+                )
+                upstream = await client.send(upstream_request, stream=True)
+            except httpx.RequestError as exc:
+                await client.aclose()
+                return failure(502, "model_failed", "The model could not be reached.", f"upstream connection failed: {exc}")
+            if upstream.status_code != 200:
+                try:
+                    await upstream.aread()
+                except httpx.RequestError as exc:
+                    return failure(502, "model_failed", "The model stopped while replying.", f"upstream connection failed: {exc}")
+                finally:
+                    await upstream.aclose()
+                    await client.aclose()
+                content, status = upstream.content, upstream.status_code
+                media = upstream.headers.get("content-type", "application/json")
+                return Response(content=content, status_code=status, media_type=media)
+
+            history.used(entry.public_id)
+
+            async def passthrough() -> AsyncIterator[bytes]:
+                try:
+                    async for chunk in upstream.aiter_bytes():
+                        yield chunk
+                finally:
+                    await upstream.aclose()
+                    await client.aclose()
+
+            return StreamingResponse(
+                passthrough(),
+                media_type="text/event-stream",
+                headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+            )
+
+        try:
+            async with httpx.AsyncClient(timeout=httpx.Timeout(300.0)) as client:
+                upstream = await client.post(entry.chat_endpoint, json=forwarded, headers={"Content-Type": "application/json"})
+        except httpx.RequestError as exc:
+            return failure(502, "model_failed", "The model could not be reached.", f"upstream connection failed: {exc}")
+        if upstream.status_code == 200:
+            history.used(entry.public_id)
+        return Response(
+            content=upstream.content,
+            status_code=upstream.status_code,
+            media_type=upstream.headers.get("content-type", "application/json"),
+        )
+
+    @app.get("/api/catalog")
+    def catalog_view() -> dict:
+        active_by_id = {e.public_id: ops.active_for(e.public_id) for e in catalog.entries}
+        entries = list(catalog.entries)
+        occupants = manager.occupants()
+        rows: list[dict[str, object]] = []
+        for e in entries:
+            occupant = occupants.get(e.public_id, SCAN_UNKNOWN)
+            ctx_size, ctx_source = limits.view(e, occupant)
+            rows.append({
+                **e.model_dump(),
+                "ctx_size": ctx_size,
+                "ctx_source": ctx_source,
+                "in_memory": residency.view(e, occupant),
+                **history.view(e.public_id),
+                "state": manager.entry_state(e, active_by_id.get(e.public_id), occupants),
+                "publisher": e.publisher or publisher_for(
+                    [p for p in (e.source_path, *e.launch_command) if p], e.upstream_alias
+                ),
+                "port_pid": as_pid(occupant),
+            })
+        return {
+            "rejected": [{"public_id": r.public_id, "reason": r.reason} for r in catalog.rejected],
+            "entries": rows,
+        }
+
+    @app.get("/api/status")
+    def status_view() -> dict:
+        occupants = manager.occupants()
+        return {
+            "ram_used_gb": round(estimate_ram_used_gb(), 1),
+            "ram_total_gb": round(estimate_ram_total_gb(), 1),
+            "ram_source": ram_used_source(),
+            "loadable_gb": round(loadable_gb(), 1),
+            "loaded": [
+                {
+                    "id": e.public_id,
+                    "runtime": e.runtime,
+                    "engine": e.engine,
+                    "port": e.port,
+                    "ram_estimate_gb": e.ram_estimate_gb,
+                    "rss_gb": round(
+                        model_rss_gb(as_pid(occupants.get(e.public_id))), 1
+                    ),
+                }
+                for e in manager.all_ready(occupants)
+            ],
+        }
+
+    @app.post("/api/models/{public_id}/load", status_code=202)
+    def load(public_id: str) -> dict:
+        try:
+            return manager.load(public_id)
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except BusyError as exc:
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "message": str(exc),
+                    "busy": True,
+                    "operation": exc.operation,
+                    "active_kind": exc.kind,
+                    "active_model": exc.public_id,
+                },
+            ) from exc
+        except MemoryConflict as exc:
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "message": str(exc),
+                    "required_gb": exc.required_gb,
+                    "eviction_candidates": exc.candidates,
+                },
+            ) from exc
+        except PortConflictError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    @app.post("/api/models/{public_id}/unload", status_code=202)
+    def unload(public_id: str) -> dict:
+        try:
+            return manager.unload(public_id)
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except BusyError as exc:
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "message": str(exc),
+                    "busy": True,
+                    "operation": exc.operation,
+                    "active_kind": exc.kind,
+                    "active_model": exc.public_id,
+                },
+            ) from exc
+
+    @app.get("/api/operations/{op_id}")
+    def operation(op_id: str) -> dict:
+        snapshot = ops.snapshot(op_id)
+        if snapshot is None:
+            raise HTTPException(status_code=404, detail="unknown operation")
+        return snapshot
+
+    @app.post("/api/shutdown")
+    def shutdown() -> Response:
+        # Stopping while a load/unload is in flight can strand a half-started
+        # runtime: the terminate loop cannot see an entry whose operation has
+        # not settled, and the daemon exits anyway. Restart already refuses
+        # this (409); stop behaves the same way.
+        active = ops.active()
+        if active is not None:
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "message": f"{active.kind} for {active.public_id!r} is in progress",
+                    "busy": True,
+                    "operation": active.id,
+                },
+            )
+        unloaded: list[str] = []
+        for entry in manager.all_ready():
+            if lifecycle.terminate(entry):
+                unloaded.append(entry.public_id)
+        return JSONResponse(
+            {"stopping": True, "unloaded": unloaded},
+            background=BackgroundTask(stop_daemon),
+        )
+
+    @app.post("/api/restart")
+    def restart() -> Response:
+        active = ops.active()
+        if active is not None:
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "message": f"{active.kind} for {active.public_id!r} is in progress",
+                    "busy": True,
+                    "operation": active.id,
+                },
+            )
+        unloaded: list[str] = []
+        for entry in manager.all_ready():
+            if lifecycle.terminate(entry):
+                unloaded.append(entry.public_id)
+        return JSONResponse(
+            {"restarting": True, "unloaded": unloaded},
+            background=BackgroundTask(restart_daemon),
+        )
+
+    def _get_wrappers() -> list[Wrapper]:
+        now = time.time()
+        cached = wrapper_cache.get("default")
+        if cached is not None and now - cached[0] <= 60.0:
+            return cached[1]
+        findings = wrapper_discovery(catalog_entries=catalog.entries)
+        wrapper_cache["default"] = (now, findings)
+        return findings
+
+    @app.get("/api/engine-wrappers")
+    def engine_wrappers() -> dict:
+        wrappers = [dict(w) for w in _get_wrappers() if w.installed]
+        return {"wrappers": wrappers}
+
+    @app.post("/api/engine-wrappers/discover")
+    def engine_wrappers_discover() -> dict:
+        wrapper_cache.clear()
+        findings = wrapper_discovery(catalog_entries=catalog.entries)
+        wrapper_cache["default"] = (time.time(), findings)
+        wrappers = [dict(w) for w in findings if w.installed]
+        newly_found = [w.name for w in findings if w.installed and not w.in_catalog]
+        return {"wrappers": wrappers, "newly_found": newly_found}
+
+    def _get_models() -> list:
+        now = time.time()
+        cached = model_cache.get("default")
+        if cached is not None and now - cached[0] <= 60.0:
+            return cached[1]
+        findings = model_discovery(catalog_entries=catalog.entries)
+        model_cache["default"] = (now, findings)
+        return findings
+
+    @app.get("/api/discovered-models")
+    def discovered_models() -> dict:
+        return {"models": [dict(m) for m in _get_models()]}
+
+    @app.post("/api/discovered-models/discover")
+    def discovered_models_discover() -> dict:
+        model_cache.clear()
+        findings = model_discovery(catalog_entries=catalog.entries)
+        model_cache["default"] = (time.time(), findings)
+        models = [dict(m) for m in findings]
+        newly_found = [m.key for m in findings if not m.in_catalog]
+        return {"models": models, "newly_found": newly_found}
+
+    def _fresh_models() -> list:
+        model_cache.clear()
+        return _get_models()
+
+    register_catalog_routes(app, catalog, lifecycle, ops, _fresh_models, _persist)
+    register_speed_routes(
+        app, catalog, manager, ops, speed_results_path or _REPO_ROOT / "data/speed-results.json"
+    )
+    register_engine_routes(app, manager, engine_updates or EngineUpdates(engine_users(manager)))
+
+    return app
+
+```
+
+### interface (src/vortex/speed_averages.py) — the whole file; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+"""Average speed of each model on real work."""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+from .speed_store import SpeedStore, Total
+
+SAVE_EVERY = 5.0
+NOTHING: Total = [0.0, 0.0, 0.0, 0.0]
+
+
+def _speed(totals: list[Total]) -> dict[str, object] | None:
+    tokens, seconds, answers, guessed = (sum(t[i] for t in totals) for i in range(4))
+    if not seconds:
+        return None
+    return {"tps": round(tokens / seconds, 1), "answers": int(answers), "about": guessed > 0}
+
+
+class SpeedAverages:
+    def __init__(self, path: Path | None = None, clock: Callable[[], float] = time.time) -> None:
+        self._store, self._clock, self._saved = SpeedStore(path), clock, 0.0
+        self.on, self._totals = self._store.load()
+        self._lock = threading.RLock()
+
+    def _days(self) -> list[str]:
+        today = datetime.fromtimestamp(self._clock(), tz=UTC).astimezone().date()
+        return [(today - timedelta(days=n)).isoformat() for n in range(7)]
+
+    def add(self, model: str, kind: str, total: Total) -> None:
+        with self._lock:
+            kinds, days = self._totals.setdefault(model, {}), self._days()
+            for key in (kind, days[0]) if kind == "alone" else (kind,):
+                old = kinds.get(key, NOTHING)
+                kinds[key] = [a + b for a, b in zip(old, total, strict=True)]
+            for key in [k for k in kinds if k[0].isdigit() and k not in days]:
+                del kinds[key]
+            if abs(self._clock() - self._saved) >= SAVE_EVERY:
+                self.save()
+
+    def view(self, model: str) -> dict[str, object]:
+        with self._lock:
+            kinds, days = dict(self._totals.get(model, {})), self._days()
+        wait = kinds.get("wait")
+        return {
+            "today": _speed([kinds.get(days[0], NOTHING)]),
+            "week": _speed([kinds.get(day, NOTHING) for day in days]),
+            "all_time": _speed([kinds.get("alone", NOTHING)]),
+            "sharing": _speed([kinds.get("sharing", NOTHING)]),
+            "first_word_s": round(wait[1] / wait[2], 2) if wait and wait[2] else None,
+        }
+
+    def save(self) -> None:
+        with self._lock:
+            self._saved = self._clock()
+            self._store.save(self.on, self._totals)
+```
+
+### interface (src/vortex/live_speed.py) — the whole file; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+"""Live speed on real work: the switch, and what is being answered now."""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections.abc import Callable
+
+from .live_meter import Meter
+from .live_tally import Tally
+from .speed_averages import SpeedAverages
+
+STALE_SECONDS = 330.0  # longer than Vortex waits for a silent model
+
+
+class LiveSpeed:
+    def __init__(
+        self, averages: SpeedAverages, clock: Callable[[], float] = time.monotonic
+    ) -> None:
+        self.averages, self._tally, self._clock = averages, Tally(averages), clock
+        self._switched = clock()
+        self._running: list[Meter] = []
+        self._lock = threading.RLock()
+
+    def switch(self, on: bool) -> None:
+        with self._lock:
+            if on != self.averages.on:
+                self.averages.on, self._switched = on, self._clock()
+                self.averages.save()
+
+    def begin(self, model: str) -> Meter:
+        """Call before a message goes to the model, and `end` or `whole` after it."""
+        with self._lock:
+            meter = Meter(model, self._clock, lambda: self.averages.on, self._finish)
+            self._running.append(meter)
+            same = self._answering(model)
+            for one in same:
+                one.sharing = one.sharing or len(same) > 1
+            return meter
+
+    def now(self, model: str) -> tuple[int, float | None]:
+        """Answers under way, and tokens a second for each of them."""
+        with self._lock:
+            meters = self._answering(model)
+            rates = [r for r in (m.rate() for m in meters) if r is not None]
+            speed = sum(rates) / len(rates) / self._tally.size(model) if rates else None
+        return len(meters), None if speed is None else round(speed, 1)
+
+    def _answering(self, model: str) -> list[Meter]:
+        now = self._clock()
+        self._running = [m for m in self._running if now - m.heard < STALE_SECONDS]
+        return [m for m in self._running if m.model == model]
+
+    def _finish(self, meter: Meter) -> None:
+        """Only an answer measured from start to end counts."""
+        with self._lock:
+            if meter not in self._running:
+                return
+            self._running.remove(meter)
+            if self.averages.on and meter.ended and meter.began >= self._switched:
+                self._tally.add(meter)
+```
+
+### interface (src/vortex/live_client.py) — the whole file; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+"""The connection an answer comes in on. Closing it, however it went, ends the measuring."""
+
+from __future__ import annotations
+
+from types import TracebackType
+
+import httpx
+
+from .live_meter import Meter
+
+
+class MeteredClient(httpx.AsyncClient):
+    def __init__(self, meter: Meter) -> None:
+        super().__init__(timeout=httpx.Timeout(300.0))
+        self.meter = meter
+
+    async def aclose(self) -> None:
+        try:
+            await super().aclose()
+        finally:
+            self.meter.end()
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None = None,
+        exc_value: BaseException | None = None,
+        traceback: TracebackType | None = None,
+    ) -> None:
+        try:
+            await super().__aexit__(exc_type, exc_value, traceback)
+        finally:
+            self.meter.end()
+```
+
+### interface (src/vortex/live_routes.py) — the whole file; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+"""Live speed for the Speed page: the switch, the speeds now and the averages."""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Callable
+
+from fastapi import FastAPI
+from pydantic import BaseModel, StrictBool
+
+from .catalog import Catalog
+from .live_speed import LiveSpeed
+
+LOADED_FOR_SECONDS = 5.0  # finding out what is loaded is slow, and the page asks every second
+
+
+class Switch(BaseModel):
+    on: StrictBool
+
+
+def register_live_routes(
+    app: FastAPI, catalog: Catalog, live: LiveSpeed, find_loaded: Callable[[], set[str]]
+) -> None:
+    known: dict[str, tuple[float, set[str]]] = {}
+
+    def loaded() -> set[str]:
+        at, found = known.get("loaded", (0.0, set()))
+        if not at or time.monotonic() - at > LOADED_FOR_SECONDS:
+            found = find_loaded()
+            known["loaded"] = (time.monotonic(), found)
+        return found
+
+    @app.get("/api/live-speed")
+    def live_view() -> dict:
+        if not live.averages.on:
+            return {"on": False, "models": []}
+        ready, models = loaded(), []
+        for entry in catalog.entries:
+            jobs, now = live.now(entry.public_id)
+            speeds = live.averages.view(entry.public_id)
+            is_loaded = entry.public_id in ready
+            if not (is_loaded or jobs or any(v is not None for v in speeds.values())):
+                continue
+            models.append({
+                "public_id": entry.public_id,
+                "display_name": entry.display_name,
+                "quant": entry.quant,
+                "runtime": entry.runtime,
+                "ram_gb": entry.ram_estimate_gb,
+                "loaded": is_loaded,
+                "jobs": jobs,
+                "now": now,
+                **speeds,
+            })
+        return {"on": True, "models": models}
+
+    @app.post("/api/live-speed")
+    def live_switch(wanted: Switch) -> dict:
+        live.switch(wanted.on)
+        return {"on": live.averages.on}
+```
+
+### interface (src/vortex/engine_routes.py) — its interface; your brief uses it: call, import and reference it exactly as defined here, and do not edit it
+```
+def engine_users(manager: Manager, others: Callable[[str], bool]=_other_programs) -> Callable[[Engine], list[str]]
+def register_engine_routes(app: FastAPI, manager: Manager, updates: EngineUpdates) -> None
+```
+
+### interface (src/vortex/engine_updates.py) — its interface; your brief uses it: call, import and reference it exactly as defined here, and do not edit it
+```
+class EngineBusy(RuntimeError)
+class EngineUpdates
+    def __init__(self, in_use: Callable[[Engine], list[str]], versions: Callable[..., list[EngineVersion]]=read_versions, install: Callable[[EngineVersion], None]=install_engine, wait_seconds: float=5.0) -> None
+    def view(self) -> dict
+    def installing(self) -> Engine | None
+    def scan(self) -> None
+    def start(self, names: list[str]) -> None
+    def cancel(self) -> None
+```
+
+### interface (src/vortex/manager.py) — its interface; your brief uses it: call, import and reference it exactly as defined here, and do not edit it
+```
+ADMISSION_BUDGET_GIB = 107.0
+class MemoryConflict(Exception)
+    def __init__(self, required_gb: float | None, candidates: list[str], uncertain: list[str] | None=None) -> None
+class BusyError(Exception)
+    def __init__(self, operation: str, kind: str, public_id: str) -> None
+class Manager
+    def __init__(self, catalog: Catalog, lifecycle: Lifecycle, ops: OperationStore, on_ready: Callable[[CatalogEntry], None] | None=None, scan_all: Callable[[Iterable[CatalogEntry]], Occupants] | None=None) -> None
+    def occupants(self) -> Occupants
+    def occupied_entries(self) -> list[CatalogEntry]
+    def all_ready(self, occupants: Occupants | None=None) -> list[CatalogEntry]
+    def client_ready(self) -> list[CatalogEntry]
+    def entry_state(self, entry: CatalogEntry, active_op: str | None, occupants: Occupants | None=None) -> str
+    def eviction_required(self, entry: CatalogEntry) -> list[CatalogEntry]
+    def uncertain_entries(self, entry: CatalogEntry, occupants: Occupants | None=None) -> list[CatalogEntry]
+    def admits(self, entry: CatalogEntry, occupants: Occupants | None=None) -> bool
+    def load(self, public_id: str) -> dict
+    def unload(self, public_id: str) -> dict
+```
+
+### interface (src/vortex/model_history.py) — its interface; your brief uses it: call, import and reference it exactly as defined here, and do not edit it
+```
+SAVE_EVERY_SECONDS = 60.0
+class ModelHistory
+    def __init__(self, path: Path | None=None, clock: Callable[[], float]=time.time) -> None
+    def note(self, public_ids: Iterable[str]) -> None
+    def used(self, public_id: str) -> None
+    def view(self, public_id: str) -> dict[str, object]
+```
+
+### interface (src/vortex/speed_routes.py) — its interface; your brief uses it: call, import and reference it exactly as defined here, and do not edit it
+```
+MAX_MODELS = 3
+def register_speed_routes(app: FastAPI, catalog: Catalog, manager: Manager, ops: OperationStore, results_path: Path) -> None
+```
+`src/vortex/app.py` exists and is right. Make these edits; change nothing else.
+
+1. Directly before `from .manager import BusyError, Manager, MemoryConflict` insert
+```
+from .live_client import MeteredClient
+from .live_routes import register_live_routes
+from .live_speed import LiveSpeed
+```
+2. Directly before `from .speed_routes import register_speed_routes` insert
+```
+from .speed_averages import SpeedAverages
+```
+3. In `build_app`, directly after the parameter `engine_updates: EngineUpdates | None = None,` insert
+```
+    live_speed_path: Path | None = None,
+```
+4. Directly after `history_path = history_path or _REPO_ROOT / "data/model-history.json"` insert
+```
+        live_speed_path = live_speed_path or _REPO_ROOT / "data/live-speed.json"
+```
+5. Directly after `    history = ModelHistory(history_path)` insert
+```
+    live = LiveSpeed(SpeedAverages(live_speed_path))
+```
+6. Directly after `            residency.stop()` insert
+```
+            live.averages.save()
+```
+7. In all 4 places in `chat_completions`, replace `httpx.AsyncClient(timeout=httpx.Timeout(300.0))`
+with `MeteredClient(live.begin(entry.public_id))`.
+8. In both `passthrough` functions, directly before `yield chunk` and at its indentation, insert
+`client.meter.feed(chunk)`.
+9. In `_try_candidate`, the `async with` block ends with `except httpx.RequestError:` and
+`return None`. Directly after that `return None`, still inside the `async with` block, insert
+```
+                        client.meter.whole(upstream.content)
+```
+10. Near the end of `chat_completions`, directly after the one-line
+`upstream = await client.post(entry.chat_endpoint, json=forwarded, headers=...)` and at its indentation, insert
+```
+                client.meter.whole(upstream.content)
+```
+11. Directly before `    register_engine_routes(app, manager, ...)` insert
+```
+    register_live_routes(app, catalog, live, lambda: {e.public_id for e in manager.client_ready()})
+```
+Self-verify: `httpx.AsyncClient` is nowhere in the file; `MeteredClient(` occurs 4 times,
+`client.meter.feed(chunk)` twice and `client.meter.whole(upstream.content)` twice.
+
+Write EXACTLY one file: src/vortex/app.py — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+The previous attempt failed with: edit-block FAIL: block 12: SEARCH matches 2 places in src/vortex/app.py — ambiguous anchor. Fix the cause, do not just retry the same content. NOTE: the file may already contain a previous attempt's partial work — its CURRENT content is the file block already in this message (you have no tools; do not try to read or open anything), so find the SMALLEST remaining delta that satisfies the brief, and emit only that; if the file already satisfies the brief, reply === NO CHANGES ===. Do not re-describe or re-apply work that is already present.
+
+Conventions for this Python file: type hints on every signature, never Any; stdlib logging for diagnostics (never print() as application logging; deliberate stdout/stderr at a CLI boundary is fine); pydantic for data shapes; domain errors get their own exception types, mapped to a transport error (e.g. HTTPException) only at the boundary; never a bare except; configuration from the environment, never a hardcoded secret.
+
+This file already defines and wires: function build_app. Keep every one of them working unless the brief says to remove or change it.
+
+Reply with ONLY edit blocks in this exact format, nothing else:
+<<<<<<< SEARCH
+(an EXACT, character-for-character copy of a short existing section — 3 to 10 lines)
+=======
+(that same section with the change applied)
+>>>>>>> REPLACE
+Rules:
+- Each SEARCH must appear EXACTLY ONCE in the file. Copy it verbatim — same spaces, same quotes.
+- Several small blocks, not one big one. Do not touch code outside your blocks. Do not reformat or reorder anything.
+- Never include any line containing a think tag in a SEARCH section — anchor on nearby tag-free lines instead.
+- In new code, never write the think tag as one literal string — construct it by concatenation, e.g. '<' + 'think>'.
+- If the file already satisfies the brief, reply with exactly this line and nothing else: === NO CHANGES ===
+- If the brief cannot be done as written (it contradicts the file or itself, names something that does not exist, or could only pass by faking a result), reply with exactly one line and nothing else: === SPEC PROBLEM: <one sentence naming the problem> === — reporting is always better than working around the brief, and is never counted against you.
+- Verify each SEARCH against the file one more time before answering.
+- Your reply's VERY FIRST line must be '<<<<<<< SEARCH' (or the NO CHANGES or SPEC PROBLEM line). Do not analyze, plan, or explain anything — every design decision is already made in the brief. Prose before the blocks burns your output budget and truncates the edit mid-block.
+- Every block must be COMPLETE working code — never a stub, placeholder, or '...' body. If the brief needs a new function, write its full body in the block.

@@ -1,8 +1,8 @@
-# ERD-DELTA v89 — engine updates, old lines left in engine_script.py
+# ERD-DELTA v91 — live speed, how the connection is opened
 
 ## Changed acceptance criteria
 
-- AC-125: the page script asks only for parts that are on the page (page).
+- AC-127: answers are measured and unchanged (the connection).
 
 ## Superseded acceptance criteria
 
@@ -10,58 +10,63 @@ None.
 
 ## Changed files
 
-- `src/vortex/engine_script.py` — EDIT: delete the old drawing of the removed section.
+- `src/vortex/live_client.py` — EDIT: opens an `httpx.AsyncClient` instead of being one.
+
+Repair diagnosis for `src/vortex/live_client.py`: it is a subclass made when the module is loaded, so the standing tests that put their own `httpx.AsyncClient` in place never see the connection | no other module is at fault: `src/vortex/app.py` uses it the same way before and after | tests/test_auto_model.py and tests/test_answers_api.py pass with the new content
+
+Repair strategy for `src/vortex/live_client.py`: replace the file with the content in the brief
 
 ## Test-to-file mapping
 
-* `tests/test_engine_script.py::test_the_script_asks_only_for_parts_that_are_on_the_page`
-    -> `src/vortex/engine_script.py`
-* `tests/test_engine_script.py::test_the_script_uses_the_panel_and_keeps_itself_current`
-    -> `src/vortex/engine_script.py`
+* `tests/test_live_client.py::test_closing_the_connection_ends_the_measuring`
+    -> `src/vortex/live_client.py`
 
 ## Task DAG
 
-Task order: T1 (src/vortex/engine_script.py)
+Task order: T7 (src/vortex/live_client.py)
 
 ## Coder briefs (verbatim)
 
-### T1 — src/vortex/engine_script.py (replaces)
+### T7 — src/vortex/live_client.py (replaces)
 
-`src/vortex/engine_script.py` is right except for old lines left in `renderEngines`. Delete exactly this block, which
-occurs once, and change nothing else:
+Replace the whole content of `src/vortex/live_client.py` with exactly this:
+```python
+"""The connection an answer comes in on. Closing it, however it went, ends the measuring."""
+
+from __future__ import annotations
+
+from typing import Self
+
+import httpx
+
+from .live_meter import Meter
+
+
+class MeteredClient:
+    """An httpx.AsyncClient for one answer, with the meter that counts it."""
+
+    def __init__(self, meter: Meter) -> None:
+        self.meter = meter
+        self._client = httpx.AsyncClient(timeout=httpx.Timeout(300.0))
+
+    def build_request(self, method: str, url: str, json: object) -> httpx.Request:
+        return self._client.build_request(method, url, json=json)
+
+    async def send(self, request: httpx.Request, stream: bool) -> httpx.Response:
+        return await self._client.send(request, stream=stream)
+
+    async def post(self, url: str, json: object, headers: dict[str, str]) -> httpx.Response:
+        return await self._client.post(url, json=json, headers=headers)
+
+    async def aclose(self) -> None:
+        try:
+            await self._client.aclose()
+        finally:
+            self.meter.end()
+
+    async def __aenter__(self) -> Self:
+        return self
+
+    async def __aexit__(self, *_error: object) -> None:
+        await self.aclose()
 ```
-    var tbody = document.getElementById("enginerows");
-    var html = "";
-    for (var i = 0; i < engineView.engines.length; i++) {
-      var e = engineView.engines[i];
-      var ticked = !!engineTicks[e.name];
-      var status = "";
-      if (e.status === "waiting") {
-        status = "<span class=\"waiting\">waiting: " + esc(e.message) + ". Unload it to go on.</span>";
-      } else if (e.status === "updating") {
-        status = "updating…";
-      } else if (e.status === "updated") {
-        status = "<span class=\"updated\">updated</span>";
-      } else if (e.status === "failed") {
-        status = "<span class=\"failed\">failed: " + esc(e.message) + "</span>";
-      } else if (e.newer) {
-        status = "newer version";
-      } else {
-        status = "up to date";
-      }
-      if (e.status === "queued") status = "next in line";
-      var latestCls = e.newer ? " class=\"newer\"" : "";
-      var cbChecked = (e.newer && ticked) ? " checked" : "";
-      var cbDisabled = (e.newer && engineView.activity === "") ? "" : " disabled";
-      html += "<tr><td>" + esc(e.title) + "</td>"
-        + "<td>" + esc(e.current) + "</td>"
-        + "<td" + latestCls + ">" + esc(e.latest) + "</td>"
-        + (!canChoose() ? "" : "<td class=\"tick\"><input type=\"checkbox\" data-engine=\"" + esc(e.name) + "\""
-        + " aria-label=\"Update " + esc(e.title) + "\""
-        + cbChecked + cbDisabled + "></td>")
-        + "<td>" + status + "</td></tr>";
-    }
-    tbody.innerHTML = html;
-```
-Self-verify: the body of `renderEngines` is only `if (wrapperList.length) renderWrappers(wrapperList);`,
-and `enginerows` is nowhere in the file.

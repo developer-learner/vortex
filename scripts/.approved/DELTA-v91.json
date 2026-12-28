@@ -1,0 +1,119 @@
+{
+  "changed_contract_ids": [],
+  "changed_tests": [
+    "tests/test_live_client.py::test_closing_the_connection_ends_the_measuring"
+  ],
+  "retired_tests": [],
+  "verdict_only_tests": [],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/vortex/live_client.py"
+  ],
+  "inventory_files": [
+    "src/vortex/speed_reader.py",
+    "src/vortex/speed_store.py",
+    "src/vortex/speed_averages.py",
+    "src/vortex/live_meter.py",
+    "src/vortex/live_tally.py",
+    "src/vortex/live_speed.py",
+    "src/vortex/live_client.py",
+    "src/vortex/live_routes.py",
+    "src/vortex/live_ui.py",
+    "src/vortex/live_script.py",
+    "src/vortex/live_page.py",
+    "src/vortex/live_switch.py",
+    "src/vortex/speed_ui.py",
+    "src/vortex/app.py"
+  ],
+  "file_rules": {
+    "smoke_checks": {},
+    "no_edit_files": [
+      "src/vortex/speed_reader.py",
+      "src/vortex/speed_store.py",
+      "src/vortex/speed_averages.py",
+      "src/vortex/live_meter.py",
+      "src/vortex/live_tally.py",
+      "src/vortex/live_speed.py",
+      "src/vortex/live_routes.py",
+      "src/vortex/live_ui.py",
+      "src/vortex/live_script.py",
+      "src/vortex/live_page.py",
+      "src/vortex/live_switch.py",
+      "src/vortex/speed_ui.py",
+      "src/vortex/app.py"
+    ],
+    "prototype_refs": {},
+    "modules": {
+      "src/vortex/speed_reader.py": {
+        "exports": [
+          "Said",
+          "read_line",
+          "read_reply"
+        ]
+      },
+      "src/vortex/speed_store.py": {
+        "exports": [
+          "SpeedStore",
+          "Total",
+          "Totals"
+        ]
+      },
+      "src/vortex/speed_averages.py": {
+        "exports": [
+          "SAVE_EVERY",
+          "SpeedAverages"
+        ]
+      },
+      "src/vortex/live_meter.py": {
+        "exports": [
+          "Meter"
+        ]
+      },
+      "src/vortex/live_tally.py": {
+        "exports": [
+          "CHARS_PER_TOKEN",
+          "Tally"
+        ]
+      },
+      "src/vortex/live_speed.py": {
+        "exports": [
+          "LiveSpeed",
+          "STALE_SECONDS"
+        ]
+      },
+      "src/vortex/live_client.py": {
+        "exports": [
+          "MeteredClient"
+        ]
+      },
+      "src/vortex/live_routes.py": {
+        "exports": [
+          "register_live_routes"
+        ]
+      },
+      "src/vortex/live_ui.py": {
+        "exports": [
+          "LIVE_CSS",
+          "LIVE_SWITCH",
+          "LIVE_VIEW"
+        ]
+      },
+      "src/vortex/live_script.py": {
+        "exports": [
+          "LIVE_JS"
+        ]
+      },
+      "src/vortex/live_page.py": {
+        "exports": [
+          "LIVE_PAGE_JS"
+        ]
+      },
+      "src/vortex/live_switch.py": {
+        "exports": [
+          "LIVE_SWITCH_JS"
+        ]
+      }
+    }
+  }
+}
