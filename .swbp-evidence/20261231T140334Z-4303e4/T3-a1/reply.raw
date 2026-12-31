@@ -1,0 +1,11 @@
+<<<<<<< SEARCH
+from .lifecycle import SCAN_UNKNOWN, Lifecycle, PortConflictError, SpawnError
+=======
+from .lifecycle import (
+    SCAN_UNKNOWN,
+    Lifecycle,
+    LoadFailureError,
+    PortConflictError,
+    SpawnError,
+)
+>>>>>>> REPLACE

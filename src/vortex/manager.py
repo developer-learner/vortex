@@ -8,7 +8,12 @@ from collections.abc import Callable, Iterable, Mapping
 
 from .catalog import Catalog, CatalogEntry
 from .context_limits import Occupant
-from .lifecycle import SCAN_UNKNOWN, Lifecycle, PortConflictError, SpawnError
+from .lifecycle import (
+    SCAN_UNKNOWN,
+    Lifecycle,
+    PortConflictError,
+    SpawnError,
+)
 from .operations import OperationStore
 
 # Admission budget in GiB — see Manager.admits (CEO ruling 2026-10-11).
