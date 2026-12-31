@@ -1,0 +1,15 @@
+{
+ "specs": {
+  "101": {
+   "text": "MILESTONE v101\n\nTwo verdicts\n  TESTS: passed\n  BLUEPRINT RULES: followed, as far as the record shows\n\nWho did the work\n  coder: muse-glimmer-1.5-30b-qad-int4-mlx-4bit\n  human: unset\n  tpm: night-manager\n\nWhere the code came from (5 files; matched by text, an indication and not proof)\n  5 independent: the coder's own\n  Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit, right the first time: 4 of 5 independent files\n\nAttempts\n  4 of 5 tasks accepted on the first attempt\n  milestone finished in 1 build run, 0 stopped\n\nTests\n  18 mapped tests ran and passed in this milestone, for 5 tasks\n  older tests: 0 newly failing\n\nCommits to the build lane between milestones (D-337)\n  none\n\nDepartures from the method\n  none recorded\n\nTime and model use\n  2.2 minutes from first freeze to finish\n  2.2 minutes of build runs\n  coder, Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit: 6 calls, 39,332 tokens, 0.5 minutes\n  the supervisor's own time and tokens are not measured here\n",
+   "sha256": "af1a758893f087b52a675282739c47414feb6549ac4abbd79851572cd3729ae2",
+   "candidate": "a8d67bfc3fcf85cc20b4c630a451380864610774",
+   "accepted": "78778b02c3c820aec81b0fad381d272cfc8f6624122706573f101fc699b0a2c2",
+   "false": [],
+   "unclear": [],
+   "evidence": {
+    "stopped": []
+   }
+  }
+ }
+}

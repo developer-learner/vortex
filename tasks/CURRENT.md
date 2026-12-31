@@ -808,3 +808,7 @@ WARNING (D-77): carried-forward node(s) failed in the full run — accepted as a
 ## Results
 
   Delta-mapped frozen tests green against spec v100 — feature done (verdict scope: mapped tests only, D-112). Feature built and validated. Existing tests: no regressions — 38 passed, 0 skipped, 0 known failing.
+
+## Results
+
+  Full frozen TPM suite green against spec v101 (on-demand regression check, D-112). Feature built; the CEO has not yet checked the product (D-44). Existing tests: no regressions — 38 passed, 0 skipped, 0 known failing.

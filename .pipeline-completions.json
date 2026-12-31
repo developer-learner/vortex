@@ -38,6 +38,71 @@
         }
       }
     },
+    "101": {
+      "closing_report": "required",
+      "tasks": {
+        "T1": {
+          "accepted_by": {
+            "file_sha256": "f94d7c633601d6419935d407fc2634d6c0ce796311208dea76caf9ec37d80fa3",
+            "how": "ran",
+            "smoke": false,
+            "spec": 101,
+            "tests": 1
+          },
+          "file": "src/vortex/operations.py",
+          "file_sha256": "f94d7c633601d6419935d407fc2634d6c0ce796311208dea76caf9ec37d80fa3",
+          "fingerprint": "0e86589145de787d92e9def554607d8733293a885dde785b0eb0a7d6ef97c75b"
+        },
+        "T2": {
+          "accepted_by": {
+            "file_sha256": "43c46bd6935b038b09e17019230515b92e3c0f61ce46411b4412ada7e9f7f77b",
+            "how": "ran",
+            "smoke": false,
+            "spec": 101,
+            "tests": 7
+          },
+          "file": "src/vortex/lifecycle.py",
+          "file_sha256": "43c46bd6935b038b09e17019230515b92e3c0f61ce46411b4412ada7e9f7f77b",
+          "fingerprint": "0dfc5f8b5eec08421c6c25e6c14ca8922dab18aa6c6891a6cd3781fa1b273364"
+        },
+        "T3": {
+          "accepted_by": {
+            "file_sha256": "00913bdf80131151b6c708444a84cdddd82b69c3172e0495fcdb9d4a8ec62743",
+            "how": "ran",
+            "smoke": false,
+            "spec": 101,
+            "tests": 2
+          },
+          "file": "src/vortex/manager.py",
+          "file_sha256": "00913bdf80131151b6c708444a84cdddd82b69c3172e0495fcdb9d4a8ec62743",
+          "fingerprint": "6465c5423581d240d930782d8bbbce4be1e25925b0ec8d5f5e41c7afe9a54ff2"
+        },
+        "T4": {
+          "accepted_by": {
+            "file_sha256": "7f7a19f9e045817d1fb428c3c9999af0d495fb51dca228013df85e4e956ed134",
+            "how": "ran",
+            "smoke": false,
+            "spec": 101,
+            "tests": 4
+          },
+          "file": "src/vortex/app.py",
+          "file_sha256": "7f7a19f9e045817d1fb428c3c9999af0d495fb51dca228013df85e4e956ed134",
+          "fingerprint": "79be31455231dc93fa7a7069a64ec7f71544313e6cb3c1f1907c4b1532e75389"
+        },
+        "T5": {
+          "accepted_by": {
+            "file_sha256": "3704bcb3159b8c234527ef5f1badbd43a043fa831bf3e750969dc68f55dc572a",
+            "how": "ran",
+            "smoke": false,
+            "spec": 101,
+            "tests": 4
+          },
+          "file": "src/vortex/banner_script.py",
+          "file_sha256": "3704bcb3159b8c234527ef5f1badbd43a043fa831bf3e750969dc68f55dc572a",
+          "fingerprint": "d7520df7acc1f78c5bae532e9fad4ef48627e373e756d5c8920c1fd65cd8ff83"
+        }
+      }
+    },
     "2": {
       "tasks": {
         "T1": {
