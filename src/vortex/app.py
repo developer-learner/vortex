@@ -503,9 +503,9 @@ def build_app(
         )
 
     @app.post("/api/restart")
-    def restart() -> Response:
+    def restart(force: bool = False) -> Response:
         active = ops.active()
-        if active is not None:
+        if active is not None and not force:
             raise HTTPException(
                 status_code=409,
                 detail={
@@ -515,11 +515,19 @@ def build_app(
                 },
             )
         unloaded: list[str] = []
+        if active is not None and force:
+            ops.update(active.id, state="error", phase="failed", message="aborted by forced restart")
+            stuck_entry = catalog.by_public_id(active.public_id)
+            if stuck_entry is not None and lifecycle.terminate(stuck_entry):
+                unloaded.append(active.public_id)
         for entry in manager.all_ready():
-            if lifecycle.terminate(entry):
+            if entry.public_id not in unloaded and lifecycle.terminate(entry):
                 unloaded.append(entry.public_id)
+        payload: dict[str, object] = {"restarting": True, "unloaded": unloaded}
+        if force:
+            payload["forced"] = True
         return JSONResponse(
-            {"restarting": True, "unloaded": unloaded},
+            payload,
             background=BackgroundTask(restart_daemon),
         )
 
