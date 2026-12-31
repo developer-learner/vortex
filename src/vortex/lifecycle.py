@@ -537,6 +537,32 @@ class Lifecycle:
             )
             return False
         if occupant is None:
+            # Pre-bind: no listener yet, but a verified sidecar may still
+            # name a live process (e.g. still starting). Force-restart it.
+            record = self.sidecars.read(entry.public_id)
+            if record and isinstance(record.get("pid"), int) and isinstance(record.get("start_time"), (int, float)):
+                pid = record["pid"]
+                start_time = record["start_time"]
+                try:
+                    proc = psutil.Process(pid)
+                    if proc.status() != psutil.STATUS_ZOMBIE and abs(proc.create_time() - start_time) <= 2.0:
+                        proc.terminate()
+                        try:
+                            proc.wait(timeout=TERMINATE_GRACE_SECONDS)
+                        except psutil.TimeoutExpired:
+                            proc.kill()
+                            try:
+                                proc.wait(timeout=5.0)
+                            except psutil.NoSuchProcess:  # already gone after SIGKILL
+                                pass
+                            except psutil.TimeoutExpired:  # still present after SIGKILL
+                                logger.warning("pid %s still present after SIGKILL", pid)
+                        self.processes[entry.public_id] = None
+                        self.sidecars.drop(entry.public_id)
+                        self._verified.discard(entry.public_id)
+                        return True
+                except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.Error):
+                    pass  # unverified / gone — fall through to stale-sidecar cleanup
             self.processes[entry.public_id] = None
             self.sidecars.drop(entry.public_id)
             self._verified.discard(entry.public_id)

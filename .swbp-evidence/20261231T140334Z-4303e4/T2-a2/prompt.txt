@@ -1,0 +1,856 @@
+
+### existing (src/vortex/lifecycle.py)
+```
+"""Process lifecycle: spawn, ready-probe, terminate, sidecar identity.
+
+All the lessons are re-homed here (see docs/GLOSSARY.md); the single-owner
+invariant is the spine:
+
+- Every port a catalog entry declares is owned by exactly one process.
+- modelmux terminates only processes ITS sidecars identify (PID + start-time).
+- A process occupying a configured port that modelmux cannot identify is
+  NEVER claimed, terminated, or evicted-on-load — it refuses instead.
+"""
+
+from __future__ import annotations
+
+import enum
+import json
+import logging
+import os
+import signal
+import subprocess
+import time
+from collections.abc import Callable, Iterable
+from pathlib import Path
+
+import httpx
+import psutil  # type: ignore[import-untyped]
+
+from .catalog import Catalog, CatalogEntry
+from .seal import sealed_command
+
+logger = logging.getLogger(__name__)
+
+READY_TIMEOUT_SECONDS = 600
+TERMINATE_GRACE_SECONDS = 5
+POLL_INTERVAL_SECONDS = 0.25
+SIDECAR_TOLERANCE_SECONDS = 1.0
+
+
+class _ScanState(enum.Enum):
+    """Sentinel: the port scan could not be completed (unreadable processes).
+
+    An enum member (not a bare object) so that ``x is SCAN_UNKNOWN`` narrows
+    the union away under mypy — the runtime guards were always present; this
+    lets the type checker see them.
+    """
+
+    UNKNOWN = "unknown"
+
+
+SCAN_UNKNOWN = _ScanState.UNKNOWN
+
+
+def _scan_ports(ports: Iterable[int], retries: int = 2) -> dict[int, int | None | _ScanState]:
+    """Find the listener on each port in one walk over the processes.
+
+    Per port: the listener's pid, None when a CLEAN scan found no listener, or
+    SCAN_UNKNOWN when some processes were unreadable and no listener was
+    found. An incomplete scan must never be reported as "empty": transient
+    per-process psutil failures under memory pressure are how a live model
+    silently flapped to "unloaded" (2026-08-18 anomaly class).
+    """
+    found: dict[int, int | None | _ScanState] = {}
+    missing = set(ports)
+    for attempt in range(retries + 1):
+        errored = 0
+        for proc in psutil.process_iter(["pid"]):
+            if not missing:
+                break
+            try:
+                for conn in proc.net_connections(kind="inet"):
+                    if conn.status == psutil.CONN_LISTEN and conn.laddr.port in missing:
+                        found[conn.laddr.port] = proc.pid
+                        missing.discard(conn.laddr.port)
+            except (psutil.AccessDenied, psutil.NoSuchProcess):
+                # AccessDenied: another user's process — cannot be the model
+                # (modelmux spawns as the current user); permanent on macOS,
+                # not incompleteness. NoSuchProcess: exited mid-scan; it is
+                # gone, so it cannot hold the port. Both are safe to skip.
+                continue
+            except psutil.Error:
+                # Transient syscall failure on a visible process: this scan
+                # may have missed the model — count it as incompleteness.
+                errored += 1
+                continue
+        if not missing or errored == 0:
+            return found | dict.fromkeys(missing)
+        if attempt < retries:
+            logger.warning(
+                "port scan incomplete for %s (%d process(es) unreadable) — retry %d/%d",
+                sorted(missing), errored, attempt + 1, retries,
+            )
+            time.sleep(POLL_INTERVAL_SECONDS)
+    logger.warning(
+        "port scan still incomplete for %s after %d attempt(s) — reporting unknown; "
+        "callers must fail closed",
+        sorted(missing), retries + 1,
+    )
+    return found | dict.fromkeys(missing, SCAN_UNKNOWN)
+
+
+def _scan_port(port: int, retries: int = 2) -> int | None | _ScanState:
+    """The one-port form of _scan_ports."""
+    return _scan_ports([port], retries)[port]
+
+
+def _find_listening_pid(port: int) -> int | None:
+    """Binary view of _scan_port (tests, diagnostics, port-free polling).
+
+    An incomplete scan is reported as None here — safe only for "is the port
+    free" polling, never for state decisions (use _scan_port / occupying_pid).
+    """
+    result = _scan_port(port)
+    return None if result is SCAN_UNKNOWN else result
+
+
+def as_pid(result: int | None | _ScanState) -> int | None:
+    """API-facing view of a scan result: an incomplete scan shows no occupant."""
+    return None if result is SCAN_UNKNOWN else result
+
+
+def _process_start_time(pid: int) -> float | None:
+    try:
+        return psutil.Process(pid).create_time()
+    except (psutil.NoSuchProcess, psutil.AccessDenied):
+        return None
+
+
+def _responds_ready(ready_url: str) -> bool:
+    try:
+        return httpx.get(ready_url, timeout=2).status_code == 200
+    except Exception:  # noqa: BLE001 — probe must swallow any connection failure
+        return False
+
+
+class LoadFailureError(RuntimeError):
+    """Permanent load failure reported by the runtime; fail fast."""
+
+
+def _extract_error_reason(resp: httpx.Response) -> str:
+    """Concise reason from a non-200 response, falling back to HTTP status."""
+    try:
+        body = resp.json()
+    except ValueError:
+        body = None
+    if isinstance(body, dict):
+        error = body.get("error")
+        if isinstance(error, dict):
+            message = error.get("message")
+            if isinstance(message, str) and message.strip():
+                return message.strip()
+        if isinstance(error, str) and error.strip():
+            return error.strip()
+        for key in ("detail", "message"):
+            value = body.get(key)
+            if isinstance(value, str) and value.strip():
+                return value.strip()
+    text = resp.text.strip()
+    if text:
+        return text[:300]
+    return f"HTTP {resp.status_code}"
+
+
+ANNEAL_ATTEMPTS = 3
+ANNEAL_RETRY_DELAY_SECONDS = 0.5
+
+
+def _anneal_probe(chat_endpoint: str, model_id: str) -> bool:
+    """A real inference anneal: the runtime must serve a 1-token completion.
+
+    Endpoints that answer /v1/models across the load (llama-server returns
+    200 while weights still load) must not count as ready until a completion
+    actually succeeds — otherwise the first client chat receives the
+    upstream's 503 Loading model (finding #1, D-174).
+
+    Bounded retry: a transport-level blip (connection reset the instant the
+    listener comes up) must not fail an otherwise-loaded model's readiness
+    cycle. Only EXCEPTIONS retry — a non-200 answer (503 Loading model) is
+    the upstream speaking and stays a single-shot False, so the spawn loop's
+    own polling cadence, not this probe, governs load waits.
+    """
+    for attempt in range(ANNEAL_ATTEMPTS):
+        try:
+            resp = httpx.post(
+                chat_endpoint,
+                json={
+                    "model": model_id,
+                    "messages": [{"role": "user", "content": "ping"}],
+                    "max_tokens": 1,
+                    "stream": False,
+                },
+                timeout=5,
+            )
+            if resp.status_code == 200:
+                body = resp.json()
+                return bool(body.get("choices"))
+            if resp.status_code in {429, 502, 503, 504}:
+                return False
+            if resp.status_code >= 400:
+                reason = _extract_error_reason(resp)
+                lowered = reason.lower()
+                if (
+                    resp.status_code == 409
+                    and "loading" in lowered
+                    and not any(
+                        word in lowered
+                        for word in (
+                            "fail",
+                            "error",
+                            "unsupported",
+                            "cannot",
+                            "invalid",
+                            "unable",
+                        )
+                    )
+                ):
+                    return False
+                raise LoadFailureError(reason)
+            return False
+        except LoadFailureError:
+            raise
+        except Exception:  # noqa: BLE001 — probe must swallow any failure
+            if attempt == ANNEAL_ATTEMPTS - 1:
+                return False
+            time.sleep(ANNEAL_RETRY_DELAY_SECONDS)
+    return False
+
+
+class SidecarStore:
+    """PID + start-time record per entry; survives modelmux restarts."""
+
+    def __init__(self, dir_: Path) -> None:
+        self.dir = dir_
+
+    def _path(self, public_id: str) -> Path:
+        return self.dir / f"{public_id}.json"
+
+    def write(self, entry: CatalogEntry, process: subprocess.Popen) -> None:
+        start_time = _process_start_time(process.pid)
+        if start_time is None:
+            logger.warning("no start-time for pid %s — sidecar skipped", process.pid)
+            return
+        self.dir.mkdir(parents=True, exist_ok=True)
+        record = {
+            "pid": process.pid,
+            "start_time": start_time,
+            "public_id": entry.public_id,
+            "port": entry.port,
+        }
+        tmp = f"{self._path(entry.public_id)}.tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(record, f)
+        os.replace(tmp, self._path(entry.public_id))
+
+    def read(self, public_id: str) -> dict | None:
+        try:
+            with open(self._path(public_id), encoding="utf-8") as f:
+                record = json.load(f)
+        except FileNotFoundError:
+            return None
+        except (OSError, ValueError):
+            # Present but unreadable: a transient I/O failure must not read as
+            # "no sidecar record" (that path 409s a live, byte-exact model).
+            # Callers fail closed either way; the log distinguishes the cases.
+            logger.warning(
+                "sidecar %s present but unreadable (transient I/O?) — "
+                "treating as unidentified",
+                public_id,
+            )
+            return None
+        return record if isinstance(record, dict) else None
+
+    def drop(self, public_id: str) -> None:
+        try:
+            self._path(public_id).unlink()
+        except OSError:
+            pass
+
+    def identify_failure(self, public_id: str, pid: int) -> str | None:
+        """Why the sidecar does NOT identify pid, or None if it does."""
+        record = self.read(public_id)
+        if not record:
+            return "no sidecar record"
+        if record.get("pid") != pid:
+            return f"sidecar pid {record.get('pid')!r} != occupant {pid}"
+        recorded = record.get("start_time")
+        if not isinstance(recorded, (int, float)):
+            return "sidecar start_time malformed"
+        actual = _process_start_time(pid)
+        if actual is None:
+            return "occupant start-time unavailable (transient probe failure?)"
+        if abs(actual - recorded) >= SIDECAR_TOLERANCE_SECONDS:
+            return (
+                f"start-time mismatch (recorded {recorded}, live {actual}, "
+                f"delta {abs(actual - recorded):.3f}s)"
+            )
+        return None
+
+    def identifies(self, public_id: str, pid: int) -> bool:
+        return self.identify_failure(public_id, pid) is None
+
+
+def _has_exited(pid: int) -> bool:
+    """Whether pid is finished: gone, or a zombie its parent has not reaped.
+
+    Signal 0 succeeds on a zombie, so it cannot tell an exited model from a
+    running one. An unreadable process counts as still running.
+    """
+    try:
+        return psutil.Process(pid).status() == psutil.STATUS_ZOMBIE
+    except psutil.NoSuchProcess:
+        return True
+    except psutil.Error:
+        return False
+
+
+def _wait_for_exit(pid: int, seconds: float) -> bool:
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if _has_exited(pid):
+            return True
+        time.sleep(POLL_INTERVAL_SECONDS)
+    return _has_exited(pid)
+
+
+def _terminate_pid(pid: int) -> None:
+    """SIGINT, the full grace period, then SIGKILL; returns once pid exits."""
+    try:
+        os.kill(pid, signal.SIGINT)
+        if _wait_for_exit(pid, TERMINATE_GRACE_SECONDS):
+            return
+        os.kill(pid, signal.SIGKILL)
+    except ProcessLookupError:
+        return
+    if not _wait_for_exit(pid, TERMINATE_GRACE_SECONDS):
+        logger.warning("pid %s still present after SIGKILL", pid)
+
+
+def _reap(proc: subprocess.Popen | None) -> None:
+    """Collect an exited child's status so it does not linger as a zombie."""
+    if proc is not None:
+        proc.poll()
+
+
+def _children_of(pid: int) -> list[psutil.Process]:
+    try:
+        return psutil.Process(pid).children(recursive=True)
+    except (psutil.NoSuchProcess, psutil.AccessDenied):
+        return []
+
+
+def _terminate_process_group(pid: int) -> None:
+    """Stop the tracked process, then any descendant it left behind.
+
+    The tracked process goes first: a supervisor (Splash) closes its own
+    helpers, which ignore SIGINT, so signalling them first costs a full grace
+    period each and kills them mid-work. Descendants are listed beforehand
+    because an orphan can no longer be found through its parent, and one left
+    running may still hold the port. is_running() is False for a reused pid.
+    """
+    children = _children_of(pid)
+    _terminate_pid(pid)
+    for child in children:
+        if child.is_running():
+            _terminate_pid(child.pid)
+
+
+class Lifecycle:
+    """Owns spawn/terminate for the catalog, driven by an operation store."""
+
+    def __init__(self, catalog: Catalog, sidecars: SidecarStore,
+                  ready_timeout: Callable[[], float] = lambda: READY_TIMEOUT_SECONDS) -> None:
+        self.catalog = catalog
+        self.sidecars = sidecars
+        self.ready_timeout = ready_timeout
+        self.processes: dict[str, subprocess.Popen | None] = {}
+        self._last_status: dict[str, str] = {}
+        self._verified: set[str] = set()
+
+    def occupying_pid(self, entry: CatalogEntry) -> int | None | _ScanState:
+        return _scan_port(entry.port)
+
+    def occupying_pids(
+        self, entries: Iterable[CatalogEntry]
+    ) -> dict[str, int | None | _ScanState]:
+        """occupying_pid for many entries, by public_id, from one fresh scan."""
+        ports = {e.public_id: e.port for e in entries}
+        found = _scan_ports(ports.values())
+        return {public_id: found[port] for public_id, port in ports.items()}
+
+    def owner_status(self, entry: CatalogEntry, pid: int | None | _ScanState) -> str:
+        """'ready' | 'unidentified' | 'foreign' | 'unloaded' for a port."""
+        if pid is SCAN_UNKNOWN:
+            # Incomplete scan: never flip state on evidence we couldn't
+            # gather — hold the last known status (2026-08-18 anomaly class).
+            previous = self._last_status.get(entry.public_id)
+            logger.warning(
+                "%s: port %d scan incomplete — holding status %r",
+                entry.public_id, entry.port, previous or "unknown",
+            )
+            return previous or "unloaded"
+        if pid is None:
+            status = "unloaded"
+            reason = ""
+        elif self.sidecars.identifies(entry.public_id, pid):
+            status = "ready"
+            reason = ""
+        else:
+            # We spawned it but never wrote a sidecar? Only case: crashed on write.
+            proc = self.processes.get(entry.public_id)
+            if proc is not None and proc.pid == pid:
+                status = "ready"
+                reason = ""
+            else:
+                status = "unidentified"
+                reason = (
+                    f" ({self.sidecars.identify_failure(entry.public_id, pid)})"
+                )
+        previous = self._last_status.get(entry.public_id)
+        if previous != status:
+            logger.info(
+                "%s state flip: %s -> %s%s",
+                entry.public_id,
+                previous or "unknown",
+                status,
+                reason,
+            )
+            self._last_status[entry.public_id] = status
+        return status
+
+    def _harmonic_ready(self, entry: CatalogEntry) -> bool:
+        """Port ownership PLUS a 200 on /v1/models PLUS a real completion."""
+        return _responds_ready(entry.ready_url) and _anneal_probe(
+            entry.chat_endpoint, entry.upstream_alias or entry.public_id
+        )
+
+    def is_verified(self, entry: CatalogEntry) -> bool:
+        """Whether a load/adopt THIS session confirmed the entry serves inference.
+
+        Truthful readiness (finding #1): structural port ownership is not enough
+        to advertise 'ready' — an identified process can answer /v1/models while
+        its inference path still 503s (the phantom-ready class, D-174). This flag
+        is set only when an anneal completion actually succeeded, so a caller can
+        gate 'ready' on it. It is a cheap in-memory check by design: steady-state
+        reads consult it, they never re-probe the runtime.
+        """
+        return entry.public_id in self._verified
+
+    def spawn(self, entry: CatalogEntry) -> tuple[subprocess.Popen | None, bool]:
+        """Spawn the entry's launch command. Returns (process, became_ready).
+
+        The single-owner invariant is enforced here: if the port is already
+        held by a process we do NOT identify, spawning is refused.
+        """
+        occupant = self.occupying_pid(entry)
+        if occupant is SCAN_UNKNOWN:
+            raise PortConflictError(
+                f"port {entry.port} scan incomplete — refusing to spawn "
+                f"(cannot verify the port is free)",
+                port=entry.port,
+                pid=None,
+            )
+        if occupant is not None and not self.sidecars.identifies(entry.public_id, occupant):
+            raise PortConflictError(
+                f"port {entry.port} occupied by unidentified process {occupant} "
+                f"— refusing ({self.sidecars.identify_failure(entry.public_id, occupant)})",
+                port=entry.port,
+                pid=occupant,
+            )
+        if occupant is not None:
+            # Adoption is not free readiness: probe the inference path before
+            # advertising an identified-but-possibly-wedged process as ready.
+            if not self._harmonic_ready(entry):
+                logger.warning(
+                    "%s identified on :%d but not serving inference — not ready",
+                    entry.public_id, entry.port,
+                )
+                self._verified.discard(entry.public_id)
+                return None, False
+            logger.info("%s already serving on :%d — adopting", entry.public_id, entry.port)
+            self._verified.add(entry.public_id)
+            return None, True
+
+        command = sealed_command(entry)
+        proc = subprocess.Popen(
+            command,
+            cwd=None if command == entry.launch_command else "/",  # the folder Vortex runs in is closed to a sealed engine
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+        self.processes[entry.public_id] = proc
+        self.sidecars.write(entry, proc)
+        deadline = time.monotonic() + self.ready_timeout()
+        while time.monotonic() < deadline:
+            try:
+                harmonic_ready = self._harmonic_ready(entry)
+            except LoadFailureError:
+                self._cleanup_failed_spawn(entry, proc)
+                raise
+            if (
+                self.owner_status(entry, self.occupying_pid(entry)) == "ready"
+                and harmonic_ready
+            ):
+                self._verified.add(entry.public_id)
+                return proc, True
+            if proc.poll() is not None:
+                rc = proc.returncode
+                self._cleanup_failed_spawn(entry, proc)
+                raise SpawnError(f"{entry.public_id} exited early rc={rc}", rc=rc)
+            time.sleep(POLL_INTERVAL_SECONDS)
+        self._cleanup_failed_spawn(entry, proc)
+        raise SpawnError(f"{entry.public_id} not ready within timeout", rc=None)
+
+    def _cleanup_failed_spawn(self, entry: CatalogEntry, proc: subprocess.Popen) -> None:
+        """A failed spawn must leave no Vortex-owned process or misleading sidecar,
+        so a retry cannot adopt the failed runtime as ready. The process is one we
+        started this session (positively ours), so terminating it never touches an
+        unidentified occupant.
+        """
+        # Once poll() has reaped the child its pid may be reused by a stranger.
+        if proc.poll() is None:
+            _terminate_process_group(proc.pid)
+            _reap(proc)
+        self.processes[entry.public_id] = None
+        self.sidecars.drop(entry.public_id)
+        self._verified.discard(entry.public_id)
+
+    def terminate(self, entry: CatalogEntry) -> bool:
+        """Terminate the entry's process IF positively identified; else False."""
+        occupant = self.occupying_pid(entry)
+        if occupant is SCAN_UNKNOWN:
+            # Incomplete scan: the port may still hold a live model — never
+            # drop the sidecar or report "already unloaded" on unknown.
+            logger.warning(
+                "refusing to terminate %s: port %d scan incomplete",
+                entry.public_id, entry.port,
+            )
+            return False
+        if occupant is None:
+            self.processes[entry.public_id] = None
+            self.sidecars.drop(entry.public_id)
+            self._verified.discard(entry.public_id)
+            return False
+        if not self.sidecars.identifies(entry.public_id, occupant):
+            logger.warning("refusing to terminate unidentified pid %s on :%d", occupant, entry.port)
+            return False
+        _terminate_process_group(occupant)
+        _reap(self.processes.get(entry.public_id))
+        self.processes[entry.public_id] = None
+        self.sidecars.drop(entry.public_id)
+        self._verified.discard(entry.public_id)
+        return True
+
+
+class PortConflictError(Exception):
+    def __init__(self, message: str, *, port: int, pid: int | None) -> None:
+        super().__init__(message)
+        self.port = port
+        self.pid = pid
+
+
+def log_stale_sidecars(sidecars: SidecarStore, catalog: Catalog) -> None:
+    """Boot-time reconciliation: warn on sidecars whose process is gone or
+    was replaced (e.g. after a machine reboot) — never delete, only report."""
+    known = {e.public_id for e in catalog.entries}
+    if not sidecars.dir.is_dir():
+        return
+    for path in sorted(sidecars.dir.glob("*.json")):
+        public_id = path.stem
+        record = sidecars.read(public_id)
+        if record is None:
+            logger.warning("stale sidecar %s: unreadable", path.name)
+            continue
+        pid = record.get("pid")
+        if pid is None:
+            logger.warning("stale sidecar %s: no pid recorded", path.name)
+            continue
+        if _process_start_time(pid) is None:
+            logger.warning(
+                "stale sidecar %s: pid %s no longer running (reboot or exit?)",
+                path.name,
+                pid,
+            )
+        elif public_id not in known:
+            logger.warning("sidecar %s: unknown public_id, not in catalog", path.name)
+
+
+class SpawnError(Exception):
+    def __init__(self, message: str, *, rc: int | None) -> None:
+        super().__init__(message)
+        self.rc = rc
+```
+
+### interface (src/vortex/operations.py) — the whole file; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+"""Operation store: the 202 + poll contract for load/unload.
+
+Model states: unloaded | loading | ready | unloading | error.
+An operation carries phase, state, message, timestamps. Polling only for v1.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+import uuid
+from dataclasses import dataclass, field, replace
+
+from .catalog import MODEL_STATES
+
+
+@dataclass
+class Operation:
+    id: str
+    kind: str  # "load" | "unload"
+    public_id: str
+    state: MODEL_STATES = "loading"
+    phase: str = "starting"
+    message: str = ""
+    created_at: float = field(default_factory=time.time)
+    updated_at: float = field(default_factory=time.time)
+
+
+MAX_OPS = 100
+RETENTION_SECONDS = 3600
+
+
+class OperationStore:
+    """Thread-safe in-memory operation registry."""
+
+    def __init__(self) -> None:
+        self._ops: dict[str, Operation] = {}
+        self._lock = threading.Lock()
+
+    def __len__(self) -> int:
+        with self._lock:
+            return len(self._ops)
+
+    def _prune(self) -> None:
+        """Bounded retention for a long-lived daemon: expire completed ops past
+        RETENTION_SECONDS, then cap the registry at MAX_OPS (oldest completed
+        first). In-flight ops (loading/unloading) are never pruned."""
+        now = time.time()
+        expired = [oid for oid, op in self._ops.items()
+                   if op.state in ("ready", "unloaded", "error") and now - op.updated_at > RETENTION_SECONDS]
+        for oid in expired:
+            del self._ops[oid]
+        if len(self._ops) > MAX_OPS:
+            completed = sorted(
+                [(oid, op) for oid, op in self._ops.items() if op.state in ("ready", "unloaded", "error")],
+                key=lambda x: x[1].updated_at,
+            )
+            for oid, _ in completed[: len(self._ops) - MAX_OPS]:
+                del self._ops[oid]
+
+    def create(self, kind: str, public_id: str) -> str:
+        op = Operation(
+            id=uuid.uuid4().hex[:12],
+            kind=kind,
+            public_id=public_id,
+        )
+        with self._lock:
+            self._ops[op.id] = op
+            self._prune()
+        return op.id
+
+    def get(self, op_id: str) -> Operation | None:
+        with self._lock:
+            op = self._ops.get(op_id)
+            return replace(op) if op is not None else None
+
+    def update(self, op_id: str, *, state: MODEL_STATES | None = None,
+               phase: str | None = None, message: str | None = None) -> bool:
+        """Apply fields to the operation. Returns False (no-op) when the id is
+        unknown — observable, so a caller can tell its update landed."""
+        with self._lock:
+            op = self._ops.get(op_id)
+            if op is None:
+                return False
+            if op.state in ("ready", "unloaded", "error"):
+                return False
+            if state is not None:
+                op.state = state
+            if phase is not None:
+                op.phase = phase
+            if message is not None:
+                op.message = message
+            op.updated_at = time.time()
+            return True
+
+    def snapshot(self, op_id: str) -> dict | None:
+        with self._lock:
+            op = self._ops.get(op_id)
+            if op is None:
+                return None
+            # Atomic copy while holding the lock — poll-path readers never see
+            # a half-updated operation or write through the returned dict.
+            return {
+                "id": op.id,
+                "kind": op.kind,
+                "model": op.public_id,
+                "state": op.state,
+                "phase": op.phase,
+                "message": op.message,
+                "created_at": op.created_at,
+                "updated_at": op.updated_at,
+            }
+
+    def active_for(self, public_id: str) -> str | None:
+        with self._lock:
+            for op in self._ops.values():
+                if op.public_id == public_id and op.state in ("loading", "unloading"):
+                    return op.id
+        return None
+
+    def active(self) -> Operation | None:
+        """Return an atomic copy of the one in-flight mutation, if any."""
+        with self._lock:
+            for op in self._ops.values():
+                if op.state in ("loading", "unloading"):
+                    return replace(op)
+        return None
+
+```
+Extend `src/vortex/lifecycle.py` for permanent load-error fail-fast and verified pre-bind cleanup on `terminate`.
+
+1. Export `LoadFailureError(RuntimeError)` at module level.
+2. Helper to extract a concise reason from `httpx.Response`: parse JSON (catching `ValueError`); if dict, check `error.message` (when `error` is dict), `error`, `detail`, `message` (str) for first non-empty string, else stripped `resp.text` (max 300 chars), fallback `f"HTTP {resp.status_code}"`.
+3. In `_anneal_probe(chat_endpoint, model_id)`: keep HTTP 200, transport retries, and `{429, 502, 503, 504}` unchanged. For other `status >= 400`, extract reason; if `409` with `"loading"` in `reason.lower()` and none of `"fail"`, `"error"`, `"unsupported"`, `"cannot"`, `"invalid"`, `"unable"`, return `False`; else raise `LoadFailureError(reason)` immediately (never swallowed by transport `except`).
+4. In `Lifecycle.spawn(entry)`: on `LoadFailureError` from `_harmonic_ready(entry)`, exit the wait loop immediately, terminate and wait on the spawned process (`proc.terminate()`, wait briefly, `proc.kill()` + `proc.wait()`), remove the sidecar, and re-raise `LoadFailureError` with no listener remaining.
+5. In `Lifecycle.terminate(entry)`: keep port-listener ownership checks when `_find_listening_pid(entry.port)` finds a PID. When `None`, read `self.sidecars.read(entry.public_id)`: if present with `pid` and `start_time`, verify `psutil.Process(pid)` is alive (not zombie) and `abs(proc.create_time() - start_time) <= 2.0`; if verified, call `proc.terminate()`, wait with `proc.wait(timeout=...)` catching `psutil.TimeoutExpired` (NOT `subprocess.TimeoutExpired`), on `psutil.TimeoutExpired` call `proc.kill()` and `proc.wait(timeout=5.0)` (ignoring `psutil.NoSuchProcess` if already gone), remove sidecar, return `True`. Otherwise spare the process, remove stale sidecar, return `False`.
+
+Important: (a) never write bare `except: pass` without an inline comment (D-68); (b) in `_anneal_probe`, add `except LoadFailureError: raise` before catching transport/general errors; (c) in `spawn()`, kill/wait on child and remove sidecar before re-raising `LoadFailureError`; (d) on `psutil.Process.wait(...)`, catch `psutil.TimeoutExpired` so SIGTERM-ignoring processes are force-killed and sidecars cleaned up.
+
+Write EXACTLY one file: src/vortex/lifecycle.py — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+The previous attempt failed with: mapped tests failing: tests/test_load_failure_and_force_restart.py::test_terminate_force_kills_sigterm_ignoring_prebind_sidecar|tests/test_load_failure_and_force_restart.py::test_terminate_kills_verified_prebind_sidecar_and_spares_reused_pid — tests/test_load_failure_and_force_restart.py::test_terminate_force_kills_sigterm_ignoring_prebind_sidecar: AssertionError: assert False is True + where False = terminate(CatalogEntry(public_id='sigterm-ign-prebind', runtime='omlx', engine='omlx', launch_command=['/usr/local/bin/python3.1...lusive=True, pinned=False, source_path=None, origin='config', display_name=None, quant=None, extras=[], publisher=None)) + where terminate = <vortex.lifecycle.Lifecycle object at 0xf94088178d40>.terminate || tests/test_load_failure_and_force_restart.py::test_terminate_kills_verified_prebind_sidecar_and_spares_reused_pid: AssertionError: assert False is True + where False = terminate(CatalogEntry(public_id='owned-prebind', runtime='omlx', engine='omlx', launch_command=['/usr/local/bin/python3.12', '-...lusive=True, pinned=False, source_path=None, origin='config', display_name=None, quant=None, extras=[], publisher=None)) + where terminate = <vortex.lifecycle.Lifecycle object at 0xf94088152900>.terminate.
+
+That attempt changed the file like this (unified diff) — do not repeat a change that did not fix the failure:
+diff --git a/src/vortex/lifecycle.py b/src/vortex/lifecycle.py
+index da31bee..c414b0b 100644
+--- a/src/vortex/lifecycle.py
++++ b/src/vortex/lifecycle.py
+@@ -131,6 +131,34 @@ def _responds_ready(ready_url: str) -> bool:
+         return False
+ 
+ 
++class LoadFailureError(RuntimeError):
++    """Permanent load failure reported by the runtime; fail fast."""
++
++
++def _extract_error_reason(resp: httpx.Response) -> str:
++    """Concise reason from a non-200 response, falling back to HTTP status."""
++    try:
++        body = resp.json()
++    except ValueError:
++        body = None
++    if isinstance(body, dict):
++        error = body.get("error")
++        if isinstance(error, dict):
++            message = error.get("message")
++            if isinstance(message, str) and message.strip():
++                return message.strip()
++        if isinstance(error, str) and error.strip():
++            return error.strip()
++        for key in ("detail", "message"):
++            value = body.get(key)
++            if isinstance(value, str) and value.strip():
++                return value.strip()
++    text = resp.text.strip()
++    if text:
++        return text[:300]
++    return f"HTTP {resp.status_code}"
++
++
+ ANNEAL_ATTEMPTS = 3
+ ANNEAL_RETRY_DELAY_SECONDS = 0.5
+ 
+@@ -161,10 +189,34 @@ def _anneal_probe(chat_endpoint: str, model_id: str) -> bool:
+                 },
+                 timeout=5,
+             )
+-            if resp.status_code != 200:
++            if resp.status_code == 200:
++                body = resp.json()
++                return bool(body.get("choices"))
++            if resp.status_code in {429, 502, 503, 504}:
+                 return False
+-            body = resp.json()
+-            return bool(body.get("choices"))
++            if resp.status_code >= 400:
++                reason = _extract_error_reason(resp)
++                lowered = reason.lower()
++                if (
++                    resp.status_code == 409
++                    and "loading" in lowered
++                    and not any(
++                        word in lowered
++                        for word in (
++                            "fail",
++                            "error",
++                            "unsupported",
++                            "cannot",
++                            "invalid",
++                            "unable",
++                        )
++                    )
++                ):
++                    return False
++                raise LoadFailureError(reason)
++            return False
++        except LoadFailureError:
++            raise
+         except Exception:  # noqa: BLE001 — probe must swallow any failure
+             if attempt == ANNEAL_ATTEMPTS - 1:
+                 return False
+@@ -440,9 +492,14 @@ class Lifecycle:
+         self.sidecars.write(entry, proc)
+         deadline = time.monotonic() + self.ready_timeout()
+         while time.monotonic() < deadline:
++            try:
++                harmonic_ready = self._harmonic_ready(entry)
++            except LoadFailureError:
++                self._cleanup_failed_spawn(entry, proc)
++                raise
+             if (
+                 self.owner_status(entry, self.occupying_pid(entry)) == "ready"
+-                and self._harmonic_ready(entry)
++                and harmonic_ready
+             ):
+                 self._verified.add(entry.public_id)
+                 return proc, True Fix the cause, do not just retry the same content. NOTE: the file may already contain a previous attempt's partial work — its CURRENT content is the file block already in this message (you have no tools; do not try to read or open anything), so find the SMALLEST remaining delta that satisfies the brief, and emit only that; if the file already satisfies the brief, reply === NO CHANGES ===. Do not re-describe or re-apply work that is already present.
+
+Conventions for this Python file: type hints on every signature, never Any; stdlib logging for diagnostics (never print() as application logging; deliberate stdout/stderr at a CLI boundary is fine); pydantic for data shapes; domain errors get their own exception types, mapped to a transport error (e.g. HTTPException) only at the boundary; never a bare except; configuration from the environment, never a hardcoded secret.
+
+This file already defines and wires: class _ScanState; function _scan_ports; function _scan_port; function _find_listening_pid; function as_pid; function _process_start_time; function _responds_ready; class LoadFailureError; function _extract_error_reason; function _anneal_probe; class SidecarStore; function _has_exited; function _wait_for_exit; function _terminate_pid; function _reap; function _children_of; function _terminate_process_group; class Lifecycle; class PortConflictError; function log_stale_sidecars; class SpawnError. Keep every one of them working unless the brief says to remove or change it.
+
+Reply with ONLY edit blocks in this exact format, nothing else:
+<<<<<<< SEARCH
+(an EXACT, character-for-character copy of a short existing section — 3 to 10 lines)
+=======
+(that same section with the change applied)
+>>>>>>> REPLACE
+Rules:
+- Each SEARCH must appear EXACTLY ONCE in the file. Copy it verbatim — same spaces, same quotes.
+- Several small blocks, not one big one. Do not touch code outside your blocks. Do not reformat or reorder anything.
+- Never include any line containing a think tag in a SEARCH section — anchor on nearby tag-free lines instead.
+- In new code, never write the think tag as one literal string — construct it by concatenation, e.g. '<' + 'think>'.
+- If the file already satisfies the brief, reply with exactly this line and nothing else: === NO CHANGES ===
+- If the brief cannot be done as written (it contradicts the file or itself, names something that does not exist, or could only pass by faking a result), reply with exactly one line and nothing else: === SPEC PROBLEM: <one sentence naming the problem> === — reporting is always better than working around the brief, and is never counted against you.
+- Verify each SEARCH against the file one more time before answering.
+- Your reply's VERY FIRST line must be '<<<<<<< SEARCH' (or the NO CHANGES or SPEC PROBLEM line). Do not analyze, plan, or explain anything in the reply — the brief says what must change; how the code does it is yours to write. Prose before the blocks burns your output budget and truncates the edit mid-block.
+- Every block must be COMPLETE working code — never a stub, placeholder, or '...' body. If the brief needs a new function, write its full body in the block.
