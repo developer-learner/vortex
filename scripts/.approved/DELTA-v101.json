@@ -1,0 +1,49 @@
+{
+  "changed_contract_ids": [
+    "src.vortex.lifecycle:LoadFailureError"
+  ],
+  "changed_tests": [
+    "tests/test_banner_script.py::test_both_buttons_are_wired",
+    "tests/test_banner_script.py::test_engine_update_409_does_not_offer_force_restart",
+    "tests/test_banner_script.py::test_force_restart_cancelled_keeps_error_and_reenables",
+    "tests/test_banner_script.py::test_force_restart_on_busy_409_confirms_then_forces",
+    "tests/test_load_failure_and_force_restart.py::test_anneal_fails_fast_on_409_cached_load_error",
+    "tests/test_load_failure_and_force_restart.py::test_anneal_fails_fast_on_409_detail_and_plain_text",
+    "tests/test_load_failure_and_force_restart.py::test_anneal_fails_fast_on_non_retryable_http_errors",
+    "tests/test_load_failure_and_force_restart.py::test_anneal_keeps_retrying_transient_statuses_and_loading_409",
+    "tests/test_load_failure_and_force_restart.py::test_force_restart_completes_when_prebind_process_ignores_sigterm",
+    "tests/test_load_failure_and_force_restart.py::test_force_restart_overrides_stuck_load_operation",
+    "tests/test_load_failure_and_force_restart.py::test_force_restart_overrides_stuck_unload_and_preserves_terminal_state",
+    "tests/test_load_failure_and_force_restart.py::test_force_restart_still_blocked_by_engine_update",
+    "tests/test_load_failure_and_force_restart.py::test_manager_load_surfaces_failure_reason_and_frees_slot",
+    "tests/test_load_failure_and_force_restart.py::test_manager_normal_slow_load_still_succeeds",
+    "tests/test_load_failure_and_force_restart.py::test_spawn_aborts_immediately_on_409_and_cleans_up",
+    "tests/test_load_failure_and_force_restart.py::test_terminate_force_kills_sigterm_ignoring_prebind_sidecar",
+    "tests/test_load_failure_and_force_restart.py::test_terminate_kills_verified_prebind_sidecar_and_spares_reused_pid",
+    "tests/test_operations_terminal.py::test_operation_store_terminal_state_is_immutable"
+  ],
+  "retired_tests": [],
+  "verdict_only_tests": [],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/vortex/operations.py",
+    "src/vortex/lifecycle.py",
+    "src/vortex/manager.py",
+    "src/vortex/app.py",
+    "src/vortex/banner_script.py"
+  ],
+  "inventory_files": [
+    "src/vortex/operations.py",
+    "src/vortex/lifecycle.py",
+    "src/vortex/manager.py",
+    "src/vortex/app.py",
+    "src/vortex/banner_script.py"
+  ],
+  "file_rules": {
+    "smoke_checks": {},
+    "no_edit_files": {},
+    "prototype_refs": {},
+    "modules": {}
+  }
+}

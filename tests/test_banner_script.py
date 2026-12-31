@@ -1,4 +1,4 @@
-"""Restart and Stop work the same on every page and ask first (AC-133)."""
+"""Restart and Stop work the same on every page and ask first (AC-133, AC-146)."""
 
 from __future__ import annotations
 
@@ -9,7 +9,8 @@ SCRIPT = BANNER_SCRIPT.split("<script data-banner>")[1].split("</script>")[0]
 
 
 def test_both_buttons_are_wired() -> None:
-    assert "/api/restart" in SCRIPT and "/api/shutdown" in SCRIPT and SCRIPT.count("confirm(") == 2
+    assert "/api/restart" in SCRIPT and "/api/shutdown" in SCRIPT
+    assert "/api/restart?force=true" in SCRIPT and SCRIPT.count("confirm(") >= 3
 
 
 @with_node
@@ -38,3 +39,72 @@ def test_a_restart_that_fails_says_so() -> None:
     assert busy["error"] == "Restart failed: a load or unload is in progress" and busy["busy"] is False
     gone = run(SCRIPT, "await click('restartvortex'); DOWN = true; for (var i = 0; i < 95; i++) await step();")
     assert gone["error"].startswith("Restart failed: Vortex did not come back") and gone["busy"] is False
+
+
+@with_node
+def test_force_restart_on_busy_409_confirms_then_forces() -> None:
+    steps = (
+        "var realFetch = fetch;"
+        "fetch = function (url, options) {"
+        "  if (options && url === '/api/restart') {"
+        "    sent.push([url, options.method]);"
+        "    return Promise.resolve({ok: false, status: 409, json: function () {"
+        "      return Promise.resolve({detail: {busy: true, operation: 'op-99', message: 'load in progress'}});"
+        "    }});"
+        "  }"
+        "  return realFetch(url, options);"
+        "};"
+        "await click('restartvortex'); await settle(); await step();"
+        "DOWN = true; await step(); DOWN = false; await step();"
+    )
+    page = run(SCRIPT, steps, says=True)
+    assert len(page["asked"]) == 2
+    assert "force" in page["asked"][1].lower()
+    assert page["sent"] == [["/api/restart", "POST"], ["/api/restart?force=true", "POST"]]
+    assert page["reloads"] == 1
+
+
+@with_node
+def test_force_restart_cancelled_keeps_error_and_reenables() -> None:
+    steps = (
+        "var replies = [true, false];"
+        "confirm = function (words) { asked.push(words); return replies.shift(); };"
+        "var realFetch = fetch;"
+        "fetch = function (url, options) {"
+        "  if (options && url === '/api/restart') {"
+        "    sent.push([url, options.method]);"
+        "    return Promise.resolve({ok: false, status: 409, json: function () {"
+        "      return Promise.resolve({detail: {busy: true, operation: 'op-99', message: 'load in progress'}});"
+        "    }});"
+        "  }"
+        "  return realFetch(url, options);"
+        "};"
+        "await click('restartvortex'); await settle();"
+    )
+    page = run(SCRIPT, steps)
+    assert len(page["asked"]) == 2
+    assert page["sent"] == [["/api/restart", "POST"]]
+    assert page["error"] == "Restart failed: a load or unload is in progress"
+    assert page["busy"] is False
+
+
+@with_node
+def test_engine_update_409_does_not_offer_force_restart() -> None:
+    steps = (
+        "var realFetch = fetch;"
+        "fetch = function (url, options) {"
+        "  if (options && url === '/api/restart') {"
+        "    sent.push([url, options.method]);"
+        "    return Promise.resolve({ok: false, status: 409, json: function () {"
+        "      return Promise.resolve({detail: {busy: true, message: 'oMLX is being updated'}});"
+        "    }});"
+        "  }"
+        "  return realFetch(url, options);"
+        "};"
+        "await click('restartvortex'); await settle();"
+    )
+    page = run(SCRIPT, steps, says=True)
+    assert len(page["asked"]) == 1
+    assert page["sent"] == [["/api/restart", "POST"]]
+    assert page["error"] == "Restart failed: oMLX is being updated"
+    assert page["busy"] is False

@@ -1017,3 +1017,68 @@ Out of scope: thinking levels (low, high), a context setting, temperature, and t
 - **AC-138:** WHEN a speed test runs against a serving model, THE SYSTEM SHALL send one request limited to 1 token, then four everyday tasks (a short story, a small Python program, business advice, an email) one after another, each limited to 256 tokens, then the same four tasks at the same time, all with temperature 0 and no streaming, and SHALL report `single_tps` (the completion tokens of the four tasks done one after another over their total wall time), `multi_tps` (the total completion tokens of the four done at the same time over the wall time from the first start to the last finish) and `first_token_s` (the 1-token request's wall time, rounded to milliseconds).
 - **AC-139:** THE stored result of a test SHALL carry `tasks` "everyday". A result stored before, which has no `tasks`, SHALL stay readable.
 - **AC-140:** WHILE a model's result was measured before the everyday tasks, THE Speed page SHALL mark it "old test", dim its speeds, leave it out of the best picks, and list it after the new results when sorting by a speed.
+
+## Fail fast on permanent load errors and allow forced restart (v101)
+
+When an inference runtime (such as oMLX) permanently fails to load a model and
+caches the error — returning HTTP 409 with a reason like
+`Unsupported nvfp4 PLE layout` on every chat probe — Vortex previously treated
+every non-200 probe as "still loading" and kept retrying every ~0.25s for the
+full 10-minute `READY_TIMEOUT_SECONDS`. During that window the single operation
+slot stayed occupied, the UI showed loading without the error, and Restart
+Vortex refused with 409 busy.
+
+Scope brief: fail fast on permanent runtime load errors, surface the runtime's
+reason to the operator, clean up the failed process and sidecar, free the
+operation slot so another model can be loaded immediately, preserve normal slow
+model loading, and allow an explicit confirmed force restart when a load or
+unload genuinely gets stuck (including terminating verified Vortex-owned
+pre-bind processes and keeping the aborted operation terminal state immutable).
+Five files change: `src/vortex/operations.py`, `src/vortex/lifecycle.py`,
+`src/vortex/manager.py`, `src/vortex/app.py`, and
+`src/vortex/banner_script.py`. Expected time band: 5–15 minutes of pipeline
+time.
+
+Out of scope: model format compatibility itself (such as nvfp4 PLE layout
+support in oMLX), in-flight chat request tracking or preserving loaded models
+across restarts (T16), and overriding active engine binary updates.
+
+- **AC-141:** WHEN `_anneal_probe` receives a non-retryable HTTP error status
+  (400, 404, 422, 500, 501, or 409 whose body does not indicate a transient
+  loading state), THE SYSTEM SHALL extract the runtime's error message and
+  raise `LoadFailureError` on the first probe without retrying.
+- **AC-142:** WHILE a runtime returns a transient loading status (HTTP 503,
+  429, 502, 504, a transport/timeout error, or HTTP 409 whose body indicates
+  the model is still loading without error wording), THE SYSTEM SHALL keep
+  polling until the model becomes ready or `ready_timeout` expires, such that
+  normal slow model loading continues to work.
+- **AC-143:** WHEN `_harmonic_ready` raises `LoadFailureError` during
+  `Lifecycle.spawn`, THE SYSTEM SHALL stop polling immediately, terminate the
+  spawned process, remove its sidecar record, and re-raise `LoadFailureError`,
+  such that no process remains listening on the entry port and the sidecar
+  store returns `None` for that entry.
+- **AC-144:** WHEN a background load raises `LoadFailureError`, THE SYSTEM
+  SHALL mark the operation terminal `state: "error"`, `phase: "failed"` with
+  the failure reason in `message`, and release the active operation slot,
+  such that `ops.active()` is `None` and another model can be loaded immediately.
+- **AC-145:** WHEN `POST /api/restart` is called with `force=true` while a
+  load or unload operation is in flight, THE SYSTEM SHALL abort the stuck
+  operation (marking it terminal `error` and refusing any later worker updates
+  to overwrite that terminal state), terminate the stuck Vortex-owned entry
+  (including pre-bind processes verified by sidecar pid and start_time while
+  never killing unrelated or reused PIDs) and any ready models, return 200
+  with `{"restarting": true, "unloaded": [...], "forced": true}`, and invoke
+  the restart hook once, such that the stuck process is terminated, the stuck
+  operation remains `state: "error"` with `"aborted by forced restart"` even
+  after the background worker exits, and the restart hook has been called once;
+  default `POST /api/restart` (without `force=true`) SHALL keep returning 409
+  busy (AC-20), and an active engine binary update SHALL still refuse 409 even
+  when `force=true`.
+- **AC-146:** WHEN clicking Restart in the banner receives HTTP 409 with a
+  `detail.operation`, THE banner SHALL prompt for explicit force-restart
+  confirmation, send `POST /api/restart?force=true` and reload on confirm, or
+  show the busy error and re-enable the button on cancel, such that a cancelled
+  force confirmation sends no forced restart request and leaves the Restart
+  button enabled; WHEN HTTP 409 carries no `detail.operation` (such as an
+  engine update), THE banner SHALL show the server's reason without offering
+  force restart.
