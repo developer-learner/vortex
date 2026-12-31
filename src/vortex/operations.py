@@ -82,6 +82,8 @@ class OperationStore:
             op = self._ops.get(op_id)
             if op is None:
                 return False
+            if op.state in ("ready", "unloaded", "error"):
+                return False
             if state is not None:
                 op.state = state
             if phase is not None:
