@@ -131,6 +131,34 @@ def _responds_ready(ready_url: str) -> bool:
         return False
 
 
+class LoadFailureError(RuntimeError):
+    """Permanent load failure reported by the runtime; fail fast."""
+
+
+def _extract_error_reason(resp: httpx.Response) -> str:
+    """Concise reason from a non-200 response, falling back to HTTP status."""
+    try:
+        body = resp.json()
+    except ValueError:
+        body = None
+    if isinstance(body, dict):
+        error = body.get("error")
+        if isinstance(error, dict):
+            message = error.get("message")
+            if isinstance(message, str) and message.strip():
+                return message.strip()
+        if isinstance(error, str) and error.strip():
+            return error.strip()
+        for key in ("detail", "message"):
+            value = body.get(key)
+            if isinstance(value, str) and value.strip():
+                return value.strip()
+    text = resp.text.strip()
+    if text:
+        return text[:300]
+    return f"HTTP {resp.status_code}"
+
+
 ANNEAL_ATTEMPTS = 3
 ANNEAL_RETRY_DELAY_SECONDS = 0.5
 
@@ -161,10 +189,34 @@ def _anneal_probe(chat_endpoint: str, model_id: str) -> bool:
                 },
                 timeout=5,
             )
-            if resp.status_code != 200:
+            if resp.status_code == 200:
+                body = resp.json()
+                return bool(body.get("choices"))
+            if resp.status_code in {429, 502, 503, 504}:
                 return False
-            body = resp.json()
-            return bool(body.get("choices"))
+            if resp.status_code >= 400:
+                reason = _extract_error_reason(resp)
+                lowered = reason.lower()
+                if (
+                    resp.status_code == 409
+                    and "loading" in lowered
+                    and not any(
+                        word in lowered
+                        for word in (
+                            "fail",
+                            "error",
+                            "unsupported",
+                            "cannot",
+                            "invalid",
+                            "unable",
+                        )
+                    )
+                ):
+                    return False
+                raise LoadFailureError(reason)
+            return False
+        except LoadFailureError:
+            raise
         except Exception:  # noqa: BLE001 — probe must swallow any failure
             if attempt == ANNEAL_ATTEMPTS - 1:
                 return False
@@ -440,9 +492,14 @@ class Lifecycle:
         self.sidecars.write(entry, proc)
         deadline = time.monotonic() + self.ready_timeout()
         while time.monotonic() < deadline:
+            try:
+                harmonic_ready = self._harmonic_ready(entry)
+            except LoadFailureError:
+                self._cleanup_failed_spawn(entry, proc)
+                raise
             if (
                 self.owner_status(entry, self.occupying_pid(entry)) == "ready"
-                and self._harmonic_ready(entry)
+                and harmonic_ready
             ):
                 self._verified.add(entry.public_id)
                 return proc, True
