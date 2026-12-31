@@ -25,7 +25,17 @@ BANNER_SCRIPT: str = """<script data-banner>
     btn.disabled = true;
     fetch("/api/restart", { method: "POST" })
       .then(function (r) {
-        if (r.status === 409) throw new Error("a load or unload is in progress");
+        if (r.status === 409) {
+          return r.json().catch(function () { return {}; }).then(function (body) {
+            var detail = (body && body.detail) || {};
+            if (!detail.operation) throw new Error(detail.message || "a load or unload is in progress");
+            if (!confirm("A load or unload is in progress. Force restart Vortex anyway? This aborts the stuck operation and unloads all loaded models.")) throw new Error("a load or unload is in progress");
+            return fetch("/api/restart?force=true", { method: "POST" }).then(function (r2) {
+              if (!r2.ok) throw new Error("restart " + r2.status);
+              waitForRestart(btn, 0, false);
+            });
+          });
+        }
         if (!r.ok) throw new Error("restart " + r.status);
         waitForRestart(btn, 0, false);
       })
