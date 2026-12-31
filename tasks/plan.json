@@ -1,36 +1,79 @@
 {
-  "version": 6,
-  "erd_version": 100,
+  "version": 1,
+  "erd_version": 101,
   "tasks": [
     {
       "id": "T1",
-      "file": "src/vortex/speedtest.py",
+      "file": "src/vortex/operations.py",
       "depends_on": [],
-      "brief": "`src/vortex/speedtest.py` exists and an earlier attempt at this change is already in it. Where a point below already holds, leave the code as it is; when all of them hold, reply that no changes are needed. Before the change every request asked the model to count from one to twenty. Counting is so easy to guess ahead that some engines look faster than they are in real work. Change the test to everyday tasks.\n\n- Replace the constant `PROMPT` with a public constant `TASKS`, a tuple of exactly four different strings. Each is one user message that asks for enough text to fill 256 tokens. In this order: a short story; a small Python program (use the word Python); business advice for a small business, such as a bakery; an email. Write them yourself. Nothing about counting.\n- `measure(endpoint, model)` keeps its signature, its three result keys, its rounding and its errors. It now does three things in this order:\n  1. Times one request limited to 1 token, with the first task. That is `first_token_s`, as now.\n  2. Sends the four tasks one after another, in order, each limited to `MAX_TOKENS`. `single_tps` is the sum of their completion tokens divided by the wall time of all four together. It is not the average of four speeds.\n  3. Sends the same four tasks at the same time, one request per task, each limited to `MAX_TOKENS`. `multi_tps` is worked out as now.\n- Every request still has one user message, temperature 0 and no streaming. The helpers that build and send a request need to be told which task to ask.\n- `save_result` also puts the field `tasks` with the value \"everyday\" in the stored and returned record, beside `tested_at`. `load_results` stays as it is: a record without `tasks` is an old one and is left alone.\n- `MAX_TOKENS` stays 256 and `CONCURRENCY` stays 4. Bring the text at the top of the file and the comment on the prompt in line with the new behavior.\n\nSelf-verify: the name `PROMPT` is nowhere in the file; 9 requests are sent for one model.",
+      "brief": "Update `OperationStore.update` in `src/vortex/operations.py` so a terminal operation cannot be overwritten by a late background worker.\n\n1. Once an operation's `state` is terminal (`\"ready\"`, `\"unloaded\"`, or `\"error\"`), `OperationStore.update(op_id, ...)` must leave all fields (`state`, `phase`, `message`, `updated_at`) unchanged and return `False`.\n2. Non-terminal operations (`\"loading\"`, `\"unloading\"`) continue to update normally and return `True`; missing operation IDs continue to return `False`.\n3. Keep all snapshot copying, locking, `active()`, `active_for()`, and retention/pruning behavior unchanged.\n\nSelf-verify: after `update(op_id, state=\"error\", phase=\"failed\", message=\"aborted by forced restart\")`, a subsequent `update(op_id, state=\"unloaded\", phase=\"done\")` or `update(op_id, state=\"error\", message=\"exited early\")` returns `False` and leaves `state == \"error\"` and `message == \"aborted by forced restart\"`.",
       "contracts": [],
       "tests": [
-        "tests/test_speedtest.py::test_a_saved_result_says_which_tasks_it_was_measured_with",
-        "tests/test_speedtest.py::test_measure_asks_everyday_tasks_one_by_one_then_together",
-        "tests/test_speedtest.py::test_one_at_a_time_is_all_tokens_over_all_time",
-        "tests/test_speedtest.py::test_the_tasks_are_everyday_work_not_counting"
+        "tests/test_operations_terminal.py::test_operation_store_terminal_state_is_immutable"
       ]
     },
     {
       "id": "T2",
-      "file": "src/vortex/speed_ui.py",
+      "file": "src/vortex/lifecycle.py",
       "depends_on": [
         "T1"
       ],
-      "brief": "`src/vortex/speed_ui.py` exists and is nearly right. Correct one thing; change nothing else.\n\n- The time under \"First word\" of an old result must look as dim as its other two numbers. The style now has a part, `td.old > td.cell`, that never matches: `old` and `cell` stand on the same table cell, and a cell is never inside another cell. Remove that part.\n- In `render`, the first-word time stands directly in its table cell. Put the time, with its unit, in an inline element of its own inside the cell, with a new class name of your choice, for new and old results alike. A row without a result keeps its dash as it is.\n- Extend the rule that dims `td.old .val` so that it also dims that new element inside `td.old`. Do not make the table cell itself see-through: its background must stay like its neighbors'.\n\nSelf-verify: the new class name occurs in the style and in `render`; the first-word time of a new result has no rule that dims it.",
+      "brief": "Extend `src/vortex/lifecycle.py` for permanent load-error fail-fast and verified pre-bind cleanup on `terminate`.\n\n1. Export `LoadFailureError(RuntimeError)` at module level.\n2. Helper to extract a concise reason from `httpx.Response`: parse JSON (catching `ValueError`); if dict, check `error.message` (when `error` is dict), `error`, `detail`, `message` (str) for first non-empty string, else stripped `resp.text` (max 300 chars), fallback `f\"HTTP {resp.status_code}\"`.\n3. In `_anneal_probe(chat_endpoint, model_id)`: keep HTTP 200, transport retries, and `{429, 502, 503, 504}` unchanged. For other `status >= 400`, extract reason; if `409` with `\"loading\"` in `reason.lower()` and none of `\"fail\"`, `\"error\"`, `\"unsupported\"`, `\"cannot\"`, `\"invalid\"`, `\"unable\"`, return `False`; else raise `LoadFailureError(reason)` immediately (never swallowed by transport `except`).\n4. In `Lifecycle.spawn(entry)`: on `LoadFailureError` from `_harmonic_ready(entry)`, exit the wait loop immediately, terminate and wait on the spawned process (`proc.terminate()`, wait briefly, `proc.kill()` + `proc.wait()`), remove the sidecar, and re-raise `LoadFailureError` with no listener remaining.\n5. In `Lifecycle.terminate(entry)`: keep port-listener ownership checks when `_find_listening_pid(entry.port)` finds a PID. When `None`, read `self.sidecars.read(entry.public_id)`: if present with `pid` and `start_time`, verify `psutil.Process(pid)` is alive (not zombie) and `abs(proc.create_time() - start_time) <= 2.0`; if verified, call `proc.terminate()`, wait with `proc.wait(timeout=...)` catching `psutil.TimeoutExpired` (NOT `subprocess.TimeoutExpired`), on `psutil.TimeoutExpired` call `proc.kill()` and `proc.wait(timeout=5.0)` (ignoring `psutil.NoSuchProcess` if already gone), remove sidecar, return `True`. Otherwise spare the process, remove stale sidecar, return `False`.\n\nImportant: (a) never write bare `except: pass` without an inline comment (D-68); (b) in `_anneal_probe`, add `except LoadFailureError: raise` before catching transport/general errors; (c) in `spawn()`, kill/wait on child and remove sidecar before re-raising `LoadFailureError`; (d) on `psutil.Process.wait(...)`, catch `psutil.TimeoutExpired` so SIGTERM-ignoring processes are force-killed and sidecars cleaned up.",
+      "contracts": [
+        "src.vortex.lifecycle:LoadFailureError"
+      ],
+      "tests": [
+        "tests/test_load_failure_and_force_restart.py::test_anneal_fails_fast_on_409_cached_load_error",
+        "tests/test_load_failure_and_force_restart.py::test_anneal_fails_fast_on_409_detail_and_plain_text",
+        "tests/test_load_failure_and_force_restart.py::test_anneal_fails_fast_on_non_retryable_http_errors",
+        "tests/test_load_failure_and_force_restart.py::test_anneal_keeps_retrying_transient_statuses_and_loading_409",
+        "tests/test_load_failure_and_force_restart.py::test_spawn_aborts_immediately_on_409_and_cleans_up",
+        "tests/test_load_failure_and_force_restart.py::test_terminate_force_kills_sigterm_ignoring_prebind_sidecar",
+        "tests/test_load_failure_and_force_restart.py::test_terminate_kills_verified_prebind_sidecar_and_spares_reused_pid"
+      ]
+    },
+    {
+      "id": "T3",
+      "file": "src/vortex/manager.py",
+      "depends_on": [
+        "T1",
+        "T2"
+      ],
+      "brief": "Update the background load worker in `src/vortex/manager.py` so permanent load failures report the exact reason and immediately free the operation slot.\n\n1. In `Manager.load`'s background worker, when `lifecycle.spawn(entry)` raises `LoadFailureError` (or any exception), record the operation as terminal `state=\"error\"`, `phase=\"failed\"`, and `message=str(exc)` (using a non-empty fallback like `\"load failed\"` only if `str(exc)` is blank).\n2. Ensure no lingering active operation remains in `OperationStore` for that model, so `ops.active()` and `ops.active_for(public_id)` return `None` immediately after the failure and a subsequent load of another model succeeds without returning `BusyError`.\n3. Keep all existing load, unload, admission, duplicate-operation, and slow-load (`503` anneal) behavior unchanged.\n\nSelf-verify: when `spawn` raises `LoadFailureError(\"Unsupported nvfp4 PLE layout\")`, the operation snapshot has `state == \"error\"`, `phase == \"failed\"`, `message == \"Unsupported nvfp4 PLE layout\"`, and `ops.active()` is `None`.",
       "contracts": [],
       "tests": [
-        "tests/test_speed_everyday.py::test_a_click_on_the_test_tables_own_head_sorts_it",
-        "tests/test_speed_everyday.py::test_bars_share_one_scale",
-        "tests/test_speed_everyday.py::test_best_picks_use_new_results_only",
-        "tests/test_speed_everyday.py::test_no_quote_ends_a_piece_of_the_table_too_early",
-        "tests/test_speed_everyday.py::test_old_results_sort_after_new_ones_both_ways",
-        "tests/test_speed_everyday.py::test_only_old_results_are_marked",
-        "tests/test_speed_everyday.py::test_the_page_explains_the_tasks_and_the_mark"
+        "tests/test_load_failure_and_force_restart.py::test_manager_load_surfaces_failure_reason_and_frees_slot",
+        "tests/test_load_failure_and_force_restart.py::test_manager_normal_slow_load_still_succeeds"
+      ]
+    },
+    {
+      "id": "T4",
+      "file": "src/vortex/app.py",
+      "depends_on": [
+        "T3"
+      ],
+      "brief": "Update `POST /api/restart` in `src/vortex/app.py` to support explicit forced restarts when a model load or unload is stuck.\n\n1. Add query parameter `force: bool = False` to the `POST /api/restart` handler.\n2. Keep the existing engine-update check at the top of `POST /api/restart` completely verbatim and unconditional: do NOT call `engine_updates.locked()` (no such attribute exists on `EngineUpdates`); keep the exact existing guard so an active engine binary update still raises HTTP 409 even when `force=True`.\n3. For the `ops.active()` check:\n   - When `active is not None` and `not force`: preserve the exact existing 409 response (`detail={\"message\": ..., \"busy\": True, \"operation\": active.id}`) and do not restart.\n   - When `active is not None` and `force`: mark the stuck operation terminal via `ops.update(active.id, state=\"error\", phase=\"failed\", message=\"aborted by forced restart\")`, look up `active.public_id` in `catalog` using `Catalog`'s existing lookup method (handling missing entry safely), terminate the stuck entry via `lifecycle.terminate(stuck_entry)` (adding `active.public_id` to `unloaded` if terminated), terminate all remaining `manager.all_ready()` entries (avoiding duplicate ids in `unloaded`), and proceed with `BackgroundTask(restart_daemon)`.\n4. Response payload: when `force` is `False`, return the exact existing `{\"restarting\": True, \"unloaded\": unloaded}`; when `force` is `True`, return `{\"restarting\": True, \"unloaded\": unloaded, \"forced\": True}`.\n\nImportant: mypy failed because `EngineUpdates` has no attribute `locked`. Leave the existing engine-update busy guard in `POST /api/restart` untouched verbatim; only add `force: bool = False` and the `ops.active()` forced-abort branch below it.",
+      "contracts": [],
+      "tests": [
+        "tests/test_load_failure_and_force_restart.py::test_force_restart_completes_when_prebind_process_ignores_sigterm",
+        "tests/test_load_failure_and_force_restart.py::test_force_restart_overrides_stuck_load_operation",
+        "tests/test_load_failure_and_force_restart.py::test_force_restart_overrides_stuck_unload_and_preserves_terminal_state",
+        "tests/test_load_failure_and_force_restart.py::test_force_restart_still_blocked_by_engine_update"
+      ]
+    },
+    {
+      "id": "T5",
+      "file": "src/vortex/banner_script.py",
+      "depends_on": [
+        "T4"
+      ],
+      "brief": "Update the `restartvortex` click handler in `BANNER_SCRIPT` (`src/vortex/banner_script.py`) to offer an explicit confirmation for force restart when a load or unload is in progress.\n\n1. Keep the initial `confirm(\"Restart Vortex? This unloads all loaded models, freeing their RAM, then starts a clean server.\")`, button disabling, `POST /api/restart`, `waitForRestart`, and `setError(\"Restart failed: ...\")` behavior intact.\n2. When `POST /api/restart` responds with HTTP `409`:\n   - Read the JSON body safely (falling back to `{}` on parse error) and inspect `detail = (body && body.detail) || {}`.\n   - If `detail.operation` is truthy: prompt with `confirm(\"A load or unload is in progress. Force restart Vortex anyway? This aborts the stuck operation and unloads all loaded models.\")`.\n     - If cancelled: throw `new Error(\"a load or unload is in progress\")` so `btn.disabled` resets to `false` and `setError(\"Restart failed: a load or unload is in progress\")` is shown.\n     - If confirmed: send `fetch(\"/api/restart?force=true\", { method: \"POST\" })`; if that response is not `ok`, throw `new Error(\"restart \" + r2.status)`; otherwise call `waitForRestart(btn, 0, false)`.\n   - If `detail.operation` is absent (for example, an engine update 409 or a body without `detail`): do not show a second confirm; throw `new Error(detail.message || \"a load or unload is in progress\")`.\n\nSelf-verify: `BANNER_SCRIPT` still passes all `tests/test_ui_restart.py` checks (`confirm(` before `/api/restart` mentioning `unload` and `model`, `method: \"POST\"`, `disabled = true/false`, `setError(\"Restart failed` >= 2), and `POST /api/restart?force=true` is only sent after the second confirmation.",
+      "contracts": [],
+      "tests": [
+        "tests/test_banner_script.py::test_both_buttons_are_wired",
+        "tests/test_banner_script.py::test_engine_update_409_does_not_offer_force_restart",
+        "tests/test_banner_script.py::test_force_restart_cancelled_keeps_error_and_reenables",
+        "tests/test_banner_script.py::test_force_restart_on_busy_409_confirms_then_forces"
       ]
     }
   ]
