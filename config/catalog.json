@@ -27,26 +27,6 @@
       "extras": []
     },
     {
-      "public_id": "qwen3.8-27b-8bit",
-      "runtime": "dspark",
-      "engine": "mlx-dspark",
-      "launch_command": [
-        "/Users/arc.elixir/dev/mlx-dspark/run-server-8103.sh"
-      ],
-      "port": 8103,
-      "ready_url": "http://127.0.0.1:8103/v1/models",
-      "chat_endpoint": "http://127.0.0.1:8103/v1/chat/completions",
-      "upstream_alias": "Qwen3.8-27B-MLX-8bit",
-      "ram_estimate_gb": 27.5,
-      "exclusive": false,
-      "source_path": "/Users/arc.elixir/.lmstudio/models/lmstudio-community/Qwen3.8-27B-MLX-8bit",
-      "display_name": "Qwen3.8 27B",
-      "quant": "8-bit",
-      "extras": [
-        "lookup"
-      ]
-    },
-    {
       "public_id": "mtplx-qwen38-27b-optimized-quality",
       "runtime": "mtplx",
       "engine": "mtplx",
@@ -162,35 +142,6 @@
       ]
     },
     {
-      "public_id": "Qwen3.8-27B-MLX-8bit",
-      "runtime": "omlx",
-      "engine": "mlx-dflash2",
-      "launch_command": [
-        "/Users/arc.elixir/.omlx/bin/omlx",
-        "serve",
-        "--host",
-        "127.0.0.1",
-        "--port",
-        "8007",
-        "--model-dir",
-        "/Users/arc.elixir/.omlx/models",
-        "--memory-guard",
-        "balanced"
-      ],
-      "port": 8007,
-      "ready_url": "http://127.0.0.1:8007/v1/models",
-      "chat_endpoint": "http://127.0.0.1:8007/v1/chat/completions",
-      "upstream_alias": "Qwen3.8-27B-MLX-8bit",
-      "ram_estimate_gb": 27.5,
-      "exclusive": false,
-      "source_path": "/Users/arc.elixir/.lmstudio/models/lmstudio-community/Qwen3.8-27B-MLX-8bit",
-      "display_name": "Qwen3.8 27B",
-      "quant": "8-bit",
-      "extras": [
-        "DFlash2"
-      ]
-    },
-    {
       "public_id": "nemotron",
       "runtime": "vmlx",
       "engine": "vmlx",
@@ -206,110 +157,6 @@
       "exclusive": true,
       "display_name": "Nemotron 3 Super 120B-A12B Uncensored",
       "quant": "JANG_2L ~2.8-bit",
-      "extras": []
-    },
-    {
-      "public_id": "qwen3.8-flash-next-2bit",
-      "runtime": "omlx",
-      "engine": "omlx",
-      "launch_command": [
-        "/Users/arc.elixir/.omlx/bin/omlx",
-        "serve",
-        "--host",
-        "127.0.0.1",
-        "--port",
-        "8108",
-        "--model-dir",
-        "/Users/arc.elixir/.omlx/models-flash-next",
-        "--memory-guard",
-        "aggressive"
-      ],
-      "port": 8108,
-      "ready_url": "http://127.0.0.1:8108/v1/models",
-      "chat_endpoint": "http://127.0.0.1:8108/v1/chat/completions",
-      "upstream_alias": "Qwen3.8-Flash-Next-MLX-Mixed-2bit",
-      "ram_estimate_gb": 68.1,
-      "exclusive": true,
-      "source_path": "/Users/arc.elixir/.lmstudio/models/Sawfwair/Qwen3.8-Flash-Next-MLX-Mixed-2bit",
-      "display_name": "Qwen3.8 Flash-Next",
-      "quant": "2-bit mixed",
-      "extras": []
-    },
-    {
-      "public_id": "qwen3.8-flash-next-4bit",
-      "runtime": "omlx",
-      "engine": "omlx",
-      "launch_command": [
-        "/Users/arc.elixir/.omlx/bin/omlx",
-        "serve",
-        "--host",
-        "127.0.0.1",
-        "--port",
-        "8111",
-        "--model-dir",
-        "/Users/arc.elixir/.omlx/models-flash-next-4bit",
-        "--memory-guard",
-        "aggressive"
-      ],
-      "port": 8111,
-      "ready_url": "http://127.0.0.1:8111/v1/models",
-      "chat_endpoint": "http://127.0.0.1:8111/v1/chat/completions",
-      "upstream_alias": "Qwen3.8-Flash-Next-MLX-4bit",
-      "ram_estimate_gb": 96.6,
-      "exclusive": true,
-      "source_path": "/Users/arc.elixir/.lmstudio/models/nopmobiel/Qwen3.8-Flash-Next-MLX-4bit",
-      "display_name": "Qwen3.8 Flash-Next",
-      "quant": "4-bit",
-      "extras": []
-    },
-    {
-      "public_id": "qwen3.8-flash-next-4-8bit",
-      "runtime": "mlx-serve",
-      "engine": "mlx-serve",
-      "launch_command": [
-        "/opt/homebrew/bin/mlx-serve",
-        "--model",
-        "/Users/arc.elixir/.lmstudio/models/ddalcu/Qwen3.8-Flash-Next-MLX-Serve-mixed-4-8bit",
-        "--serve",
-        "--host",
-        "127.0.0.1",
-        "--port",
-        "8112",
-        "--mtp"
-      ],
-      "port": 8112,
-      "ready_url": "http://127.0.0.1:8112/v1/models",
-      "chat_endpoint": "http://127.0.0.1:8112/v1/chat/completions",
-      "upstream_alias": "Qwen3.8-Flash-Next-MLX-Serve-mixed-4-8bit",
-      "ram_estimate_gb": 100.0,
-      "exclusive": true,
-      "source_path": "/Users/arc.elixir/.lmstudio/models/ddalcu/Qwen3.8-Flash-Next-MLX-Serve-mixed-4-8bit",
-      "display_name": "Qwen3.8 Flash-Next",
-      "quant": "4\u20138 mixed",
-      "extras": [
-        "MTP"
-      ]
-    },
-    {
-      "public_id": "dsv4-flash-jang-crack",
-      "runtime": "vmlx",
-      "engine": "vmlx",
-      "launch_command": [
-        "/opt/homebrew/bin/vmlx",
-        "serve",
-        "/Users/arc.elixir/.lmstudio/models/dealignai/DeepSeek-V4-Flash-0731-JANG-CRACK",
-        "--port",
-        "8105"
-      ],
-      "port": 8105,
-      "ready_url": "http://127.0.0.1:8105/v1/models",
-      "chat_endpoint": "http://127.0.0.1:8105/v1/chat/completions",
-      "upstream_alias": "dealignai/DeepSeek-V4-Flash-0731-JANG-CRACK",
-      "ram_estimate_gb": 95.0,
-      "exclusive": true,
-      "source_path": "/Users/arc.elixir/.lmstudio/models/dealignai/DeepSeek-V4-Flash-0731-JANG-CRACK",
-      "display_name": "DeepSeek V4 Flash 0731 CRACK",
-      "quant": "JANG_2L ~2-bit",
       "extras": []
     }
   ]
