@@ -45,6 +45,7 @@ class Wrapper(BaseModel):
 
 
 LMS_BIN = Path.home() / ".lmstudio/bin/lms"
+LMSTUDIO_PORT = 1234
 LMSTUDIO_MODELS_ROOT = Path.home() / ".lmstudio/models"
 
 WRAPPER_SPECS: tuple[WrapperSpec, ...] = (
@@ -184,7 +185,12 @@ def _check_port(port: int | None) -> bool:
 
 
 def _default_lms_run() -> str:
-    """Run lms ls --json and return stdout text."""
+    """Run lms ls --json and return stdout text; empty when LM Studio is not running.
+
+    Any lms command starts a closed LM Studio, so a routine scan must not run one.
+    """
+    if not _check_port(LMSTUDIO_PORT):
+        return ""
     result = subprocess.run(
         [str(LMS_BIN), "ls", "--json"],
         capture_output=True,
@@ -304,7 +310,7 @@ class DiscoveredModel(BaseModel):
     path: str | None = None
 
 
-LIBRARY_PROBES: tuple[tuple[str, int], ...] = (("lmstudio", 1234),)
+LIBRARY_PROBES: tuple[tuple[str, int], ...] = (("lmstudio", LMSTUDIO_PORT),)
 
 
 def _get_json(url: str) -> Any:
@@ -387,11 +393,10 @@ def _fetch_library(base_url: str, models_root: Path | None = None) -> list[dict]
     if models_root is None:
         models_root = LMSTUDIO_MODELS_ROOT
     body = _get_json(f"{base_url}/api/v1/models")
-    if not isinstance(body, dict):
-        return []
-    models = body.get("models")
+    models = body.get("models") if isinstance(body, dict) else None
     if not isinstance(models, list):
-        return []
+        # LM Studio is closed or not answering: its folder still shows what is installed
+        return _disk_rows(models_root)
     known = {str(m.get("key")) for m in models if isinstance(m, dict)}
     return (
         models
